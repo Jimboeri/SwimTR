@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SwimTR NFC PoC</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <main class="container">
+      <h1>SwimTR NFC PoC</h1>
+      <p class="subtitle">Android browser test page for wristband tag detection</p>
+
+      <div class="card">
+        <label for="eventId">Event ID</label>
+        <input id="eventId" type="text" value="demo-event-001" />
+
+        <div class="mode-group" aria-label="Tag mode">
+          <button class="mode-btn active" data-mode="tag-in" type="button">Tag In</button>
+          <button class="mode-btn" data-mode="tag-out" type="button">Tag Out</button>
+        </div>
+
+        <button id="scanButton" class="primary" type="button">Start NFC Scan</button>
+      </div>
+
+      <div class="status-panel">
+        <p><strong>Current mode:</strong> <span id="modeText">Tag In</span></p>
+        <p><strong>Status:</strong> <span id="statusText">Waiting for NFC tag</span></p>
+        <p><strong>Last tag ID:</strong> <span id="tagId">None</span></p>
+        <p><strong>Last result:</strong> <span id="resultText">No scan yet</span></p>
+      </div>
+
+      <div id="log" class="log" aria-live="polite">
+        <p>Ready.</p>
+      </div>
+    </main>
+
+    <script src="app.js"></script>
+  </body>
+</html>

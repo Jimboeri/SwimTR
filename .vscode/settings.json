@@ -1,0 +1,6 @@
+{
+    "chat.tools.terminal.autoApprove": {
+        "gradle help": true
+    },
+    "java.configuration.updateBuildConfiguration": "interactive"
+}
