@@ -82,12 +82,23 @@ SwimTR/
 
 ## Testing
 
-- Backend: pytest + pytest-django. Every requirement with an ID should have at least one
+Commands (from the repo root; they run inside the web container against Postgres):
+
+```bash
+make test               # pytest
+make test ARGS="-k req_sta -x"   # pass options to pytest
+make lint               # ruff + black --check
+make format             # fix style in place
+make check              # lint + test — must pass before a card goes to Done
+make build              # rebuild the image after changing requirements
+```
+
+- Backend: pytest + pytest-django. Tests live in an app's `tests/` folder (or `backend/tests/` for project-wide tests). Every requirement with an ID should have at least one
   test that names it, e.g. `test_req_tag_05_tag_out_without_tag_in_is_anomaly`.
 - The swimmer status rules (spec §8) must be covered by unit tests before any UI uses them.
 - Android: JUnit for logic (state, sync queue). NFC behaviour is checked manually on a
   real phone — record the phone model and result on the Deck card.
-- Run the tests before moving a card to Done, and report the command and result.
+- Run `make check` before moving a card to Done, and report the command and result.
 
 ## Git
 

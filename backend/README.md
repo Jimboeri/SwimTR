@@ -21,6 +21,20 @@ Create an admin login (first time):
 docker compose exec web python manage.py createsuperuser
 ```
 
+## Tests and style
+
+From the repository root:
+
+```bash
+make test      # pytest (in the container, against a throwaway Postgres test database)
+make lint      # ruff + black --check
+make format    # fix style in place
+make check     # lint + test
+```
+
+Dev tools come from `requirements-dev.txt` and are only installed in the local image
+(`INSTALL_DEV=true` in compose.yaml). Tool settings are in `pyproject.toml`.
+
 ## Everyday commands
 
 ```bash
@@ -43,9 +57,12 @@ add `--user "$(id -u):$(id -g)"` to `docker compose exec` to avoid that.
 backend/
 ├── Dockerfile
 ├── requirements.txt
+├── requirements-dev.txt   # pytest, ruff, black
+├── pyproject.toml         # pytest / ruff / black settings
 ├── manage.py
 ├── config/        # project settings, URLs, WSGI/ASGI
-└── accounts/      # custom User model (super users and organizers)
+├── accounts/      # custom User model (super users and organizers)
+└── tests/         # project-wide tests (smoke tests)
 ```
 
 ## Configuration
