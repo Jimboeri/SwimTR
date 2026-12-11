@@ -1,317 +1,347 @@
 # SwimTR Specification
 
+Status: draft for review · Last updated: 2026-12-11
+
+This is the single source of requirements for SwimTR.
+Delivery phases and status are in [SwimTR-Plan.md](SwimTR-Plan.md).
+Requirement IDs (`REQ-AREA-nn`) are stable: don't renumber them; mark removed ones as *withdrawn*.
+
 ## 1. Purpose
 
-SwimTR is a live event safety and reporting system for open-water swim groups. The system enables organizers to manage swim events, assign swimmers, confirm swimmers are in or out of the water, and identify any anomalies or missing swimmers.
+SwimTR is a live safety and reporting system for open-water swim events.
+Its one essential job: **the organizer always knows who is still in the water and who has safely got out.**
 
-The primary operational goal is simple: ensure the organizer knows who is still in the water and who has safely exited.
+Design principles:
+
+1. The swimmer does almost nothing: they wear a wristband and tap it.
+2. Event staff need minimal training: one app, a handful of large buttons.
+3. Clear live status matters more than reporting during the event.
+4. Anomalies are recorded and shown, never silently hidden or overwritten.
+5. When in doubt, a swimmer is treated as **not confirmed safe**.
+6. The system must keep working on a beach with poor or no mobile signal.
 
 ## 2. Scope
 
-### In scope
-- multi-group administration
-- organizer-managed swim events
-- swimmer registration from CSV, previous swims, or manual entry
-- single-leg and multi-leg event support
-- QR-code access from Android devices
-- tag-in and tag-out event capture
-- live status dashboard for organizers
-- anomaly recording for missing or duplicate tags
-- event summary reporting
-- indefinite historical record retention
+### 2.1 In scope (MVP)
 
-### Out of scope for initial version
-- swimmer mobile app
-- direct swimmer login or account management
-- SMS/email notifications
-- advanced approval workflows beyond group and organizer roles
-- complex compliance reporting beyond event summaries
+- Several swim groups under one super user
+- Organizer-managed events, single-leg and multi-leg
+- One swimmer register shared by all groups, searchable when registering for an event
+- Swimmer registration by CSV, from previous events, or manual entry on the day
+- Wristband assignment and reassignment
+- Native Android tagging app, paired to an event by QR code
+- Tag-in / tag-out capture, working offline
+- Live organizer dashboard
+- Anomaly flagging and review
+- Event close with safety check, and an event summary report
+- Long-term record retention
 
-## 3. User roles
+### 2.2 Out of scope for the MVP
 
-### 3.1 Super user
-The super user has platform-level control and manages swim groups.
+- Swimmer-facing app or swimmer login
+- iPhone tagging app
+- SMS / email / push alerts
+- Live GPS tracking
+- Permissions beyond super user and organizer
+- Compliance reporting beyond the event summary
 
-Responsibilities:
-- create and manage swim groups
-- assign organizers to each group
-- define group-level settings
-- manage high-level platform administration
+## 3. Roles
 
-### 3.2 Organizer
-The organizer is responsible for the swim event lifecycle and swimmer list.
+| Role | Logs in? | Uses | Can do |
+|---|---|---|---|
+| Super user | Yes | Web (Django admin) | Create and manage swim groups, assign organizers, platform settings |
+| Organizer | Yes | Web dashboard (laptop/tablet) | Manage swimmers and wristbands, create and run events, monitor, resolve anomalies, close events, view reports |
+| Event staff | No — device is paired to the event | Android app | Start event/phase, tag swimmers in and out |
+| Swimmer | No | Wristband | Tap in and out |
 
-Responsibilities:
-- create an event
-- add swimmers from CSV, prior events, or manual entry
-- configure event type and attendance rules
-- start the event or phase
-- monitor live status
-- review events and anomalies
-- produce or review the final summary
+### 3.1 Organizers and groups
 
-### 3.3 Event staff
-Event staff operate the phone-based tagging workflow during the event.
+- **REQ-ROL-01** A swim group has one or more organizers, and an organizer can belong to several groups.
+- **REQ-ROL-02** All organizers of a group have the same access: any of them can manage the group's swimmers and wristbands, and create, run, review and close any of its events. An organizer sees only the data of their own groups.
+- **REQ-ROL-03** Several organizers can use the dashboard for the same event at the same time and see the same live state. If two organizers act on the same item (e.g. resolve the same flag), the second sees that it has already been handled and by whom.
+- **REQ-ROL-04** Registration changes, reviews, event start/close and close acknowledgements record which organizer did them.
 
-Responsibilities:
-- scan the event QR code
-- switch the phone between start / tag-in / tag-out modes
-- support swimmers at entry or exit points
-- assist with anomaly review if needed
+## 4. Domain model
 
-### 3.4 Swimmer
-The swimmer is not a system user in the normal sense.
+```mermaid
+erDiagram
+    SwimGroup }o--|{ Organizer : "has one or more"
+    SwimGroup ||--o{ GroupMembership : has
+    Swimmer ||--o{ GroupMembership : "swims with"
+    SwimGroup ||--o{ Wristband : owns
+    SwimGroup ||--o{ Event : runs
+    Event ||--o{ Phase : "has (multi-leg)"
+    Event ||--o{ EventEntry : registers
+    Swimmer ||--o{ EventEntry : "entered in"
+    Wristband ||--o{ EventEntry : "worn in"
+    Event ||--o{ Device : "paired"
+    Device ||--o{ TagEvent : records
+    EventEntry ||--o{ TagEvent : "about"
+    EventEntry ||--o{ Review : "resolved by"
+```
 
-Responsibilities:
-- wear the assigned tag or wristband
-- tag in when required
-- tag out when finishing
+| Entity | Key fields | Notes |
+|---|---|---|
+| SwimGroup | name, default site | One club or organization |
+| Organizer | user account, groups (many-to-many) | A group has one or more organizers (REQ-ROL-01) |
+| Swimmer | SwimTR swimmer ID, name, emergency contact name + phone, birth month/year (optional), personal bands (none, one or several — REQ-WRB-10) | **One shared record per person across all groups** (§5.1). Full date of birth is **not** collected |
+| GroupMembership | swimmer, group, group swimmer ID (optional), group notes (optional), date added | Links a swimmer to each group they swim with. Notes are visible only to that group |
+| Wristband | issuing group, tag UID (unique), label printed on band, kind (personal / pool), allocated swimmer (personal only), status (REQ-WRB-08) | §5.3 |
+| Event | name, date, site, mode (single-leg tag-in required / single-leg auto-start / multi-leg), state, created by, closed by | One QR code per event |
+| Phase | number, start time, end time | Multi-leg only. Lightweight: no per-leg live tracking |
+| EventEntry | event, swimmer, pool band handed out (if any), band collected (time, by whom — pool bands), active flag, current status, needs-review flag | The swimmer *in this event* |
+| Device | event, device label, token, last sync time, clock offset | One per paired phone per event |
+| TagEvent | scan UUID, device, tag UID, resolved entry (nullable), action (in / out / collect), device time, server time, phase, outcome | Append-only |
+| Review | entry, reviewer, previous status, new status, reason, time | Append-only correction record |
 
-## 4. System model
+## 5. Swimmers, wristbands and registration
 
-### 4.1 Swim group
-A swim group represents an organization or club with:
-- one or more organizers
-- a swimmer roster
-- one or more events
-- event data and historical results
+### 5.1 Shared swimmer register
 
-### 4.2 Event
-An event is a single swim occurrence under a swim group.
+Swimmers often swim with more than one group, so SwimTR keeps **one swimmer record per person** that all groups share.
+A swimmer joins a group (gets a GroupMembership) the first time one of that group's organizers adds them.
 
-It can be:
-- a single-leg swim, or
-- a multi-leg swim treated as one event with multiple swim phases.
+- **REQ-REG-10** When registering swimmers for an event, an organizer can search **all** swimmers in SwimTR by name, not only their own group's.
+- **REQ-REG-11** Search results for swimmers outside the organizer's groups show only what is needed to pick the right person: name, birth month/year (if recorded), and the last 3 digits of the emergency contact phone. Emergency contact details, notes, other groups and event history are not shown.
+- **REQ-REG-12** Adding a swimmer from search to an event also adds them to the event's group. From then on, that group's organizers see the full record (REQ-PRV-02).
+- **REQ-REG-13** Before a new swimmer is created (manually, on-site or by CSV), SwimTR shows possible existing matches so the organizer can pick one instead of creating a duplicate.
+- **REQ-REG-14** Any organizer of a group the swimmer belongs to can update the shared details (name, emergency contact, birth month/year). Each change records who made it and when, and the previous value is kept.
+- **REQ-REG-15** A super user can merge two swimmer records that turn out to be the same person; all memberships, entries and tag events move to the kept record.
+- **REQ-REG-16** Event data stays with the group that ran the event: an organizer sees a swimmer's events only for their own groups.
 
-The system does not need to show the exact leg in the live operational dashboard; the key status is whether a swimmer is in the water or out of the water.
+### 5.2 Registration
 
-### 4.3 Swim phase
-A swim phase is a sub-section within a multi-leg event. It allows the organizer to represent multi-leg swims without forcing a complex real-time leg-tracking system.
-
-The system may record a phase if needed, but the operational view is still event-level: active or completed.
-
-### 4.4 Swimmer
-A swimmer record contains at minimum:
-- swimmer name
-- emergency contact name
-- emergency contact phone number
-- group-specific swimmer ID
-- optional age information (birth month and year)
-- optional notes
-
-## 5. Registration and swimmer management
-
-### 5.1 Registration sources
-The organizer may load swimmers from:
-- previous swim events
-- spreadsheet / CSV upload
-- manual entry on the day of the event
-
-### 5.2 Registration behavior
-The organizer remains in control of the final swimmer list.
-
-The system must support:
-- manual add
-- bulk CSV upload
-- on-site registration just before the event
-- assigning or reassigning a wristband to a swimmer
-- marking swimmers as active or inactive for the event
+- **REQ-REG-01** An organizer can add a swimmer manually with only name and emergency contact required (after the match check in REQ-REG-13).
+- **REQ-REG-02** An organizer can bulk import swimmers from CSV. Import shows a preview with errors, duplicates within the file, and possible matches to existing swimmers (REQ-REG-13) before saving.
+- **REQ-REG-03** An organizer can copy swimmers from a previous event into a new one. Nothing is copied without an explicit organizer action.
+- **REQ-REG-04** On-site registration (new swimmer + wristband assignment) takes no more than one screen and can be done on a tablet in under a minute.
+- **REQ-REG-08** An organizer can mark an entry inactive (did not start). Inactive entries are excluded from counts and from auto-start.
+- **REQ-REG-09** Registration changes are allowed while the event is running (late arrivals); the device roster updates at the next sync.
 
 ### 5.3 Wristbands
-The system must support both of these operational styles:
-- groups collect wristbands back after the event for reuse
-- groups allow swimmers to keep and reuse the same wristband
 
-The tag record is treated as an assignable asset and can be reassigned to another swimmer when required.
+Every wristband is owned by a group and is one of two kinds. A group can have both kinds.
 
-## 6. Event modes
+| Kind | Who holds it | Assigned | After the swim |
+|---|---|---|---|
+| **Personal** | The swimmer keeps it | Once, to one swimmer; works at **every** group's events | Swimmer takes it home |
+| **Pool** | The organizer keeps a stock | Handed out on the day, for one event | Collected back into the pool |
 
-### 6.1 Single-leg swim
-For a single-leg swim, the organizer may choose one of two modes:
+- **REQ-WRB-01** An organizer can register a band (scan it or type its tag UID, plus the label printed on it) as personal or pool, and change its kind later.
+- **REQ-WRB-02** A personal band is allocated to one swimmer. It stays allocated between events and works at the events of **any** group (REQ-REG-06).
+- **REQ-WRB-10** A swimmer can have any number of personal bands, issued by one or more groups. When a new one is issued, SwimTR lists the swimmer's existing bands (label and issuing group) so the organizer can mark an old one lost if it is a replacement, but it never blocks issuing another.
+- **REQ-WRB-11** A band always stays associated with the group that issued it, wherever it is used. Organizers of other groups the swimmer belongs to see the band's label and issuing group.
+- **REQ-WRB-12** Only the issuing group's organizers can reallocate a personal band, change its kind or retire it. Organizers of any group the swimmer belongs to can mark it lost (e.g. lost at their event).
+- **REQ-WRB-03** A pool band is assigned to a swimmer for one event only. The assignment ends when the band is collected or the event closes.
+- **REQ-WRB-04** A pool band handed out but not yet collected can't be assigned in another event.
+- **REQ-WRB-05** Bands collected after the swim are recorded by scanning them in the app's **Collect bands** mode (§7.2) or by ticking them off on the dashboard. A collected band goes back to *available*.
+- **REQ-WRB-06** Collecting a band **never** changes a swimmer's status: only a tag-out does. If a band is collected from a swimmer who isn't confirmed safe, their entry is flagged for review.
+- **REQ-WRB-07** The dashboard and event summary list pool bands not yet collected, with the swimmer they were given to. The organizer can later mark each one collected or lost.
+- **REQ-WRB-08** Band status is one of: *available*, *allocated* (personal), *handed out* (pool, in an event), *lost*, *retired*. A scan of a lost or retired band is treated as an unknown band (REQ-TAG-04) and shows its status to the organizer.
+- **REQ-WRB-09** At close, uncollected pool bands are shown as a warning but don't block closing (they are an asset issue, not a safety issue).
+- **REQ-REG-05** A pool band is assigned to a swimmer for an event by scanning it or typing its label. A tag UID can identify only one entry per event. Handing out a pool band on the day is one scan on the registration screen.
+- **REQ-REG-06** **All** of a swimmer's personal bands (that aren't lost or retired) identify them in any event they are entered in, whichever group runs it — no per-event assignment is needed. A tap with any of them counts as that swimmer. The band stays owned by the group that issued it. If the swimmer is also given a pool band, that works too.
+- **REQ-REG-07** Reassigning a band never changes historical TagEvents: each TagEvent stores both the raw tag UID and the entry it resolved to at scan time.
 
-1. Tag-in required mode
-   - all swimmers must tag in before starting
+## 6. Event modes and lifecycle
 
-2. Auto-register-all mode
-   - all registered swimmers are treated as active when the event starts
-   - tag-in is optional and not required to begin the event
+### 6.1 Modes
 
-### 6.2 Multi-leg swim
-A multi-leg swim is one event with multiple swim phases.
+- **REQ-EVT-01 Single-leg, tag-in required.** Swimmers count as in the water only once they tag in.
+- **REQ-EVT-02 Single-leg, auto-start.** When the event starts, every active entry becomes *in the water*. Tag-in is optional. Tag-out is required.
+- **REQ-EVT-03 Multi-leg.** One event with several phases. Swimmers tag in for each phase they swim and tag out after it. A swimmer can skip a phase by not tagging in. The live view shows *in the water / out*, not which leg.
 
-The critical operational rule is that the system tracks whether a swimmer is:
-- active / in the water,
-- tagged out,
-- not expected,
-- or in anomaly review.
+### 6.2 Event states
 
-It does not need to show a detailed “which leg are they on?” status for the live event view.
+```mermaid
+stateDiagram-v2
+    [*] --> Draft
+    Draft --> Open: organizer opens (QR available)
+    Open --> Running: start event (device or dashboard)
+    Running --> Running: start next phase (multi-leg)
+    Running --> Closed: close (safety check passed or acknowledged)
+    Closed --> [*]
+```
 
-## 7. Tagging workflow
+- **REQ-EVT-04** In *Draft* the event is being set up; devices cannot pair.
+- **REQ-EVT-05** In *Open* devices can pair and download the roster; tag-ins are accepted (swimmers warming up count as in the water).
+- **REQ-EVT-06** *Running* begins when someone with the device or the dashboard selects **Start event**. For multi-leg events, **Start phase** increments the current phase.
+- **REQ-EVT-07** A group runs at most one event in *Open* or *Running* at a time.
 
-### 7.1 Event QR code
-A new QR code is generated for each event.
+### 6.3 Closing an event (safety check)
 
-Any compatible Android phone can act as a tagging device after scanning the QR code.
+- **REQ-EVT-08** Closing an event shows every entry that is **not confirmed safe** (§8.3).
+- **REQ-EVT-09** Close is blocked while any entry is not confirmed safe, unless the organizer resolves each one (§9) or explicitly acknowledges them with a written reason. The acknowledgement is recorded with the organizer's name and time.
+- **REQ-EVT-10** Close is blocked while any paired device has unsynced scans, unless the organizer acknowledges it.
+- **REQ-EVT-11** After close, devices are unpaired and new scans are rejected. Corrections are still possible through reviews, marked *post-close*.
+- **REQ-EVT-12** The event summary (§11) is produced at close.
 
-The QR code should not require a full user login.
+## 7. Tagging app (native Android)
 
-### 7.2 Phone actions
-After scanning the QR code, the device offers three actions:
-1. Start event or swim phase
-2. Tag in
-3. Tag out
+### 7.1 Pairing
 
-The interface should remain extremely simple and should be suitable for a field environment.
+- **REQ-DEV-01** Each event has its own QR code, shown on the organizer dashboard and printable.
+- **REQ-DEV-02** The QR contains the server address, the event ID and a pairing secret. Scanning it with the SwimTR app pairs the phone to that event without a personal login.
+- **REQ-DEV-03** Any number of phones can be paired to an event. Each is shown on the dashboard with a label (e.g. "Exit 1") and its last sync time.
+- **REQ-DEV-04** The organizer can revoke a device; its token stops working immediately.
+- **REQ-DEV-05** The app supports Android 8 (API 26) or later on phones with NFC.
 
-### 7.3 Tag-in
-When the phone is in tag-in mode and the swimmer taps their wristband:
-- capture the event ID
-- capture the swimmer ID from the tag association
-- record timestamp
-- set the swimmer to active / in-water
+### 7.2 Actions
 
-### 7.4 Tag-out
-When the phone is in tag-out mode and the swimmer taps their wristband:
-- capture the event ID
-- capture the swimmer ID from the tag association
-- record timestamp
-- set the swimmer to out-of-water / completed
+The app has four actions, large enough to use with wet hands:
 
-### 7.5 Duplicate and anomaly logic
-The system must handle:
-- repeated tag-ins
-- repeated tag-outs
-- tag-out without prior tag-in
-- tag-in after tag-out
-- inconsistent historical reads
+1. **Start event / Start phase**
+2. **Tag-in mode**
+3. **Tag-out mode**
+4. **Collect bands mode** — for pool bands handed back after the swim
 
-Behavior:
-- record the event
-- flag the swimmer for anomaly review
-- do not silently overwrite relevant history
+- **REQ-TAG-01** The current mode is always shown clearly (colour + text) so staff can't confuse tag-in, tag-out and collect.
+- **REQ-TAG-06** In Collect bands mode a scan records the band as returned (REQ-WRB-05) and shows "Collected: band 23 (A. Smith)". It is stored as a TagEvent with action *collect* and synced like any other scan. Collect mode is available while the event is Open or Running; after close, bands are collected on the dashboard.
+- **REQ-TAG-02** Every tap gives immediate feedback: swimmer name and result ("Tagged in: A. Smith"), sound and vibration. Unknown bands give a different sound and "Unknown band".
+- **REQ-TAG-03** Each scan creates a TagEvent with: scan UUID, device, tag UID, action, device timestamp, phase (if any).
+- **REQ-TAG-04** A scan of a tag UID not assigned in this event is stored with outcome *unknown band* and shown to the organizer; it does not change any swimmer's status.
+- **REQ-TAG-05** Starting the event or a phase from the app asks for confirmation.
 
-## 8. Live status and monitoring
+### 7.3 Offline operation
 
-The organizer must be able to see the current event status at any time.
+- **REQ-OFF-01** The app downloads the event roster (names, swimmer IDs, every tag UID that identifies each swimmer — **not** emergency contacts) when it pairs, and refreshes it on every sync.
+- **REQ-OFF-02** Scans are saved on the phone first, then sent to the server. Tagging works with no signal.
+- **REQ-OFF-03** Unsent scans are retried automatically. The app always shows how many scans are waiting to send.
+- **REQ-OFF-04** The server ignores a scan whose UUID it already has (safe to resend).
+- **REQ-OFF-05** The server records its receive time and the device's clock offset at each sync. Status is calculated in device-time order, corrected by the offset.
+- **REQ-OFF-06** The dashboard warns when a device hasn't synced for more than 2 minutes while the event is Running.
 
-Minimum status information:
-- total registered
-- total tagged in
-- total tagged out
-- still active
-- not expected at this stage
-- anomaly count
+## 8. Swimmer status rules
 
-The organizer should be able to see which swimmers:
-- are still in the water,
-- have safely tagged out,
-- are not expected to be active,
-- have missing or inconsistent tag records.
+### 8.1 Status and review flag
 
-## 9. Event states
+Each entry has a **status** and a separate **needs-review flag**:
 
-The system should track event and swimmer states using simple, auditable lifecycle rules.
+| Status | Meaning |
+|---|---|
+| Not expected | Registered, not currently expected in the water |
+| In the water | Tagged in, or auto-started and not yet tagged out |
+| Out | Tagged out |
 
-### 9.1 Event states
-- created
-- started
-- active
-- paused or review
-- closed
+The needs-review flag is set by any anomaly and cleared only by a review (§9).
 
-### 9.2 Swimmer states
-- not expected
-- expected / active
-- tagged in
-- tagged out
-- anomaly / review
+### 8.2 Transition rules
 
-### 9.3 Event close
-When an event is closed, the system should generate a final summary and lock the event from further tag changes unless an explicit correction flow is supported.
+A *duplicate read* is a scan for the same swimmer (by any of their bands), same action, on the same device within 30 seconds of the previous one (window configurable per group). Duplicate reads are stored but change nothing and raise no flag.
 
-## 10. Time tracking
+| Current status | Scan | New status | Review flag? | Rule |
+|---|---|---|---|---|
+| Not expected | Tag-in | In the water | — | REQ-STA-01 |
+| Not expected | Tag-out | Out | **Yes** — tag-out without tag-in | REQ-STA-02 |
+| In the water | Tag-in | In the water | **Yes** — repeated tag-in | REQ-STA-03 |
+| In the water | Tag-out | Out | — | REQ-STA-04 |
+| Out | Tag-out | Out | **Yes** — repeated tag-out (possible missed tag-in) | REQ-STA-05 |
+| Out | Tag-in (multi-leg) | In the water | — normal next phase | REQ-STA-06 |
+| Out | Tag-in (single-leg) | In the water | **Yes** — re-entry after finishing | REQ-STA-07 |
 
-The system must record the total time a swimmer is in the water for the event or relevant swim phase.
+- **REQ-STA-08** On event start in auto-start mode, all active *Not expected* entries become *In the water*.
+- **REQ-STA-09** A swimmer who doesn't tag in for a multi-leg phase stays *Out* (they skipped it) and is shown as "not swimming this phase".
+- **REQ-STA-10** When scans from several devices arrive out of order, status is recalculated from the full TagEvent history in device-time order. The status shown is always reproducible from the history.
+- **REQ-STA-11** All anomalies, including the scenario "forgot to tag in, then tagged out twice", keep every scan; nothing is discarded.
 
-Requirements:
-- record start and end timestamps for each swimmer where possible
-- compute total swim duration from tag events
-- store duration as data even if the UI does not prominently display it
+### 8.3 Confirmed safe
 
-The exact display formatting is flexible for the first version, but the underlying time must be captured.
+An entry is **confirmed safe** only when its status is *Out* or *Not expected* **and** it has no review flag.
+Everything else — *In the water*, or any flagged entry — is **not confirmed safe**.
+This is the number the dashboard leads with and the number checked at close.
 
-## 11. Reporting
+### 8.4 Worked example (multi-leg)
 
-### 11.1 Event summary
-Each event must produce a summary including:
-- event name
-- event date and time
-- group and organizer
-- total registered swimmers
-- swimmers who tagged in
-- swimmers who tagged out
-- swimmers still active or missing
-- anomaly list
-- optional phase summary for multi-leg events
+- Swimmer A tags in, then tags out at the end of phase 1 → *Out*, confirmed safe.
+- Swimmer B does not tag in for phase 2 → stays *Out*, "not swimming this phase".
+- Swimmer C forgets to tag in for phase 2, then is tagged out twice a minute apart on two devices → *Out* with review flag (REQ-STA-05); not confirmed safe until reviewed.
 
-### 11.2 Historical records
-All event records are retained indefinitely.
+## 9. Review and correction
 
-## 12. Data retention and audit
+- **REQ-REV-01** The dashboard lists flagged entries with the reason and the scans that caused it.
+- **REQ-REV-02** The organizer resolves a flag by choosing the correct status and entering a short reason. This creates a Review record; TagEvents are never edited.
+- **REQ-REV-03** The organizer can manually set an entry's status (e.g. a swimmer who left the water by boat without tagging out). This is a Review with a reason.
+- **REQ-REV-04** The review screen is a single simple list; no multi-step workflow during a live event.
 
-Requirements:
-- maintain a record of all tag events
-- retain swimmer histories for future review
-- preserve anomalies and corrections in an auditable log
-- allow event summary review after close
+## 10. Live dashboard
 
-## 13. Non-functional requirements
+- **REQ-MON-01** The dashboard leads with **Not confirmed safe: N**, large and colour-coded, then: registered, in the water, out, not expected, flagged, unknown-band scans.
+- **REQ-MON-02** It lists not-confirmed-safe swimmers first, with name, swimmer ID, wristband label, time in the water, and emergency contact (organizer only).
+- **REQ-MON-03** The dashboard refreshes at least every 10 seconds without a manual reload.
+- **REQ-MON-04** For multi-leg events it shows the current phase and who has not tagged in for it.
+- **REQ-MON-05** It shows paired devices with last sync time and unsent-scan warnings (REQ-OFF-06).
+- **REQ-MON-06** It is usable on a 10-inch tablet in sunlight: high contrast, large text.
 
-### 13.1 Reliability
-The system must be dependable in a field setting with minimal user intervention.
+## 11. Time tracking and reporting
 
-### 13.2 Simplicity
-The interface should be intentionally simple during event operations.
+- **REQ-TIM-01** Each in-water interval (tag-in → tag-out, or event/phase start → tag-out in auto-start mode) is stored with start and end time.
+- **REQ-TIM-02** Total time in the water per swimmer, and per phase for multi-leg events, is calculated from the intervals. It is shown on the summary; prominent display during the event is not required.
+- **REQ-RPT-01** The event summary contains: event name, date, site, group, the organizers who ran it (created, started, closed); total registered; tagged in; tagged out; not confirmed safe at close (with the acknowledgement reason, if any); anomalies and their resolutions; unknown-band scans; pool bands not collected (REQ-WRB-07); per-swimmer times; per-phase breakdown for multi-leg events.
+- **REQ-RPT-02** The summary can be viewed in the browser, printed, and exported as CSV.
+- **REQ-RPT-03** Past events and their summaries can be browsed by group and date.
 
-### 13.3 Portability
-The tagging workflow should work across compatible Android devices without requiring specific app registration or organization account login.
+## 12. Security and access
 
-### 13.4 Security
-- access is controlled by super user and organizer roles
-- QR-code based event access should be limited to the active event
-- no swimmer login is required
+- **REQ-SEC-01** Super users and organizers log in with individual accounts (Django authentication). Passwords follow Django's validators.
+- **REQ-SEC-02** Organizers see only the data of groups they belong to (REQ-ROL-02). The only exception is the limited swimmer search results in REQ-REG-11.
+- **REQ-SEC-03** A device token allows only: download the roster of its event, upload scans, start the event/phase. It cannot read emergency contacts or other events.
+- **REQ-SEC-04** Device tokens expire when the event closes and can be revoked at any time (REQ-DEV-04).
+- **REQ-SEC-05** The pairing secret in the QR stops working once the event closes. The organizer can regenerate it if a QR photo is shared outside the event.
+- **REQ-SEC-06** All traffic uses HTTPS.
 
-## 14. Acceptance criteria
+## 13. Privacy and retention
 
-### 14.1 Functional acceptance
-- a super user can manage multiple groups
-- an organizer can create an event and add swimmers
-- a swimmer can be registered manually or by CSV upload
-- a QR code can be scanned from an Android phone
-- the phone can start the event
-- the phone can switch to tag-in mode and record a tag event
-- the phone can switch to tag-out mode and record a tag event
-- an event dashboard shows which swimmers are active or complete
-- duplicate or missing tag events are flagged for review
+SwimTR holds personal information (names, emergency contacts, birth month/year), so it must follow the NZ Privacy Act 2020.
 
-### 14.2 PoC readiness acceptance
-The MVP can proceed only after the NFC proof-of-concept confirms:
-- the actual wristbands can be read on the target Android device,
-- the tag ID is captured consistently,
-- the web page can record and display the tag ID,
-- the tag read is robust enough to support a live event workflow.
+- **REQ-PRV-01** Only the fields in §4 are collected. Birth month/year and notes are optional.
+- **REQ-PRV-02** Emergency contact details are visible only to organizers of groups the swimmer belongs to, and to super users. They are never stored on tagging phones.
+- **REQ-PRV-03** Event records (TagEvents, reviews, summaries) are kept indefinitely for safety audit.
+- **REQ-PRV-04** A super user can anonymise a swimmer on request: personal details are removed in every group and event records keep only the swimmer ID. (Super user rather than organizer, because the record is shared across groups.)
+- **REQ-PRV-06** The privacy notice tells swimmers that their name and emergency contact are held in a register shared by the groups that use SwimTR (see Q3, Q7).
+- **REQ-PRV-05** Personal details are not written to application logs.
 
-## 15. Open points for review
+## 14. Non-functional requirements
 
-The following items remain open for final confirmation:
-- whether tag-in is mandatory for all single-leg events or optional by organizer choice
-- whether phase-level detail should be stored in a lightweight form even if the live UI is event-level only
-- how much anomaly detail should be exposed in the organizer dashboard
-- whether the event summary should include only event totals or also phase-level breakdowns
+- **REQ-NFR-01 Reliability:** no scan may be lost once the app has shown its confirmation.
+- **REQ-NFR-02 Speed:** feedback on the phone within 1 second of the tap, with or without signal.
+- **REQ-NFR-03 Scale:** at least 300 swimmers and 5 devices per event.
+- **REQ-NFR-04 Simplicity:** a new staff member can use the app after a 2-minute briefing.
+- **REQ-NFR-05 Deployment:** the backend runs with Docker Compose; one command brings up a working local environment.
+- **REQ-NFR-06 Backup:** the database is backed up daily.
 
-## 16. Summary
+## 15. MVP acceptance criteria
 
-SwimTR is a lean operational system focused on event safety and live swimmer status tracking. The system is designed around minimal swimmer interaction, QR-based Android event access, and clear organizer visibility into who is in the water and who is safely out.
+The MVP is accepted when, in a rehearsal event with real wristbands and at least two phones:
 
-The next phase is the proof-of-concept validation of NFC wristband reading on Android, followed by the MVP implementation once the hardware and browser workflow are confirmed.
+1. A super user creates a group and assigns two organizers; both can see and run the group's event at the same time.
+2. The organizer imports swimmers by CSV, adds one on-site, and assigns wristbands.
+   An organizer of a second group finds one of those swimmers by search, adds them to their own event, and no duplicate record is created.
+   The event uses both personal bands and pool bands handed out on the day.
+3. Two phones pair by QR code.
+4. A single-leg auto-start event and a two-phase multi-leg event both run end to end.
+5. Tagging continues with a phone in airplane mode, and scans appear on the dashboard after reconnecting.
+6. Each anomaly in §8.2 is produced on purpose and appears flagged on the dashboard.
+7. Close is blocked by a swimmer still in the water, and succeeds after review.
+   Pool bands are collected in Collect bands mode; one deliberately uncollected band is listed at close and on the summary.
+8. The summary is correct and exports to CSV.
+
+## 16. Open questions
+
+| # | Question | Proposed answer |
+|---|---|---|
+| Q1 | Is 30 seconds the right duplicate-read window? | Test in Phase 1 with real bands |
+| Q2 | Should event staff see emergency contacts during an incident? | No for MVP; the organizer has them on the dashboard |
+| Q3 | Does indefinite retention of personal data need a stated purpose and a privacy notice for swimmers? | Yes — write a short privacy notice before the first live event |
+| Q4 | Which wristband model and tag type (e.g. NTAG213) is the standard? | Record what passed the PoC; buy a test batch |
+| Q5 | Where will production be hosted? | Decide in Phase 5 |
+| Q6 | Should tag-ins during *Open* (before start) count as in the water? | Yes (REQ-EVT-05) — confirm with organizers |
+| Q7 | Should a swimmer be able to opt out of being found by other groups' search? | Yes: an organizer can tick "only my groups" on the swimmer's request; they then don't appear in other groups' search |
+| Q8 | Do the search results show enough to tell two people with the same name apart? | Name + birth month/year + last 3 phone digits — check with organizers |
+
+Previously open, now resolved:
+
+- Tag-in mandatory for single-leg? → Organizer chooses per event (REQ-EVT-01/02).
+- How to store phases? → Lightweight Phase record (§4).
+- Anomaly detail on the dashboard? → Flag list with reason and scans (REQ-REV-01).
+- Phase breakdown in the summary? → Yes, for multi-leg events (REQ-RPT-01).
+- Web NFC or native app? → Native Android (decided 2026-12-11; Web NFC is Chrome-only and untested, native PoC proven on a phone).

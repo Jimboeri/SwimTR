@@ -1,0 +1,41 @@
+# Python / Django
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+staticfiles/
+media/
+*.sqlite3
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Android / Gradle
+.gradle/
+build/
+local.properties
+captures/
+*.apk
+*.aab
+*.keystore
+*.jks
+**/.idea/caches/
+**/.idea/deploymentTargetSelector.xml
+**/.idea/workspace.xml
+**/.idea/libraries/
+**/.idea/deviceManager.xml
+.kotlin/
+
+# Obsidian (keep shared settings, ignore per-machine layout)
+.obsidian/workspace.json
+.obsidian/workspace-mobile.json
+
+# Editors / OS
+.DS_Store
+*.swp

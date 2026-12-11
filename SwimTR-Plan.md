@@ -1,13 +1,196 @@
 # SwimTR Plan
 
-This document will hold the delivery plan for the project.
+Status: Phase 0 in progress · Last updated: 2026-12-11
 
-## Planned content
-- PoC first approach
-- technical validation milestones
-- requirement sign-off
-- Django data model phase
-- MVP delivery phase
-- rollout and review checkpoints
+How SwimTR gets from proof of concept to a first live event.
+Requirements are in [SwimTR-Specification.md](SwimTR-Specification.md); day-to-day work is tracked on the Deck board **SwimTR** (id 18).
 
-This file is intentionally a placeholder until the overview and specification documents are agreed.
+## Approach
+
+- **Hardware first.** Prove the wristbands work on real phones, at the water, before building the system.
+- **Safety logic before UI.** The swimmer status rules (spec §8) are built and tested before any screen uses them.
+- **Small cards.** Every card below is sized for one evening session (≤ 1 hour). Bigger items get split before starting.
+- **Each phase has exit criteria.** Don't start the next phase's cards until the current phase exits, unless they're marked *can start early*.
+
+## Status summary
+
+| Phase | Goal | Status |
+|---|---|---|
+| 0 | NFC proof of concept | In progress — tags read on a real phone |
+| 1 | Field test and spec sign-off | Not started |
+| 2 | Backend foundation and status engine | Not started |
+| 3 | Android tagging app | Not started |
+| 4 | Organizer web app | Not started |
+| 5 | Rehearsal and deployment (MVP acceptance) | Not started |
+| 6 | First live event and review | Not started |
+
+## Decisions log
+
+| Date | Decision |
+|---|---|
+| 2026-12-11 | Tagging uses a **native Android app**, not Web NFC. The Web NFC prototype in `poc/` is kept for reference only. |
+| 2026-12-11 | Backend: Django 5.2 LTS + PostgreSQL + Docker Compose; organizer UI with Django templates + HTMX; device API with Django REST Framework. |
+| 2026-12-11 | A swim group can have several organizers with equal access; they can work the same event at once (spec §3.1). |
+| 2026-12-11 | Swimmers are one shared register across all groups, searchable when registering; other groups' swimmers show limited details only (spec §5.1). |
+| 2026-12-11 | Wristbands are personal (kept by one swimmer) or pool (handed out and collected), set per band rather than per group; the app gets a Collect bands mode (spec §5.3). |
+| 2026-12-11 | A swimmer can have several personal bands; all of them identify the swimmer at any group's event. Each band stays associated with the issuing group (REQ-WRB-10–12, REQ-REG-06). |
+| 2026-12-11 | Docs consolidated: one spec, one plan; `SwimTR.md` retired, overview moved to `README.md`. |
+
+---
+
+## Phase 0 — NFC proof of concept
+
+**Goal:** confirm that the chosen wristbands can be read reliably by a native Android app.
+
+Done so far: `android-nfc-poc` builds and runs on a physical NFC phone; several tags were read and their IDs displayed.
+
+**Cards**
+
+- P0-01 Record the tested phone model, Android version, wristband model and tag type in `android-nfc-poc/README.md` (spec Q4).
+- P0-02 Read test: tap each test band 20 times; record read success rate and time to read.
+- P0-03 Switch the PoC to `NfcAdapter` reader mode (no system NFC popups) and add a beep/vibrate on read.
+- P0-04 Wet test: repeat P0-02 with wet bands and wet hands.
+
+**Exit criteria**
+
+- ≥ 98% successful reads across P0-02 and P0-04.
+- Tag UID is the same on every read of the same band.
+- Phone, band and tag type recorded.
+
+## Phase 1 — Field test and spec sign-off
+
+**Goal:** check the approach works at the water's edge, and agree the spec with at least one organizer.
+
+**Cards**
+
+- P1-01 Beach test: run the PoC at a swim spot for 20 minutes with 5+ bands; note glare, reading distance, and how fast a queue of swimmers can tap out.
+- P1-02 Measure how often accidental double-taps happen; set the duplicate-read window (spec Q1).
+- P1-03 Walk an organizer (e.g. from Swimscape) through spec §6–§10; record their feedback as Deck cards.
+- P1-04 Resolve the open questions in spec §16 that affect the MVP (Q2, Q3, Q6); update the spec.
+- P1-05 Order a test batch of the chosen wristbands (enough for a rehearsal, ~30).
+
+**Exit criteria**
+
+- Field test passed or issues captured as cards.
+- Spec status changed from *draft* to *agreed*.
+
+## Phase 2 — Backend foundation and status engine
+
+**Goal:** a Django backend with the data model and a fully tested status engine. *Cards P2-01 to P2-04 can start early, in parallel with Phase 1.*
+
+**Cards**
+
+- P2-01 Create `backend/` Django 5.2 project with `compose.yaml` (web + Postgres), `.env.example`, and a README run section.
+- P2-02 Add pytest, pytest-django, Ruff and Black; one passing smoke test; a `make test` (or script) to run them in the container.
+- P2-03 Models: SwimGroup, organizer membership (many-to-many, REQ-ROL-01), shared Swimmer + GroupMembership, Wristband (spec §4).
+- P2-03a Swimmer change history (REQ-REG-14) and the cross-group visibility rule (REQ-REG-11/16, REQ-PRV-02), with tests.
+- P2-04 Models: Event, Phase, EventEntry; event states with allowed transitions (spec §6.2).
+- P2-05 Models: Device, TagEvent (append-only, unique scan UUID), Review.
+- P2-06 Status engine: pure function that recalculates an entry's status and review flag from its TagEvents and Reviews (spec §8). Tests for REQ-STA-01 to 05.
+- P2-07 Status engine: REQ-STA-06 to 11, duplicate-read window, and out-of-order replay. Tests for each.
+- P2-08 Confirmed-safe calculation and event counts (spec §8.3, REQ-MON-01), with tests.
+- P2-09 Django admin for super users: groups, organizers, swimmers, wristbands.
+- P2-10 Group-scoped permissions for organizers (REQ-ROL-02, REQ-SEC-02), with tests including an organizer in two groups.
+
+**Exit criteria**
+
+- `docker compose up` gives a working admin.
+- All REQ-STA requirements have passing tests.
+
+## Phase 3 — Android tagging app
+
+**Goal:** the production tagging app in `android/`, working offline and syncing to the backend.
+
+**Cards — backend API**
+
+- P3-01 Pairing endpoint: exchange QR pairing secret for a device token (REQ-DEV-02, REQ-SEC-03/04).
+- P3-02 Roster endpoint for a paired device (REQ-OFF-01), excluding emergency contacts; tests.
+- P3-03 Scan upload endpoint: batch upload, idempotent on scan UUID, records clock offset (REQ-OFF-04/05); tests.
+- P3-04 Start event / start phase endpoint (REQ-EVT-06); tests.
+
+**Cards — app**
+
+- P3-05 New `android/` project (Kotlin, min API 26) with the reader-mode NFC code from the PoC.
+- P3-06 QR scan and pairing screen.
+- P3-07 Room database: roster and pending-scan tables.
+- P3-08 Tagging screen: mode switch with clear colour/text, large buttons (REQ-TAG-01).
+- P3-09 Scan handling: look up roster, save scan locally, show name + result, sound/vibrate (REQ-TAG-02/03/04).
+- P3-10 WorkManager sync: upload pending scans, refresh roster, show unsent count (REQ-OFF-02/03).
+- P3-11 Start event / phase with confirmation (REQ-TAG-05).
+- P3-11a Collect bands mode (REQ-TAG-06, REQ-WRB-05/06).
+- P3-12 Airplane-mode test: tag 20 scans offline, reconnect, check all arrive once.
+
+**Exit criteria**
+
+- Two phones paired to one event can tag offline and sync without losing or duplicating scans.
+
+## Phase 4 — Organizer web app
+
+**Goal:** everything an organizer needs to set up, run and close an event.
+
+**Cards**
+
+- P4-01 Organizer login and group-scoped navigation (REQ-SEC-01/02).
+- P4-02 Swimmer list: add and edit swimmers, with the match check before creating (REQ-REG-01/13/14).
+- P4-02a Search all swimmers and add to an event, with limited results for other groups' swimmers (REQ-REG-10/11/12).
+- P4-03 CSV import with preview, error report and matches to existing swimmers (REQ-REG-02/13).
+- P4-04 Create event: mode, site, phases (spec §6.1).
+- P4-05 Add swimmers to an event, incl. copy from a previous event (REQ-REG-03, 08).
+- P4-06 Wristband register: add bands as personal or pool, allocate personal bands, band status (REQ-WRB-01/02/08).
+- P4-06c Personal bands across groups: list existing bands when issuing, issuing group shown, who can reallocate / mark lost (REQ-WRB-10/11/12), with tests.
+- P4-06a Assign bands for an event: all personal bands resolve to the swimmer automatically, pool band by one scan at hand-out (REQ-REG-05/06/07, REQ-WRB-03/04).
+- P4-06b Uncollected pool bands: dashboard list, tick off collected or lost, warning at close (REQ-WRB-05/07/09).
+- P4-07 Quick on-site registration screen (REQ-REG-04).
+- P4-08 Event QR code page, printable; regenerate pairing secret (REQ-DEV-01, REQ-SEC-05).
+- P4-09 Live dashboard: counts with not-confirmed-safe first (REQ-MON-01).
+- P4-10 Live dashboard: swimmer list and HTMX auto-refresh (REQ-MON-02/03/04).
+- P4-11 Device panel: last sync, unsent warning, revoke (REQ-MON-05, REQ-DEV-03/04).
+- P4-12 Review screen: flagged entries, resolve with reason, manual status (spec §9).
+- P4-13 Close event with safety check and acknowledgement (REQ-EVT-08 to 11).
+- P4-14 Time intervals and totals (REQ-TIM-01/02).
+- P4-15 Event summary page, print view and CSV export (REQ-RPT-01/02).
+- P4-16 Past events list (REQ-RPT-03).
+- P4-17 Anonymise swimmer, super user only (REQ-PRV-04).
+- P4-18 Merge duplicate swimmers, super user only (REQ-REG-15).
+
+**Exit criteria**
+
+- An event can be set up, run and closed using only the web app and paired phones.
+
+## Phase 5 — Rehearsal and deployment
+
+**Goal:** pass the MVP acceptance criteria (spec §15) on production-like hosting.
+
+**Cards**
+
+- P5-01 Choose hosting (spec Q5) and record the decision.
+- P5-02 Production compose file: HTTPS, static files, secrets from environment.
+- P5-03 Daily database backup and a tested restore (REQ-NFR-06).
+- P5-04 Write the swimmer privacy notice (spec Q3).
+- P5-05 Load test: 300 swimmers, 5 devices of simulated scans (REQ-NFR-03).
+- P5-06 One-page staff guide for the app (REQ-NFR-04).
+- P5-07 Rehearsal event, part 1: setup and single-leg run (acceptance 1–5).
+- P5-08 Rehearsal event, part 2: multi-leg, anomalies, close, summary (acceptance 4, 6–8).
+- P5-09 Fix list from rehearsal → Faults cards.
+
+**Exit criteria**
+
+- All spec §15 acceptance criteria passed.
+
+## Phase 6 — First live event
+
+**Goal:** use SwimTR at a real event, with a paper backup list running alongside it.
+
+**Cards**
+
+- P6-01 Pre-event checklist (phones charged, app paired, bands assigned, paper backup printed).
+- P6-02 Run the event; note every problem.
+- P6-03 Post-event review: compare SwimTR summary to the paper list; raise Faults and Backlog cards.
+
+**Exit criteria**
+
+- SwimTR's summary matches the paper list, or every difference is explained.
+
+## Later (not in MVP)
+
+Ideas to revisit after Phase 6: iPhone tagging, SMS/email alerts to organizers, swimmer self-registration, per-leg live view, integration with Swimscape bookings.

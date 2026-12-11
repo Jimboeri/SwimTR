@@ -1,123 +1,99 @@
-# CLAUDE.md — SwimTR / SwimSafe Project
+# CLAUDE.md — SwimTR
 
-## Coding preferences
+SwimTR is a safety system for open-water swim events: swimmers tap an NFC wristband
+on a staff phone when they enter and leave the water, and the organizer sees live who
+is still in the water. Read these before doing any work:
 
-- Prefer Python & Django for backend work when appropriate.
-- Prefer container-based deployments and reproducible local environments.
-- Keep project documentation current and merge-friendly.
+- [SwimTR-Specification.md](SwimTR-Specification.md) — what the system must do (requirement IDs like `REQ-TAG-03`)
+- [SwimTR-Plan.md](SwimTR-Plan.md) — phases, current status, and what comes next
+- [README.md](README.md) — short overview for newcomers
 
-## Project overview
+If the code and the spec disagree, stop and raise it on the Deck card rather than
+silently picking one. Update the spec in the same change when a requirement changes.
 
-SwimTR is a swim safety application concept focused on open-water swim planning and emergency check-ins. The project includes swim scheduling, location tracking, and alerting flows for users who fail to check in after a planned swim.
+## Managing work
 
-SwimSafe, as captured in the imported GitHub repo, is the same domain concept described in more detail below: users register planned swims, share their location, and check in when they finish. If a swimmer fails to check in within their estimated window, the system automatically notifies their emergency contact.
+Nextcloud Deck is the source of truth: board **SwimTR**, id **18**.
+Stacks: Backlog (60), Doing (61), Faults (62), Done (63).
+Labels: Finished, To review, Action needed, Later.
 
-## Tech stack
+When starting work:
 
-- Frontend: React (Vite), TailwindCSS
-- Backend: Node.js with Express
-- Database: PostgreSQL via Prisma ORM
-- Notifications: Twilio (SMS), SendGrid (email)
-- Hosting: Railway (backend + DB), Vercel (frontend)
-- Auth: Clerk (managed auth, JWT)
+1. Take the top suitable card from **Faults**; if none, the top suitable card from **Backlog**.
+2. Move it to **Doing**.
+3. Add a brief implementation note to the card (approach, files expected to change).
 
-## Project structure
+When implementation is complete:
+
+1. Comment on the card: files changed, tests run (with result), follow-up concerns.
+2. Move it to **Done**. Add **To review** if Jim needs to check something, **Action needed** if he must do something (e.g. test on the phone).
+3. Raise new cards in Backlog for follow-ups rather than widening the current card.
+
+Card sizing: Jim works in short evening sessions, so each card must be achievable in
+**one hour or less**. If a card is bigger, split it into new Backlog cards before starting.
+Reference requirement IDs from the spec in card titles or descriptions where they apply.
+
+## Architecture (decided)
+
+| Part | Technology | Notes |
+|---|---|---|
+| Tagging device | **Native Android app**, Kotlin | NFC via `NfcAdapter` reader mode. Not Web NFC (decided 2026-12-11). |
+| Offline store on device | Room (SQLite) + WorkManager | Scans are saved locally first, then synced. The app must work with no signal. |
+| Backend | **Python 3.12, Django 5.2 LTS** | Django admin for super-user tasks. |
+| Device API | Django REST Framework | JSON over HTTPS, device authenticates with an event token. |
+| Organizer UI | Django templates + HTMX | Server-rendered; no SPA framework. Must work on a tablet. |
+| Database | PostgreSQL 16 | SQLite is acceptable only in tests. |
+| Deployment | Docker Compose | One `compose.yaml` runs web + db locally and in production. |
+
+Do not introduce new frameworks, languages or hosted services without a Deck card that
+records the decision.
+
+## Repository layout
 
 ```text
-swimTR/
-├── client/               # React frontend (Vite)
-│   ├── src/
-│   │   ├── components/
-│   │   ├── pages/
-│   │   ├── hooks/
-│   │   └── lib/          # API client, utils
-├── server/               # Express backend
-│   ├── routes/
-│   ├── services/         # Business logic (notifications, swim state)
-│   ├── jobs/             # Scheduled jobs (overdue swim checker)
-│   ├── prisma/
-│   │   └── schema.prisma
-│   └── index.ts
-├── android-nfc-poc/      # Android/NFC proof of concept
-├── poc/                  # Lightweight front-end prototype
-├── docs/                 # Plans and product specs
+SwimTR/
 ├── CLAUDE.md
-└── README.md
+├── README.md                  # overview
+├── SwimTR-Specification.md    # requirements
+├── SwimTR-Plan.md             # phases and status
+├── backend/                   # Django project (to be created in Phase 2)
+├── android/                   # production Android app (to be created in Phase 3)
+├── android-nfc-poc/           # Phase 0 native NFC proof of concept (keep, do not extend)
+└── poc/                       # Abandoned Web NFC prototype (reference only)
 ```
 
-## Key domain concepts
+## Conventions
 
-- Swim: a planned open-water swim session created by a user, with a start time, estimated duration, and location.
-- ICE contact: a named emergency contact with phone/email information that is notified if a swim is not completed in time.
-- Check-in: the action a user takes when they have safely finished a swim.
-- Overdue swim: a swim whose expected end time has passed and the user has not checked in.
+- **Times:** store and transmit UTC, ISO 8601. Each tag event carries both the device
+  timestamp and the server-received timestamp.
+- **Tag events are append-only.** Never update or delete a `TagEvent`; corrections are
+  new records that reference the original. This is a safety audit trail.
+- **Safety bias:** when the state of a swimmer is uncertain, show them as *in the water /
+  needs review*, never as safe.
+- **Idempotent sync:** every scan gets a UUID generated on the device so a re-sent scan
+  is not stored twice.
+- Python: Black + Ruff, type hints on new code. Kotlin: Android Studio default style.
+- Secrets come from environment variables (`.env`, never committed).
+- Personal data (emergency contacts, birth month/year) must not appear in logs or
+  test fixtures — use obviously fake data.
 
-## Common commands
+## Testing
 
-```bash
-# Install deps
-npm install
+- Backend: pytest + pytest-django. Every requirement with an ID should have at least one
+  test that names it, e.g. `test_req_tag_05_tag_out_without_tag_in_is_anomaly`.
+- The swimmer status rules (spec §8) must be covered by unit tests before any UI uses them.
+- Android: JUnit for logic (state, sync queue). NFC behaviour is checked manually on a
+  real phone — record the phone model and result on the Deck card.
+- Run the tests before moving a card to Done, and report the command and result.
 
-# Run dev servers (from root)
-npm run dev
+## Git
 
-# Run backend only
-cd server && npm run dev
+- Work on a branch per card for code changes; small doc fixes can go straight to `main`.
+- Commit or push only when Jim asks.
+- Don't commit build output, IDE caches or `local.properties` (see `.gitignore`).
 
-# Run frontend only
-cd client && npm run dev
+## Documentation
 
-# Database migrations
-cd server && npx prisma migrate dev
-
-# Run tests
-npm test
-
-# Lint
-npm run lint
-```
-
-## Coding conventions
-
-- Use TypeScript everywhere (strict mode).
-- API routes follow REST conventions such as `GET /swims`, `POST /swims`, and `PATCH /swims/:id/complete`.
-- All times are stored and transmitted as UTC ISO 8601 strings.
-- Database column names use snake_case; TypeScript variables use camelCase (Prisma handles mapping).
-- Error responses return `{ error: string, code: string }`.
-- Environment variables are loaded from `.env`; secrets are never hardcoded.
-
-## Critical business logic
-
-1. When a swim is created, schedule a job to fire at `startTime + estimatedDuration + gracePeriod (15 min)`.
-2. If the swimmer has not checked in by then, trigger the ICE notification.
-3. Once notified, do not send duplicate notifications; mark the swim as `ALERT_SENT`.
-4. Users must be able to cancel a swim before it starts to prevent false alerts.
-5. A completed or cancelled swim must not trigger notifications.
-
-## Swim state machine
-
-```text
-PLANNED → ACTIVE → COMPLETED
-                 → OVERDUE → ALERT_SENT
-PLANNED → CANCELLED
-```
-
-## Environment variables required
-
-```text
-DATABASE_URL
-CLERK_SECRET_KEY
-TWILIO_ACCOUNT_SID
-TWILIO_AUTH_TOKEN
-TWILIO_FROM_NUMBER
-SENDGRID_API_KEY
-SENDGRID_FROM_EMAIL
-```
-
-## Testing notes
-
-- Use Jest + Supertest for backend API tests.
-- Use Vitest + React Testing Library for frontend tests.
-- Mock Twilio and SendGrid in tests; never send real notifications in test mode.
-- A seed script is available via `npm run db:seed`.
-
+- Keep docs current and merge-friendly: short sections, one sentence per line where practical.
+- Docs use standard markdown links so they read correctly in GitHub, VS Code and Obsidian.
+- When a phase finishes or a decision is made, update the status in `SwimTR-Plan.md`.

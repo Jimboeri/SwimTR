@@ -1,4 +1,9 @@
-# SwimTR NFC PoC
+# SwimTR NFC PoC (Web NFC) — retired
+
+> **Status: reference only.** On 2026-12-11 the project chose a native Android app for tagging
+> (see [SwimTR-Plan.md](../SwimTR-Plan.md) decisions log and [android-nfc-poc](../android-nfc-poc/README.md)).
+> Web NFC only works in Chrome on Android, and this prototype was never validated on a phone.
+> It is kept in case a no-install option is wanted later.
 
 This is a minimal proof-of-concept for validating whether the NFC wristbands work with a web page running on an Android phone.
 
@@ -19,20 +24,20 @@ Confirm that:
 
 ## How to run locally
 
-From the workspace root:
+Web NFC only works in a secure context (HTTPS or `localhost`), so opening
+`http://<your-computer-ip>:8000` on the phone will **not** work.
+
+From the repository root:
 
 ```bash
-cd /home/jim/docker/swimTR
 python3 -m http.server 8000
 ```
 
-Then open this URL on the Android device:
+Then either:
 
-```text
-http://<your-computer-ip>:8000/poc/
-```
-
-For real browser NFC support, it is strongly recommended to use Chrome on Android and serve the page on localhost or HTTPS.
+- forward the port to the phone over USB with `adb reverse tcp:8000 tcp:8000` and open
+  `http://localhost:8000/poc/` in Chrome on the phone, or
+- serve the folder over HTTPS (e.g. behind a reverse proxy with a valid certificate).
 
 ## How to test
 

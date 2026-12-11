@@ -59,3 +59,16 @@ phone. The phone recognised multiple NFC tags and displayed their tag IDs.
 
 The app currently displays tag-in or tag-out results in the UI only. It does
 not yet persist scan events or send them to the SwimTR backend.
+
+Still to record (Phase 0 cards in [SwimTR-Plan.md](../SwimTR-Plan.md)):
+
+| Item | Value |
+|---|---|
+| Phone model / Android version | _to record_ |
+| Wristband model | _to record_ |
+| Tag type (e.g. NTAG213) | _to record_ |
+| Read success rate (dry, 20 taps per band) | _to record_ |
+| Read success rate (wet) | _to record_ |
+
+This PoC is not extended further; the production app will be built in `android/`
+(Phase 3), reusing its NFC code.
