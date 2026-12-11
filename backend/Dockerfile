@@ -7,8 +7,12 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-COPY requirements.txt .
-RUN pip install -r requirements.txt
+# Dev tools (pytest, ruff, black) are installed only when INSTALL_DEV=true,
+# which compose.yaml sets for local development.
+ARG INSTALL_DEV=false
+COPY requirements.txt requirements-dev.txt ./
+RUN if [ "$INSTALL_DEV" = "true" ]; then pip install -r requirements-dev.txt; \
+    else pip install -r requirements.txt; fi
 
 COPY . .
 

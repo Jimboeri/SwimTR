@@ -1,0 +1,19 @@
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "config.settings"
+testpaths = ["."]
+python_files = ["test_*.py"]
+addopts = "--strict-markers"
+
+[tool.black]
+line-length = 100
+target-version = ["py312"]
+extend-exclude = "migrations/"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["migrations"]
+
+[tool.ruff.lint]
+# pycodestyle, pyflakes, isort, bugbear, pyupgrade, Django
+select = ["E", "F", "I", "B", "UP", "DJ"]
