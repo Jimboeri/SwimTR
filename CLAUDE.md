@@ -70,6 +70,7 @@ SwimTR/
   new records that reference the original. This is a safety audit trail.
 - **Safety bias:** when the state of a swimmer is uncertain, show them as *in the water /
   needs review*, never as safe.
+- **Tag UIDs:** store as a normalised string — upper-case hex, no separators, up to 20 characters (tags have 4-, 7- or 10-byte IDs). Normalise on every input path (app, CSV, manual entry).
 - **Idempotent sync:** every scan gets a UUID generated on the device so a re-sent scan
   is not stored twice.
 - Python: Black + Ruff, type hints on new code. Kotlin: Android Studio default style.

@@ -34,6 +34,7 @@ Requirements are in [SwimTR-Specification.md](SwimTR-Specification.md); day-to-d
 | 2026-12-11 | Swimmers are one shared register across all groups, searchable when registering; other groups' swimmers show limited details only (spec §5.1). |
 | 2026-12-11 | Wristbands are personal (kept by one swimmer) or pool (handed out and collected), set per band rather than per group; the app gets a Collect bands mode (spec §5.3). |
 | 2026-12-11 | A swimmer can have several personal bands; all of them identify the swimmer at any group's event. Each band stays associated with the issuing group (REQ-WRB-10–12, REQ-REG-06). |
+| 2026-12-11 | Backend work (all of Phase 2, P3-01 to P3-04) may run ahead of Phases 0–1 while the PoC phone and bands are unavailable. |
 | 2026-12-11 | Docs consolidated: one spec, one plan; `SwimTR.md` retired, overview moved to `README.md`. |
 
 ---
@@ -76,7 +77,7 @@ Done so far: `android-nfc-poc` builds and runs on a physical NFC phone; several 
 
 ## Phase 2 — Backend foundation and status engine
 
-**Goal:** a Django backend with the data model and a fully tested status engine. *Cards P2-01 to P2-04 (incl. P2-03a) can start early, in parallel with Phase 1.*
+**Goal:** a Django backend with the data model and a fully tested status engine. *All Phase 2 cards can start early, in parallel with Phases 0 and 1 — none need the phone or bands.*
 
 **Cards**
 
@@ -101,7 +102,7 @@ Done so far: `android-nfc-poc` builds and runs on a physical NFC phone; several 
 
 **Goal:** the production tagging app in `android/`, working offline and syncing to the backend.
 
-**Cards — backend API**
+**Cards — backend API** *(can start early — no hardware needed)*
 
 - P3-01 Pairing endpoint: exchange QR pairing secret for a device token (REQ-DEV-02, REQ-SEC-03/04).
 - P3-02 Roster endpoint for a paired device (REQ-OFF-01), excluding emergency contacts; tests.
