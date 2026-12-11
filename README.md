@@ -36,7 +36,7 @@ Events can be single-leg (with or without required tag-in) or multi-leg, where t
 |---|---|
 | `android-nfc-poc/` | Native Android NFC proof of concept (Phase 0) — see its README |
 | `poc/` | Earlier Web NFC browser prototype, kept for reference only |
-| `backend/` | Django backend (from Phase 2) |
+| `backend/` | Django backend — see [backend/README.md](backend/README.md) to run it |
 | `android/` | Production Android app (from Phase 3) |
 
 ## Technology
