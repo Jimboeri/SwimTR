@@ -21,7 +21,7 @@ lint:      ## Check style without changing files
 	$(RUN) black --check .
 
 format:    ## Fix style issues in place
-	$(RUN) ruff check --fix .
 	$(RUN) black .
+	$(RUN) ruff check --fix .
 
 check: lint test   ## Everything that must pass before a card is Done

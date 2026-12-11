@@ -1,0 +1,99 @@
+"""Who can see what across groups (spec §5.1, REQ-PRV-02, REQ-SEC-02).
+
+Organizers see full details only for swimmers in their own groups. Swimmers in other
+groups are visible only through the limited search summary (REQ-REG-11).
+Super users see everything.
+"""
+
+from dataclasses import dataclass
+
+from django.db.models import Q, QuerySet
+
+from .models import GroupMembership, SwimGroup, Swimmer, Wristband
+
+SEARCH_LIMIT = 50
+
+
+def groups_for_user(user) -> QuerySet[SwimGroup]:
+    """Groups whose data the user may see. Use this to scope every organizer query."""
+    if not user.is_authenticated:
+        return SwimGroup.objects.none()
+    if user.is_superuser:
+        return SwimGroup.objects.all()
+    return SwimGroup.objects.filter(organizers=user)
+
+
+def can_see_full_record(user, swimmer: Swimmer) -> bool:
+    """Full details incl. emergency contact: super users, or organizers of the
+    swimmer's groups (REQ-PRV-02)."""
+    if not user.is_authenticated:
+        return False
+    if user.is_superuser:
+        return True
+    return swimmer.memberships.filter(group__organizers=user).exists()
+
+
+# Editing shared details follows the same rule (REQ-REG-14).
+can_edit_shared_details = can_see_full_record
+
+
+@dataclass(frozen=True)
+class SwimmerSummary:
+    """What any organizer may see about any swimmer when searching (REQ-REG-11)."""
+
+    swimmer_id: int
+    name: str
+    birth_month: int | None
+    birth_year: int | None
+    phone_last3: str
+    in_my_groups: bool
+
+
+def search_swimmers(user, query: str, limit: int = SEARCH_LIMIT) -> list[SwimmerSummary]:
+    """Search all swimmers by name, across every group (REQ-REG-10).
+
+    Every word in the query must match the start of the first or last name,
+    case-insensitively. Results are limited summaries only.
+    """
+    if not user.is_authenticated:
+        return []
+    terms = query.split()
+    if not terms:
+        return []
+
+    swimmers = Swimmer.objects.all()
+    for term in terms:
+        swimmers = swimmers.filter(Q(first_name__istartswith=term) | Q(last_name__istartswith=term))
+    swimmers = swimmers.order_by("last_name", "first_name", "id")[:limit]
+
+    my_group_ids = set(groups_for_user(user).values_list("id", flat=True))
+    member_ids = set(
+        GroupMembership.objects.filter(
+            swimmer__in=[s.id for s in swimmers], group_id__in=my_group_ids
+        ).values_list("swimmer_id", flat=True)
+    )
+    return [
+        SwimmerSummary(
+            swimmer_id=s.id,
+            name=s.full_name,
+            birth_month=s.birth_month,
+            birth_year=s.birth_year,
+            phone_last3=s.phone_last3,
+            in_my_groups=user.is_superuser or s.id in member_ids,
+        )
+        for s in swimmers
+    ]
+
+
+def visible_memberships(user, swimmer: Swimmer) -> QuerySet[GroupMembership]:
+    """Memberships (incl. group notes) the user may see: only their own groups'.
+    Other groups the swimmer belongs to are not revealed (REQ-REG-11)."""
+    return swimmer.memberships.filter(group__in=groups_for_user(user))
+
+
+def visible_personal_bands(user, swimmer: Swimmer) -> QuerySet[Wristband]:
+    """A swimmer's personal bands, with label and issuing group, for organizers who can
+    see the swimmer (REQ-WRB-11)."""
+    if not can_see_full_record(user, swimmer):
+        return Wristband.objects.none()
+    return swimmer.personal_bands.select_related("issuing_group")
