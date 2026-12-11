@@ -175,3 +175,33 @@ class Wristband(models.Model):
             and self.allocated_swimmer_id is not None
             and self.status == self.Status.ALLOCATED
         )
+
+
+class SwimmerChange(models.Model):
+    """Append-only history of changes to a swimmer's shared details (REQ-REG-14).
+
+    Written by registry.services.update_swimmer_details; never edited or deleted.
+    """
+
+    swimmer = models.ForeignKey(Swimmer, on_delete=models.CASCADE, related_name="changes")
+    field = models.CharField(max_length=50)
+    old_value = models.CharField(max_length=200, blank=True)
+    new_value = models.CharField(max_length=200, blank=True)
+    changed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    changed_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-changed_at", "-id"]
+
+    def __str__(self) -> str:
+        return f"{self.swimmer}: {self.field} changed"
+
+    def save(self, *args, **kwargs):
+        if self.pk is not None:
+            raise ValueError("SwimmerChange records are append-only.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValueError("SwimmerChange records are append-only.")
