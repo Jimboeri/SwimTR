@@ -1,0 +1,17 @@
+"""Event data stays with the group that ran the event (REQ-REG-16)."""
+
+from django.db.models import QuerySet
+
+from registry.models import Swimmer
+from registry.visibility import groups_for_user
+
+from .models import Event, EventEntry
+
+
+def events_for_user(user) -> QuerySet[Event]:
+    return Event.objects.filter(group__in=groups_for_user(user))
+
+
+def swimmer_entries_for_user(user, swimmer: Swimmer) -> QuerySet[EventEntry]:
+    """A swimmer's event history, limited to events of the user's groups."""
+    return swimmer.entries.filter(event__group__in=groups_for_user(user)).select_related("event")

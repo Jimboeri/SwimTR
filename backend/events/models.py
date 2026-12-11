@@ -1,0 +1,129 @@
+"""Events, phases and event entries (spec §4, §6)."""
+
+from django.conf import settings
+from django.db import models
+from django.db.models import Q
+
+from registry.models import SwimGroup, Swimmer, Wristband
+
+USER = settings.AUTH_USER_MODEL
+
+
+def _who(related_name: str = "+"):
+    """FK to the user who did something (REQ-ROL-04)."""
+    return models.ForeignKey(
+        USER, null=True, blank=True, on_delete=models.SET_NULL, related_name=related_name
+    )
+
+
+class Event(models.Model):
+    class Mode(models.TextChoices):
+        SINGLE_TAG_IN = "single_tag_in", "Single-leg, tag-in required"  # REQ-EVT-01
+        SINGLE_AUTO = "single_auto", "Single-leg, auto-start"  # REQ-EVT-02
+        MULTI_LEG = "multi_leg", "Multi-leg"  # REQ-EVT-03
+
+    class State(models.TextChoices):
+        DRAFT = "draft", "Draft"
+        OPEN = "open", "Open"
+        RUNNING = "running", "Running"
+        CLOSED = "closed", "Closed"
+
+    group = models.ForeignKey(SwimGroup, on_delete=models.PROTECT, related_name="events")
+    name = models.CharField(max_length=200)
+    date = models.DateField()
+    site = models.CharField(max_length=200, blank=True)
+    mode = models.CharField(max_length=20, choices=Mode.choices)
+    state = models.CharField(max_length=10, choices=State.choices, default=State.DRAFT)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    created_by = _who()
+    opened_at = models.DateTimeField(null=True, blank=True)
+    opened_by = _who()
+    started_at = models.DateTimeField(null=True, blank=True)
+    started_by = _who()
+    closed_at = models.DateTimeField(null=True, blank=True)
+    closed_by = _who()
+
+    class Meta:
+        ordering = ["-date", "-id"]
+        constraints = [
+            # REQ-EVT-07: at most one Open or Running event per group.
+            models.UniqueConstraint(
+                fields=["group"],
+                condition=Q(state__in=["open", "running"]),
+                name="event_one_live_per_group",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.name} ({self.date})"
+
+    @property
+    def is_multi_leg(self) -> bool:
+        return self.mode == self.Mode.MULTI_LEG
+
+    @property
+    def current_phase(self) -> "Phase | None":
+        return self.phases.order_by("-number").first()
+
+
+class Phase(models.Model):
+    """A swim phase of a multi-leg event. Lightweight: no per-leg live tracking."""
+
+    event = models.ForeignKey(Event, on_delete=models.CASCADE, related_name="phases")
+    number = models.PositiveSmallIntegerField()
+    started_at = models.DateTimeField()
+    started_by = _who()
+    ended_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["event", "number"]
+        constraints = [
+            models.UniqueConstraint(fields=["event", "number"], name="phase_number_unique"),
+            models.CheckConstraint(name="phase_number_positive", condition=Q(number__gte=1)),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.event} – phase {self.number}"
+
+
+class EventEntry(models.Model):
+    """A swimmer entered in one event."""
+
+    class Status(models.TextChoices):
+        NOT_EXPECTED = "not_expected", "Not expected"
+        IN_WATER = "in_water", "In the water"
+        OUT = "out", "Out"
+
+    event = models.ForeignKey(Event, on_delete=models.PROTECT, related_name="entries")
+    swimmer = models.ForeignKey(Swimmer, on_delete=models.PROTECT, related_name="entries")
+    # Pool band handed out for this event (REQ-REG-05). Personal bands need no entry field:
+    # they identify the swimmer in any event (REQ-REG-06).
+    pool_band = models.ForeignKey(
+        Wristband, null=True, blank=True, on_delete=models.PROTECT, related_name="entries"
+    )
+    band_collected_at = models.DateTimeField(null=True, blank=True)
+    band_collected_by = _who()
+    # REQ-REG-08: inactive = did not start; excluded from counts and auto-start.
+    active = models.BooleanField(default=True)
+    # Cached result of the status engine (spec §8, cards P2-06/07); TagEvents are the truth.
+    status = models.CharField(max_length=15, choices=Status.choices, default=Status.NOT_EXPECTED)
+    needs_review = models.BooleanField(default=False)
+    added_at = models.DateTimeField(auto_now_add=True)
+    added_by = _who()
+
+    class Meta:
+        verbose_name_plural = "event entries"
+        constraints = [
+            models.UniqueConstraint(fields=["event", "swimmer"], name="entry_swimmer_once"),
+            # REQ-REG-05 / REQ-WRB-04: an uncollected pool band is on one entry only,
+            # in this event or any other.
+            models.UniqueConstraint(
+                fields=["pool_band"],
+                condition=Q(pool_band__isnull=False, band_collected_at__isnull=True),
+                name="entry_pool_band_uncollected_once",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.swimmer} in {self.event}"
