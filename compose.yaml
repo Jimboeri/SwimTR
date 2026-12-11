@@ -1,0 +1,34 @@
+# Local development: web (Django) + db (PostgreSQL).
+# Usage: cp .env.example .env && docker compose up --build
+# Production settings come later (plan card P5-02).
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-swimtr}
+      POSTGRES_USER: ${POSTGRES_USER:-swimtr}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  web:
+    build: ./backend
+    env_file: .env
+    environment:
+      POSTGRES_HOST: db
+    ports:
+      - "${WEB_PORT:-8000}:8000"
+    volumes:
+      - ./backend:/app
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:

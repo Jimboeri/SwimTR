@@ -56,7 +56,9 @@ SwimTR/
 ├── README.md                  # overview
 ├── SwimTR-Specification.md    # requirements
 ├── SwimTR-Plan.md             # phases and status
-├── backend/                   # Django project (to be created in Phase 2)
+├── compose.yaml               # local stack: web (Django) + db (Postgres)
+├── .env.example               # copy to .env (never committed)
+├── backend/                   # Django project — run instructions in backend/README.md
 ├── android/                   # production Android app (to be created in Phase 3)
 ├── android-nfc-poc/           # Phase 0 native NFC proof of concept (keep, do not extend)
 └── poc/                       # Abandoned Web NFC prototype (reference only)
