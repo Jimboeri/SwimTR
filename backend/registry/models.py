@@ -1,0 +1,177 @@
+"""Swim groups, the shared swimmer register, and wristbands (spec §3.1, §4, §5)."""
+
+from django.conf import settings
+from django.core.validators import MaxValueValidator, MinValueValidator
+from django.db import models
+from django.db.models import Q
+
+from .tag_uid import MAX_LENGTH, normalise_tag_uid, validate_tag_uid
+
+
+class SwimGroup(models.Model):
+    """A club or organization that runs swim events."""
+
+    name = models.CharField(max_length=200, unique=True)
+    default_site = models.CharField(max_length=200, blank=True)
+    # REQ-ROL-01: a group has one or more organizers; an organizer can be in several groups.
+    organizers = models.ManyToManyField(
+        settings.AUTH_USER_MODEL, related_name="swim_groups", blank=True
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["name"]
+
+    def __str__(self) -> str:
+        return self.name
+
+
+class Swimmer(models.Model):
+    """One shared record per person, used by every group they swim with (spec §5.1).
+
+    The primary key is the SwimTR swimmer ID. Group-specific details (group swimmer ID,
+    notes) live on GroupMembership.
+    """
+
+    first_name = models.CharField(max_length=100)
+    last_name = models.CharField(max_length=100)
+    emergency_contact_name = models.CharField(max_length=200)
+    emergency_contact_phone = models.CharField(max_length=30)
+    # Full date of birth is deliberately not collected (REQ-PRV-01).
+    birth_month = models.PositiveSmallIntegerField(
+        null=True, blank=True, validators=[MinValueValidator(1), MaxValueValidator(12)]
+    )
+    birth_year = models.PositiveSmallIntegerField(
+        null=True, blank=True, validators=[MinValueValidator(1900), MaxValueValidator(2100)]
+    )
+    groups = models.ManyToManyField(SwimGroup, through="GroupMembership", related_name="swimmers")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["last_name", "first_name"]
+        indexes = [models.Index(fields=["last_name", "first_name"])]
+        constraints = [
+            models.CheckConstraint(
+                name="swimmer_birth_month_needs_year",
+                condition=Q(birth_month__isnull=True) | Q(birth_year__isnull=False),
+            ),
+            models.CheckConstraint(
+                name="swimmer_birth_month_range",
+                condition=Q(birth_month__isnull=True) | Q(birth_month__gte=1, birth_month__lte=12),
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return self.full_name
+
+    @property
+    def full_name(self) -> str:
+        return f"{self.first_name} {self.last_name}".strip()
+
+    @property
+    def phone_last3(self) -> str:
+        """Last 3 digits of the emergency contact phone, for search results (REQ-REG-11)."""
+        digits = "".join(ch for ch in self.emergency_contact_phone if ch.isdigit())
+        return digits[-3:]
+
+
+class GroupMembership(models.Model):
+    """Links a swimmer to a group they swim with."""
+
+    swimmer = models.ForeignKey(Swimmer, on_delete=models.CASCADE, related_name="memberships")
+    group = models.ForeignKey(SwimGroup, on_delete=models.CASCADE, related_name="memberships")
+    group_swimmer_id = models.CharField(max_length=50, blank=True)
+    # Visible only to this group's organizers.
+    notes = models.TextField(blank=True)
+    added_at = models.DateTimeField(auto_now_add=True)
+    # REQ-ROL-04: record which organizer made registration changes.
+    added_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["swimmer", "group"], name="membership_unique"),
+            models.UniqueConstraint(
+                fields=["group", "group_swimmer_id"],
+                condition=~Q(group_swimmer_id=""),
+                name="membership_group_swimmer_id_unique",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.swimmer} in {self.group}"
+
+
+class Wristband(models.Model):
+    """An NFC band owned by the group that issued it (spec §5.3)."""
+
+    class Kind(models.TextChoices):
+        PERSONAL = "personal", "Personal"
+        POOL = "pool", "Pool"
+
+    class Status(models.TextChoices):
+        AVAILABLE = "available", "Available"
+        ALLOCATED = "allocated", "Allocated (personal)"
+        HANDED_OUT = "handed_out", "Handed out (pool)"
+        LOST = "lost", "Lost"
+        RETIRED = "retired", "Retired"
+
+    # REQ-WRB-11: a band always stays with the group that issued it.
+    issuing_group = models.ForeignKey(
+        SwimGroup, on_delete=models.PROTECT, related_name="wristbands"
+    )
+    tag_uid = models.CharField(max_length=MAX_LENGTH, unique=True, validators=[validate_tag_uid])
+    label = models.CharField(max_length=50, blank=True, help_text="Number printed on the band")
+    kind = models.CharField(max_length=10, choices=Kind.choices, default=Kind.POOL)
+    # Personal bands only; a swimmer can have several (REQ-WRB-10).
+    allocated_swimmer = models.ForeignKey(
+        Swimmer,
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="personal_bands",
+    )
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.AVAILABLE)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["issuing_group", "label"]
+        constraints = [
+            models.CheckConstraint(
+                name="wristband_pool_has_no_swimmer",
+                condition=Q(kind="personal") | Q(allocated_swimmer__isnull=True),
+            ),
+            models.CheckConstraint(
+                name="wristband_allocated_is_personal_with_swimmer",
+                condition=~Q(status="allocated")
+                | Q(kind="personal", allocated_swimmer__isnull=False),
+            ),
+            models.CheckConstraint(
+                name="wristband_available_has_no_swimmer",
+                condition=~Q(status="available") | Q(allocated_swimmer__isnull=True),
+            ),
+            models.CheckConstraint(
+                name="wristband_handed_out_is_pool",
+                condition=~Q(status="handed_out") | Q(kind="pool"),
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return self.label or self.tag_uid
+
+    def save(self, *args, **kwargs):
+        # Normalise on every save so all input paths store the same form (CLAUDE.md).
+        self.tag_uid = normalise_tag_uid(self.tag_uid)
+        super().save(*args, **kwargs)
+
+    @property
+    def identifies_swimmer(self) -> bool:
+        """Whether a tap with this band counts as its personal swimmer (REQ-REG-06)."""
+        return (
+            self.kind == self.Kind.PERSONAL
+            and self.allocated_swimmer_id is not None
+            and self.status == self.Status.ALLOCATED
+        )
