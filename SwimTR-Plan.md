@@ -65,8 +65,8 @@ Done so far: `android-nfc-poc` builds and runs on a physical NFC phone; several 
 
 - P1-01 Beach test: run the PoC at a swim spot for 20 minutes with 5+ bands; note glare, reading distance, and how fast a queue of swimmers can tap out.
 - P1-02 Measure how often accidental double-taps happen; set the duplicate-read window (spec Q1).
-- P1-03 Walk an organizer (e.g. from Swimscape) through spec §6–§10; record their feedback as Deck cards.
-- P1-04 Resolve the open questions in spec §16 that affect the MVP (Q2, Q3, Q6); update the spec.
+- P1-03 Walk an organizer (e.g. from Swimscape) through spec §5–§10 (incl. shared swimmer register and wristbands); record their feedback as Deck cards.
+- P1-04 Resolve the open questions in spec §16 that affect the MVP (Q2, Q3, Q6, Q7, Q8); update the spec.
 - P1-05 Order a test batch of the chosen wristbands (enough for a rehearsal, ~30).
 
 **Exit criteria**
@@ -76,7 +76,7 @@ Done so far: `android-nfc-poc` builds and runs on a physical NFC phone; several 
 
 ## Phase 2 — Backend foundation and status engine
 
-**Goal:** a Django backend with the data model and a fully tested status engine. *Cards P2-01 to P2-04 can start early, in parallel with Phase 1.*
+**Goal:** a Django backend with the data model and a fully tested status engine. *Cards P2-01 to P2-04 (incl. P2-03a) can start early, in parallel with Phase 1.*
 
 **Cards**
 
