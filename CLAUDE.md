@@ -68,8 +68,9 @@ SwimTR/
 
 - **Times:** store and transmit UTC, ISO 8601. Each tag event carries both the device
   timestamp and the server-received timestamp.
-- **Tag events are append-only.** Never update or delete a `TagEvent`; corrections are
-  new records that reference the original. This is a safety audit trail.
+- **Tag events are append-only.** Never update or delete a `TagEvent` or `Review`; corrections are
+  new records. This is a safety audit trail, enforced by the models and by database triggers
+  (`tagging/migrations/0002_append_only_triggers.py`) — don't remove them.
 - **Safety bias:** when the state of a swimmer is uncertain, show them as *in the water /
   needs review*, never as safe.
 - **Tag UIDs:** store as a normalised string — upper-case hex, no separators, up to 20 characters (tags have 4-, 7- or 10-byte IDs). Normalise on every input path (app, CSV, manual entry).

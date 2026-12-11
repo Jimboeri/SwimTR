@@ -90,9 +90,9 @@ erDiagram
 | Event | name, date, site, mode (single-leg tag-in required / single-leg auto-start / multi-leg), state, created by, closed by | One QR code per event |
 | Phase | number, start time, end time | Multi-leg only. Lightweight: no per-leg live tracking |
 | EventEntry | event, swimmer, pool band handed out (if any), band collected (time, by whom — pool bands), active flag, current status, needs-review flag | The swimmer *in this event* |
-| Device | event, device label, token, last sync time, clock offset | One per paired phone per event |
-| TagEvent | scan UUID, device, tag UID, resolved entry (nullable), action (in / out / collect), device time, server time, phase, outcome | Append-only |
-| Review | entry, reviewer, previous status, new status, reason, time | Append-only correction record |
+| Device | event, device label, token (stored hashed), last sync time, clock offset, revoked | One per paired phone per event |
+| TagEvent | scan UUID, device, tag UID, resolved entry (nullable), action (in / out / collect), device time, server time, phase, outcome | Append-only (also enforced in the database). *Outcome* is how the tag resolved on arrival: matched, unknown band, or lost/retired band. Whether a scan was a duplicate or an anomaly depends on the order of all scans, so the status engine calculates it (§8) — it is not stored |
+| Review | entry, reviewer, previous status and review flag, new status, reason (required), time, post-close flag | Append-only correction record (also enforced in the database) |
 
 ## 5. Swimmers, wristbands and registration
 
