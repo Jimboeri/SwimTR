@@ -25,6 +25,7 @@ def swimmer():
     return Swimmer.objects.create(
         first_name="Test",
         last_name="Swimmer",
+        email="test.swimmer@example.com",
         emergency_contact_name="Test Contact",
         emergency_contact_phone="000 000 0123",
     )
@@ -70,12 +71,14 @@ def test_group_swimmer_id_is_unique_within_group_but_may_be_blank(swimmer, group
     other = Swimmer.objects.create(
         first_name="Other",
         last_name="Swimmer",
+        email="other.swimmer@example.com",
         emergency_contact_name="Test Contact",
         emergency_contact_phone="000 000 0456",
     )
     third = Swimmer.objects.create(
         first_name="Third",
         last_name="Swimmer",
+        email="third.swimmer@example.com",
         emergency_contact_name="Test Contact",
         emergency_contact_phone="000 000 0789",
     )

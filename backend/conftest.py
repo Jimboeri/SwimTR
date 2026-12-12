@@ -15,6 +15,7 @@ def _fast_password_hashing(settings):
 @pytest.fixture
 def make_swimmer(db):
     def _make(first="Test", last="Swimmer", phone="000 000 0123", **kwargs):
+        kwargs.setdefault("email", f"{first}.{last}@example.com".lower())
         return Swimmer.objects.create(
             first_name=first,
             last_name=last,

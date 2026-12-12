@@ -37,6 +37,9 @@ class Swimmer(models.Model):
 
     first_name = models.CharField(max_length=100)
     last_name = models.CharField(max_length=100)
+    # Required; not unique, as families share an address and a junior may use a
+    # parent's. Used only to contact the swimmer about their events (REQ-PRV-07).
+    email = models.EmailField()
     emergency_contact_name = models.CharField(max_length=200)
     emergency_contact_phone = models.CharField(max_length=30)
     # Full date of birth is deliberately not collected (REQ-PRV-01).
@@ -54,6 +57,7 @@ class Swimmer(models.Model):
         ordering = ["last_name", "first_name"]
         indexes = [models.Index(fields=["last_name", "first_name"])]
         constraints = [
+            models.CheckConstraint(name="swimmer_email_required", condition=~Q(email="")),
             models.CheckConstraint(
                 name="swimmer_birth_month_needs_year",
                 condition=Q(birth_month__isnull=True) | Q(birth_year__isnull=False),
@@ -66,6 +70,10 @@ class Swimmer(models.Model):
 
     def __str__(self) -> str:
         return self.full_name
+
+    def save(self, *args, **kwargs):
+        self.email = self.email.strip()
+        super().save(*args, **kwargs)
 
     @property
     def full_name(self) -> str:
