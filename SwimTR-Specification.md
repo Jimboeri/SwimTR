@@ -208,7 +208,7 @@ The app has four actions, large enough to use with wet hands:
 - **REQ-OFF-02** Scans are saved on the phone first, then sent to the server. Tagging works with no signal.
 - **REQ-OFF-03** Unsent scans are retried automatically. The app always shows how many scans are waiting to send.
 - **REQ-OFF-04** The server ignores a scan whose UUID it already has (safe to resend).
-- **REQ-OFF-05** The server records its receive time and the device's clock offset at each sync. Status is calculated in device-time order, corrected by the offset.
+- **REQ-OFF-05** The server records its receive time and the device's clock offset at each sync, and stores that offset with each scan it receives (so later syncs never reorder old scans). Status is calculated in device-time order, corrected by the offset.
 - **REQ-OFF-06** The dashboard warns when a device hasn't synced for more than 2 minutes while the event is Running.
 
 ## 8. Swimmer status rules
@@ -262,7 +262,7 @@ This is the number the dashboard leads with and the number checked at close.
 - **REQ-REV-02** The organizer resolves a flag by choosing the correct status and entering a short reason. This creates a Review record; TagEvents are never edited.
 - **REQ-REV-03** The organizer can manually set an entry's status (e.g. a swimmer who left the water by boat without tagging out). This is a Review with a reason.
 - **REQ-REV-04** The review screen is a single simple list; no multi-step workflow during a live event.
-- **REQ-REV-05** A scan made before a review but received by the server after it (e.g. from a phone that was offline) is replayed in device-time order. If it would have changed the entry's status or raised a flag, the entry is flagged again (*scan arrived after review*) so the organizer can take another look.
+- **REQ-REV-05** A scan made before a review but received by the server after it (e.g. from a phone that was offline) is replayed in device-time order. If it would have changed the entry's status or raised a flag, the entry is flagged again (*scan arrived after review*) so the organizer can take another look — unless it agrees with the review: it leads to the status the organizer chose and raises no flag (e.g. a late tag-out after the organizer set the swimmer Out).
 
 ## 10. Live dashboard
 
