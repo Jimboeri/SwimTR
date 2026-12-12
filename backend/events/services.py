@@ -57,8 +57,7 @@ def open_event(event: Event, user) -> Event:
 @transaction.atomic
 def start_event(event: Event, user) -> Event:
     """Open → Running (REQ-EVT-06). A multi-leg event starts phase 1.
-
-    Auto-start status changes (REQ-STA-08) are applied by the status engine (P2-07).
+    An auto-start event puts every active entry in the water (REQ-STA-08).
     """
     event = _lock(event)
     _check(event, State.RUNNING)
@@ -69,6 +68,10 @@ def start_event(event: Event, user) -> Event:
     event.save()
     if event.is_multi_leg:
         Phase.objects.create(event=event, number=1, started_at=now, started_by=user)
+    if event.mode == Event.Mode.SINGLE_AUTO:
+        from tagging.status import recalculate_event  # tagging depends on events
+
+        recalculate_event(event)
     return event
 
 

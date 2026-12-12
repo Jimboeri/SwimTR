@@ -227,7 +227,7 @@ The needs-review flag is set by any anomaly and cleared only by a review (§9).
 
 ### 8.2 Transition rules
 
-A *duplicate read* is a scan for the same swimmer (by any of their bands), same action, on the same device within 30 seconds of the previous one (window configurable per group). Duplicate reads are stored but change nothing and raise no flag.
+A *duplicate read* is a scan for the same swimmer (by any of their bands) whose **immediately previous** scan was the same action on the same device, within 30 seconds (window configurable per group). Duplicate reads are stored but change nothing and raise no flag. Only the immediately previous scan counts, so a scan that changed anything in between is never hidden.
 
 | Current status | Scan | New status | Review flag? | Rule |
 |---|---|---|---|---|
@@ -262,6 +262,7 @@ This is the number the dashboard leads with and the number checked at close.
 - **REQ-REV-02** The organizer resolves a flag by choosing the correct status and entering a short reason. This creates a Review record; TagEvents are never edited.
 - **REQ-REV-03** The organizer can manually set an entry's status (e.g. a swimmer who left the water by boat without tagging out). This is a Review with a reason.
 - **REQ-REV-04** The review screen is a single simple list; no multi-step workflow during a live event.
+- **REQ-REV-05** A scan made before a review but received by the server after it (e.g. from a phone that was offline) is replayed in device-time order. If it would have changed the entry's status or raised a flag, the entry is flagged again (*scan arrived after review*) so the organizer can take another look.
 
 ## 10. Live dashboard
 

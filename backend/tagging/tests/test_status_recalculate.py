@@ -128,3 +128,52 @@ def test_status_is_reproducible_from_history(setup):
     add_scan(entry, device, "in", 2)
     first = recalculate_entry(entry)
     assert recalculate_entry(entry) == first
+
+
+# --- P2-07: auto-start and duplicate window through the database ------------------
+
+
+def test_req_sta_08_starting_an_auto_start_event_puts_active_entries_in_water(
+    group_a, org, make_swimmer
+):
+    event = Event.objects.create(
+        group=group_a, name="Auto", date=T0.date(), mode=Event.Mode.SINGLE_AUTO
+    )
+    swimming = EventEntry.objects.create(event=event, swimmer=make_swimmer("Swimming"))
+    dns = EventEntry.objects.create(event=event, swimmer=make_swimmer("DNS"), active=False)
+
+    start_event(open_event(event, org), org)
+
+    swimming.refresh_from_db()
+    dns.refresh_from_db()
+    assert swimming.status == "in_water"
+    assert dns.status == "not_expected"  # REQ-REG-08: inactive entries excluded
+
+
+def test_tag_in_required_event_start_changes_nobody(setup):
+    entry, _ = setup  # setup event is single-leg, tag-in required, already started
+    recalculate_entry(entry)
+    entry.refresh_from_db()
+    assert entry.status == "not_expected"
+
+
+def test_duplicate_window_comes_from_the_group(setup, group_a):
+    entry, device = setup
+    add_scan(entry, device, "in", 0)
+    TagEvent.objects.create(
+        scan_uuid=uuid.uuid4(),
+        device=device,
+        event=entry.event,
+        tag_uid="DEADBEEF",
+        entry=entry,
+        action="in",
+        outcome="matched",
+        device_time=T0 + datetime.timedelta(seconds=20),
+    )
+
+    assert recalculate_entry(entry).needs_review is False  # default 30s: duplicate
+
+    group_a.duplicate_window_seconds = 10
+    group_a.save()
+    entry.refresh_from_db()
+    assert recalculate_entry(entry).needs_review is True  # now a repeated tag-in
