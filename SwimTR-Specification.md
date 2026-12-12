@@ -1,6 +1,6 @@
 # SwimTR Specification
 
-Status: draft for review · Last updated: 2026-12-11
+Status: draft for review · Last updated: 2026-12-12
 
 This is the single source of requirements for SwimTR.
 Delivery phases and status are in [SwimTR-Plan.md](SwimTR-Plan.md).
@@ -84,7 +84,7 @@ erDiagram
 |---|---|---|
 | SwimGroup | name, default site | One club or organization |
 | Organizer | user account, groups (many-to-many) | A group has one or more organizers (REQ-ROL-01) |
-| Swimmer | SwimTR swimmer ID, name, emergency contact name + phone, birth month/year (optional), personal bands (none, one or several — REQ-WRB-10) | **One shared record per person across all groups** (§5.1). Full date of birth is **not** collected |
+| Swimmer | SwimTR swimmer ID, name, email, emergency contact name + phone, birth month/year (optional), "only my groups" flag (REQ-REG-17), personal bands (none, one or several — REQ-WRB-10) | **One shared record per person across all groups** (§5.1). Full date of birth is **not** collected |
 | GroupMembership | swimmer, group, group swimmer ID (optional), group notes (optional), date added | Links a swimmer to each group they swim with. Notes are visible only to that group |
 | Wristband | issuing group, tag UID (unique), label printed on band, kind (personal / pool), allocated swimmer (personal only), status (REQ-WRB-08) | §5.3 |
 | Event | name, date, site, mode (single-leg tag-in required / single-leg auto-start / multi-leg), state, created by, closed by | One QR code per event |
@@ -102,17 +102,18 @@ Swimmers often swim with more than one group, so SwimTR keeps **one swimmer reco
 A swimmer joins a group (gets a GroupMembership) the first time one of that group's organizers adds them.
 
 - **REQ-REG-10** When registering swimmers for an event, an organizer can search **all** swimmers in SwimTR by name, not only their own group's.
-- **REQ-REG-11** Search results for swimmers outside the organizer's groups show only what is needed to pick the right person: name, birth month/year (if recorded), and the last 3 digits of the emergency contact phone. Emergency contact details, notes, other groups and event history are not shown.
+- **REQ-REG-11** Search results for swimmers outside the organizer's groups show only what is needed to pick the right person: name, birth month/year (if recorded), and the last 3 digits of the emergency contact phone. Email, emergency contact details, notes, other groups and event history are not shown.
 - **REQ-REG-12** Adding a swimmer from search to an event also adds them to the event's group. From then on, that group's organizers see the full record (REQ-PRV-02).
-- **REQ-REG-13** Before a new swimmer is created (manually, on-site or by CSV), SwimTR shows possible existing matches so the organizer can pick one instead of creating a duplicate.
-- **REQ-REG-14** Any organizer of a group the swimmer belongs to can update the shared details (name, emergency contact, birth month/year). Each change records who made it and when, and the previous value is kept.
+- **REQ-REG-13** Before a new swimmer is created (manually, on-site or by CSV), SwimTR shows possible existing matches (similar name, or the same email) so the organizer can pick one instead of creating a duplicate. A match on email is shown with the limited details of REQ-REG-11; the stored email is not revealed.
+- **REQ-REG-14** Any organizer of a group the swimmer belongs to can update the shared details (name, email, emergency contact, birth month/year). Each change records who made it and when, and the previous value is kept.
 - **REQ-REG-15** A super user can merge two swimmer records that turn out to be the same person; all memberships, entries and tag events move to the kept record.
 - **REQ-REG-16** Event data stays with the group that ran the event: an organizer sees a swimmer's events only for their own groups.
+- **REQ-REG-17** On the swimmer's request, an organizer of one of their groups can tick **only my groups**. The swimmer then doesn't appear in other groups' search (REQ-REG-10) or match check (REQ-REG-13); groups they already belong to are unaffected.
 
 ### 5.2 Registration
 
-- **REQ-REG-01** An organizer can add a swimmer manually with only name and emergency contact required (after the match check in REQ-REG-13).
-- **REQ-REG-02** An organizer can bulk import swimmers from CSV. Import shows a preview with errors, duplicates within the file, and possible matches to existing swimmers (REQ-REG-13) before saving.
+- **REQ-REG-01** An organizer can add a swimmer manually with only name, email and emergency contact required (after the match check in REQ-REG-13).
+- **REQ-REG-02** An organizer can bulk import swimmers from CSV. Email is a required column. Import shows a preview with errors, duplicates within the file, and possible matches to existing swimmers (REQ-REG-13) before saving.
 - **REQ-REG-03** An organizer can copy swimmers from a previous event into a new one. Nothing is copied without an explicit organizer action.
 - **REQ-REG-04** On-site registration (new swimmer + wristband assignment) takes no more than one screen and can be done on a tablet in under a minute.
 - **REQ-REG-08** An organizer can mark an entry inactive (did not start). Inactive entries are excluded from counts and from auto-start.
@@ -138,6 +139,7 @@ Every wristband is owned by a group and is one of two kinds. A group can have bo
 - **REQ-WRB-06** Collecting a band **never** changes a swimmer's status: only a tag-out does. If a band is collected from a swimmer who isn't confirmed safe, their entry is flagged for review.
 - **REQ-WRB-07** The dashboard and event summary list pool bands not yet collected, with the swimmer they were given to. The organizer can later mark each one collected or lost.
 - **REQ-WRB-08** Band status is one of: *available*, *allocated* (personal), *handed out* (pool, in an event), *lost*, *retired*. A scan of a lost or retired band is treated as an unknown band (REQ-TAG-04) and shows its status to the organizer.
+- **REQ-WRB-13** The uncollected pool band list (REQ-WRB-07) shows each swimmer's email, with a link that opens a pre-filled message in the organizer's own email app and a way to copy all the addresses. SwimTR does not send email itself in the MVP (Q9).
 - **REQ-WRB-09** At close, uncollected pool bands are shown as a warning but don't block closing (they are an asset issue, not a safety issue).
 - **REQ-REG-05** A pool band is assigned to a swimmer for an event by scanning it or typing its label. A tag UID can identify only one entry per event. Handing out a pool band on the day is one scan on the registration screen.
 - **REQ-REG-06** **All** of a swimmer's personal bands (that aren't lost or retired) identify them in any event they are entered in, whichever group runs it — no per-event assignment is needed. A tap with any of them counts as that swimmer. The band stays owned by the group that issued it. If the swimmer is also given a pool band, that works too.
@@ -292,13 +294,14 @@ This is the number the dashboard leads with and the number checked at close.
 
 ## 13. Privacy and retention
 
-SwimTR holds personal information (names, emergency contacts, birth month/year), so it must follow the NZ Privacy Act 2020.
+SwimTR holds personal information (names, emails, emergency contacts, birth month/year), so it must follow the NZ Privacy Act 2020.
 
-- **REQ-PRV-01** Only the fields in §4 are collected. Birth month/year and notes are optional.
-- **REQ-PRV-02** Emergency contact details are visible only to organizers of groups the swimmer belongs to, and to super users. They are never stored on tagging phones.
+- **REQ-PRV-01** Only the fields in §4 are collected. Birth month/year and notes are optional. Email is required: it can be the swimmer's own or, for a junior, a parent's, and several swimmers may share one.
+- **REQ-PRV-02** Email and emergency contact details are visible only to organizers of groups the swimmer belongs to, and to super users. They are never stored on tagging phones.
 - **REQ-PRV-03** Event records (TagEvents, reviews, summaries) are kept indefinitely for safety audit.
 - **REQ-PRV-04** A super user can anonymise a swimmer on request: personal details are removed in every group and event records keep only the swimmer ID. (Super user rather than organizer, because the record is shared across groups.)
-- **REQ-PRV-06** The privacy notice tells swimmers that their name and emergency contact are held in a register shared by the groups that use SwimTR (see Q3, Q7).
+- **REQ-PRV-06** The privacy notice tells swimmers that their name, email and emergency contact are held in a register shared by the groups that use SwimTR, what the email is used for (REQ-PRV-07), and that they can ask to be hidden from other groups (REQ-REG-17).
+- **REQ-PRV-07** A swimmer's email is used only to contact them about events they took part in, such as returning a pool band. It is not used for marketing.
 - **REQ-PRV-05** Personal details are not written to application logs.
 
 ## 14. Non-functional requirements
@@ -328,19 +331,20 @@ The MVP is accepted when, in a rehearsal event with real wristbands and at least
 
 ## 16. Open questions
 
-| # | Question | Proposed answer |
-|---|---|---|
-| Q1 | Is 30 seconds the right duplicate-read window? | Test in Phase 1 with real bands |
-| Q2 | Should event staff see emergency contacts during an incident? | No for MVP; the organizer has them on the dashboard |
-| Q3 | Does indefinite retention of personal data need a stated purpose and a privacy notice for swimmers? | Yes — write a short privacy notice before the first live event |
-| Q4 | Which wristband model and tag type (e.g. NTAG213) is the standard? | Record what passed the PoC; buy a test batch |
-| Q5 | Where will production be hosted? | Decide in Phase 5 |
-| Q6 | Should tag-ins during *Open* (before start) count as in the water? | Yes (REQ-EVT-05) — confirm with organizers |
-| Q7 | Should a swimmer be able to opt out of being found by other groups' search? | Yes: an organizer can tick "only my groups" on the swimmer's request; they then don't appear in other groups' search |
-| Q8 | Do the search results show enough to tell two people with the same name apart? | Name + birth month/year + last 3 phone digits — check with organizers |
+| #  | Question                                                                       | Proposed answer                                                                                                            |
+| -- | ------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
+| Q1 | Is 30 seconds the right duplicate-read window?                                 | Test in Phase 1 with real bands                                                                                            |
+| Q4 | Which wristband model and tag type (e.g. NTAG213) is the standard?             | Record what passed the PoC; buy a test batch                                                                               |
+| Q5 | Where will production be hosted?                                               | Decide in Phase 5                                                                                                          |
+| Q8 | Do the search results show enough to tell two people with the same name apart? | Name + birth month/year + last 3 phone digits — check with organizers (P1-03)                                              |
+| Q9 | Should SwimTR send band-return emails itself?                                  | Not in the MVP: the organizer's own email app is opened, pre-filled (REQ-WRB-13). Revisit if organizers find that too slow |
 
 Previously open, now resolved:
 
+- Q2 Should event staff see emergency contacts during an incident? → No for the MVP; the organizer has them on the dashboard (agreed by Jim, 2026-12-12).
+- Q3 Does indefinite retention need a stated purpose and a privacy notice? → Yes; write a short privacy notice before the first live event (REQ-PRV-06, plan P5-04).
+- Q6 Do tag-ins during *Open* count as in the water? → Yes (REQ-EVT-05).
+- Q7 Can a swimmer opt out of other groups' search? → Yes, "only my groups" (REQ-REG-17).
 - Tag-in mandatory for single-leg? → Organizer chooses per event (REQ-EVT-01/02).
 - How to store phases? → Lightweight Phase record (§4).
 - Anomaly detail on the dashboard? → Flag list with reason and scans (REQ-REV-01).

@@ -37,6 +37,8 @@ Requirements are in [SwimTR-Specification.md](SwimTR-Specification.md); day-to-d
 | 2026-12-11 | Backend work (all of Phase 2, P3-01 to P3-04) may run ahead of Phases 0–1 while the PoC phone and bands are unavailable. |
 | 2026-12-11 | Docs consolidated: one spec, one plan; `SwimTR.md` retired, overview moved to `README.md`. |
 | 2026-12-12 | A scan synced after a review that it predates re-flags the entry if it would have changed status or raised a flag, rather than being silently overridden by the review (REQ-REV-05). A late scan that agrees with the review (same resulting status, no new flag) does not re-flag. |
+| 2026-12-12 | Every swimmer has a required email, used only to contact them about events they took part in (first use: unreturned pool bands). Visible like emergency contacts; SwimTR doesn't send email itself in the MVP (REQ-REG-01, REQ-WRB-13, REQ-PRV-07, Q9). |
+| 2026-12-12 | Open questions Q2, Q3, Q6 and Q7 resolved as proposed; Q7 became REQ-REG-17 ("only my groups"). Q8 moves to the organizer walkthrough (P1-03). |
 
 ---
 
@@ -67,8 +69,8 @@ Done so far: `android-nfc-poc` builds and runs on a physical NFC phone; several 
 
 - P1-01 Beach test: run the PoC at a swim spot for 20 minutes with 5+ bands; note glare, reading distance, and how fast a queue of swimmers can tap out.
 - P1-02 Measure how often accidental double-taps happen; set the duplicate-read window (spec Q1).
-- P1-03 Walk an organizer (e.g. from Swimscape) through spec §5–§10 (incl. shared swimmer register and wristbands); record their feedback as Deck cards.
-- P1-04 Resolve the open questions in spec §16 that affect the MVP (Q2, Q3, Q6, Q7, Q8); update the spec.
+- P1-03 Walk an organizer (e.g. from Swimscape) through spec §5–§10 (incl. shared swimmer register and wristbands); ask Q8 (enough in search results to tell two people apart?) and Q9 (is opening their own email app good enough?); record their feedback as Deck cards.
+- P1-04 Resolve the open questions in spec §16 that affect the MVP (Q2, Q3, Q6, Q7, Q8); update the spec. Done 2026-12-12 except Q8, which moves to P1-03.
 - P1-05 Order a test batch of the chosen wristbands (enough for a rehearsal, ~30).
 
 **Exit criteria**
@@ -86,6 +88,8 @@ Done so far: `android-nfc-poc` builds and runs on a physical NFC phone; several 
 - P2-02 Add pytest, pytest-django, Ruff and Black; one passing smoke test; a `make test` (or script) to run them in the container.
 - P2-03 Models: SwimGroup, organizer membership (many-to-many, REQ-ROL-01), shared Swimmer + GroupMembership, Wristband (spec §4).
 - P2-03a Swimmer change history (REQ-REG-14) and the cross-group visibility rule (REQ-REG-11/16, REQ-PRV-02), with tests.
+- P2-03b Swimmer email: required field, shared detail with change history, hidden from other groups' search, matched in the duplicate check (REQ-REG-01/11/13/14, REQ-PRV-01/02); tests.
+- P2-03c "Only my groups" flag: swimmer hidden from other groups' search and match check (REQ-REG-17); tests.
 - P2-04 Models: Event, Phase, EventEntry; event states with allowed transitions (spec §6.2).
 - P2-05 Models: Device, TagEvent (append-only, unique scan UUID), Review.
 - P2-06 Status engine: pure function that recalculates an entry's status and review flag from its TagEvents and Reviews (spec §8). Tests for REQ-STA-01 to 05.
@@ -135,16 +139,16 @@ Done so far: `android-nfc-poc` builds and runs on a physical NFC phone; several 
 **Cards**
 
 - P4-01 Organizer login and group-scoped navigation (REQ-SEC-01/02).
-- P4-02 Swimmer list: add and edit swimmers, with the match check before creating (REQ-REG-01/13/14).
+- P4-02 Swimmer list: add and edit swimmers (name, email, emergency contact required; "only my groups" tick), with the match check before creating (REQ-REG-01/13/14/17).
 - P4-02a Search all swimmers and add to an event, with limited results for other groups' swimmers (REQ-REG-10/11/12).
-- P4-03 CSV import with preview, error report and matches to existing swimmers (REQ-REG-02/13).
+- P4-03 CSV import with preview, error report (incl. missing email) and matches to existing swimmers (REQ-REG-02/13).
 - P4-04 Create event: mode, site, phases (spec §6.1).
 - P4-05 Add swimmers to an event, incl. copy from a previous event (REQ-REG-03, 08). Recalculate the entry's status on add and on active/inactive change, so a late arrival in a running auto-start event is shown in the water (REQ-STA-08, REQ-REG-09).
 - P4-06 Wristband register: add bands as personal or pool, allocate personal bands, band status (REQ-WRB-01/02/08).
 - P4-06c Personal bands across groups: list existing bands when issuing, issuing group shown, who can reallocate / mark lost (REQ-WRB-10/11/12), with tests.
 - P4-06a Assign bands for an event: all personal bands resolve to the swimmer automatically, pool band by one scan at hand-out (REQ-REG-05/06/07, REQ-WRB-03/04).
-- P4-06b Uncollected pool bands: dashboard list, tick off collected or lost, warning at close (REQ-WRB-05/07/09).
-- P4-07 Quick on-site registration screen (REQ-REG-04).
+- P4-06b Uncollected pool bands: dashboard list with swimmer email, pre-filled email link and copy-all, tick off collected or lost, warning at close (REQ-WRB-05/07/09/13).
+- P4-07 Quick on-site registration screen, incl. email (REQ-REG-04).
 - P4-08 Event QR code page, printable; regenerate pairing secret (REQ-DEV-01, REQ-SEC-05).
 - P4-09 Live dashboard: counts with not-confirmed-safe first (REQ-MON-01).
 - P4-10 Live dashboard: swimmer list and HTMX auto-refresh (REQ-MON-02/03/04).
@@ -170,7 +174,7 @@ Done so far: `android-nfc-poc` builds and runs on a physical NFC phone; several 
 - P5-01 Choose hosting (spec Q5) and record the decision.
 - P5-02 Production compose file: HTTPS, static files, secrets from environment.
 - P5-03 Daily database backup and a tested restore (REQ-NFR-06).
-- P5-04 Write the swimmer privacy notice (spec Q3).
+- P5-04 Write the swimmer privacy notice (REQ-PRV-06/07): shared register, email use, "only my groups".
 - P5-05 Load test: 300 swimmers, 5 devices of simulated scans (REQ-NFR-03).
 - P5-06 One-page staff guide for the app (REQ-NFR-04).
 - P5-07 Rehearsal event, part 1: setup and single-leg run (acceptance 1–5).
