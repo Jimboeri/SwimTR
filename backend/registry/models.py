@@ -13,6 +13,8 @@ class SwimGroup(models.Model):
 
     name = models.CharField(max_length=200, unique=True)
     default_site = models.CharField(max_length=200, blank=True)
+    # Repeat taps within this many seconds on the same phone are duplicate reads (§8.2).
+    duplicate_window_seconds = models.PositiveSmallIntegerField(default=30)
     # REQ-ROL-01: a group has one or more organizers; an organizer can be in several groups.
     organizers = models.ManyToManyField(
         settings.AUTH_USER_MODEL, related_name="swim_groups", blank=True

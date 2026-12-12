@@ -36,6 +36,7 @@ Requirements are in [SwimTR-Specification.md](SwimTR-Specification.md); day-to-d
 | 2026-12-11 | A swimmer can have several personal bands; all of them identify the swimmer at any group's event. Each band stays associated with the issuing group (REQ-WRB-10–12, REQ-REG-06). |
 | 2026-12-11 | Backend work (all of Phase 2, P3-01 to P3-04) may run ahead of Phases 0–1 while the PoC phone and bands are unavailable. |
 | 2026-12-11 | Docs consolidated: one spec, one plan; `SwimTR.md` retired, overview moved to `README.md`. |
+| 2026-12-12 | A scan synced after a review that it predates re-flags the entry if it would have changed status or raised a flag, rather than being silently overridden by the review (REQ-REV-05). |
 
 ---
 
@@ -88,7 +89,8 @@ Done so far: `android-nfc-poc` builds and runs on a physical NFC phone; several 
 - P2-04 Models: Event, Phase, EventEntry; event states with allowed transitions (spec §6.2).
 - P2-05 Models: Device, TagEvent (append-only, unique scan UUID), Review.
 - P2-06 Status engine: pure function that recalculates an entry's status and review flag from its TagEvents and Reviews (spec §8). Tests for REQ-STA-01 to 05.
-- P2-07 Status engine: REQ-STA-06 to 11, duplicate-read window, and out-of-order replay. Tests for each.
+- P2-07 Status engine part 2: auto-start, skipped phases, collect flag, duplicate-read window (REQ-STA-08, 09, 11, REQ-WRB-06). Tests for each.
+- P2-07a Status engine: clock-offset correction (REQ-OFF-05) and scans synced after a review (REQ-REV-05).
 - P2-08 Confirmed-safe calculation and event counts (spec §8.3, REQ-MON-01), with tests.
 - P2-09 Django admin for super users: groups, organizers, swimmers, wristbands.
 - P2-10 Group-scoped permissions for organizers (REQ-ROL-02, REQ-SEC-02), with tests including an organizer in two groups.
@@ -136,7 +138,7 @@ Done so far: `android-nfc-poc` builds and runs on a physical NFC phone; several 
 - P4-02a Search all swimmers and add to an event, with limited results for other groups' swimmers (REQ-REG-10/11/12).
 - P4-03 CSV import with preview, error report and matches to existing swimmers (REQ-REG-02/13).
 - P4-04 Create event: mode, site, phases (spec §6.1).
-- P4-05 Add swimmers to an event, incl. copy from a previous event (REQ-REG-03, 08).
+- P4-05 Add swimmers to an event, incl. copy from a previous event (REQ-REG-03, 08). Recalculate the entry's status on add and on active/inactive change, so a late arrival in a running auto-start event is shown in the water (REQ-STA-08, REQ-REG-09).
 - P4-06 Wristband register: add bands as personal or pool, allocate personal bands, band status (REQ-WRB-01/02/08).
 - P4-06c Personal bands across groups: list existing bands when issuing, issuing group shown, who can reallocate / mark lost (REQ-WRB-10/11/12), with tests.
 - P4-06a Assign bands for an event: all personal bands resolve to the swimmer automatically, pool band by one scan at hand-out (REQ-REG-05/06/07, REQ-WRB-03/04).
