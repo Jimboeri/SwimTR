@@ -36,7 +36,7 @@ Requirements are in [SwimTR-Specification.md](SwimTR-Specification.md); day-to-d
 | 2026-12-11 | A swimmer can have several personal bands; all of them identify the swimmer at any group's event. Each band stays associated with the issuing group (REQ-WRB-10–12, REQ-REG-06). |
 | 2026-12-11 | Backend work (all of Phase 2, P3-01 to P3-04) may run ahead of Phases 0–1 while the PoC phone and bands are unavailable. |
 | 2026-12-11 | Docs consolidated: one spec, one plan; `SwimTR.md` retired, overview moved to `README.md`. |
-| 2026-12-12 | A scan synced after a review that it predates re-flags the entry if it would have changed status or raised a flag, rather than being silently overridden by the review (REQ-REV-05). |
+| 2026-12-12 | A scan synced after a review that it predates re-flags the entry if it would have changed status or raised a flag, rather than being silently overridden by the review (REQ-REV-05). A late scan that agrees with the review (same resulting status, no new flag) does not re-flag. |
 
 ---
 
@@ -91,6 +91,7 @@ Done so far: `android-nfc-poc` builds and runs on a physical NFC phone; several 
 - P2-06 Status engine: pure function that recalculates an entry's status and review flag from its TagEvents and Reviews (spec §8). Tests for REQ-STA-01 to 05.
 - P2-07 Status engine part 2: auto-start, skipped phases, collect flag, duplicate-read window (REQ-STA-08, 09, 11, REQ-WRB-06). Tests for each.
 - P2-07a Status engine: clock-offset correction (REQ-OFF-05) and scans synced after a review (REQ-REV-05).
+- P2-07b Late scans that agree with the review don't re-flag (REQ-REV-05).
 - P2-08 Confirmed-safe calculation and event counts (spec §8.3, REQ-MON-01), with tests.
 - P2-09 Django admin for super users: groups, organizers, swimmers, wristbands.
 - P2-10 Group-scoped permissions for organizers (REQ-ROL-02, REQ-SEC-02), with tests including an organizer in two groups.
@@ -108,7 +109,7 @@ Done so far: `android-nfc-poc` builds and runs on a physical NFC phone; several 
 
 - P3-01 Pairing endpoint: exchange QR pairing secret for a device token (REQ-DEV-02, REQ-SEC-03/04).
 - P3-02 Roster endpoint for a paired device (REQ-OFF-01), excluding emergency contacts; tests.
-- P3-03 Scan upload endpoint: batch upload, idempotent on scan UUID, records clock offset (REQ-OFF-04/05); tests.
+- P3-03 Scan upload endpoint: batch upload, idempotent on scan UUID, records the clock offset on the Device and on each TagEvent (`clock_offset_ms`), then recalculates affected entries (REQ-OFF-04/05); tests.
 - P3-04 Start event / start phase endpoint (REQ-EVT-06); tests.
 
 **Cards — app**

@@ -115,6 +115,10 @@ class TagEvent(AppendOnlyModel):
     outcome = models.CharField(max_length=15, choices=Outcome.choices)
     device_time = models.DateTimeField()
     server_time = models.DateTimeField(auto_now_add=True)
+    # The device's clock offset (server minus device) at the sync that delivered this
+    # scan. Stored per scan so later syncs never reorder old history (REQ-OFF-05,
+    # REQ-STA-10). Null means no correction.
+    clock_offset_ms = models.BigIntegerField(null=True, blank=True)
     phase = models.ForeignKey(
         Phase, null=True, blank=True, on_delete=models.PROTECT, related_name="tag_events"
     )

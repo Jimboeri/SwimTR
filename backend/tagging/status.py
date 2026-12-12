@@ -9,12 +9,15 @@ runs the engine and saves the cached result on the EventEntry.
 
 Covered: the §8.2 transition table (REQ-STA-01..07), reviews (P2-06); auto-start
 (REQ-STA-08), skipped phases (REQ-STA-09), duplicate reads (REQ-STA-11) and band
-collection (REQ-WRB-06) (P2-07). Clock-offset correction is card P2-07a: until then
-scan times are device times.
+collection (REQ-WRB-06) (P2-07); clock-offset correction (REQ-OFF-05) and scans
+that arrive after a review (REQ-REV-05) (P2-07a).
+
+Clock: every time the engine sees is on the server clock. A scan's device time is
+corrected by the clock offset recorded with it; reviews are already server times.
 """
 
 import datetime
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import StrEnum
 
 from events.models import Event, EventEntry
@@ -39,16 +42,22 @@ class Reason(StrEnum):
     REPEATED_TAG_OUT = "repeated_tag_out"  # REQ-STA-05
     RE_ENTRY = "re_entry"  # REQ-STA-07
     COLLECTED_WHILE_NOT_SAFE = "collected_while_not_safe"  # REQ-WRB-06
+    SCAN_AFTER_REVIEW = "scan_after_review"  # REQ-REV-05
 
 
 @dataclass(frozen=True)
 class Scan:
-    """A matched scan for one entry. `time` is the device time of the scan."""
+    """A matched scan for one entry.
+
+    time: when the scan was made, corrected to the server clock (REQ-OFF-05).
+    received: when the server received it; None if unknown (never counts as late).
+    """
 
     id: int
     action: str
     time: datetime.datetime
     device_id: int = 0
+    received: datetime.datetime | None = None
 
 
 @dataclass(frozen=True)
@@ -110,6 +119,85 @@ def _is_duplicate(scan: Scan, previous: Scan | None, window: datetime.timedelta 
 
 _AUTO_START, _SCAN, _REVIEW = 0, 1, 2  # order of items at the same instant
 
+_Item = tuple[tuple[datetime.datetime, int, int], object]
+
+
+@dataclass
+class _State:
+    status: str = NOT_EXPECTED
+    in_by_auto_start: bool = False  # in the water only because the event auto-started
+    flags: list[Flag] = field(default_factory=list)
+    duplicates: list[int] = field(default_factory=list)
+    previous: Scan | None = None
+
+    def view(self) -> tuple[str, tuple[tuple[Reason, int], ...]]:
+        """What the organizer sees: the status and the flags."""
+        return self.status, tuple((f.reason, f.scan_id) for f in self.flags)
+
+
+def _late_scans(timeline: list[_Item], review_key: tuple, review: Correction) -> list[Scan]:
+    """Scans made before the review but received by the server after it (REQ-REV-05)."""
+    return [
+        item
+        for key, item in timeline
+        if key < review_key
+        and isinstance(item, Scan)
+        and item.received is not None
+        and item.received > review.time
+    ]
+
+
+def _replay(timeline: list[_Item], multi_leg: bool, window: datetime.timedelta | None) -> _State:
+    state = _State()
+
+    for key, item in timeline:
+        if item == _AUTO_START:
+            if state.status == NOT_EXPECTED:  # REQ-STA-08
+                state.status, state.in_by_auto_start = IN_WATER, True
+            continue
+
+        if isinstance(item, Correction):
+            late = _late_scans(timeline, key, item)
+            if late:
+                # Replay what the organizer could see when they reviewed.
+                known = [(k, i) for k, i in timeline if k < key and not any(i is s for s in late)]
+                seen = _replay(known, multi_leg, window)
+                # Late scans that agree with the review (they lead to the status the
+                # organizer chose and add no flags) need no second look.
+                agrees = state.status == item.new_status and state.flags == seen.flags
+                stale = seen.view() != state.view() and not agrees
+            else:
+                stale = False
+            state.status, state.in_by_auto_start = item.new_status, False
+            state.flags = []  # a review resolves everything before it
+            if stale:  # REQ-REV-05: the review was made without seeing these scans
+                state.flags.append(Flag(Reason.SCAN_AFTER_REVIEW, late[0].id, item.time))
+            continue
+
+        scan = item
+        if _is_duplicate(scan, state.previous, window):
+            state.duplicates.append(scan.id)
+            state.previous = scan
+            continue
+        state.previous = scan
+
+        if scan.action == COLLECT:
+            # REQ-WRB-06: never changes status; flag if not confirmed safe (§8.3).
+            if state.status == IN_WATER or state.flags:
+                state.flags.append(Flag(Reason.COLLECTED_WHILE_NOT_SAFE, scan.id, scan.time))
+            continue
+
+        if scan.action == TAG_IN and state.in_by_auto_start:
+            state.in_by_auto_start = False  # optional tag-in in auto-start mode (REQ-EVT-02)
+            continue
+
+        state.status, reason = _apply(state.status, scan.action, multi_leg)
+        state.in_by_auto_start = False
+        if reason is not None:
+            state.flags.append(Flag(reason=reason, scan_id=scan.id, time=scan.time))
+
+    return state
+
 
 def compute_status(
     scans: list[Scan],
@@ -128,56 +216,18 @@ def compute_status(
         if scan.action not in ACTIONS:
             raise ValueError(f"Unknown scan action: {scan.action!r}")
 
-    timeline = [((s.time, _SCAN, s.id), s) for s in scans]
+    timeline: list[_Item] = [((s.time, _SCAN, s.id), s) for s in scans]
     timeline += [((r.time, _REVIEW, r.id), r) for r in reviews]  # organizer wins ties
     if auto_start_at is not None:
         timeline.append(((auto_start_at, _AUTO_START, 0), _AUTO_START))
     timeline.sort(key=lambda item: item[0])
 
-    status = NOT_EXPECTED
-    in_by_auto_start = False  # in the water only because the event auto-started
-    flags: list[Flag] = []
-    duplicates: list[int] = []
-    previous: Scan | None = None
-
-    for _, item in timeline:
-        if item == _AUTO_START:
-            if status == NOT_EXPECTED:  # REQ-STA-08
-                status, in_by_auto_start = IN_WATER, True
-            continue
-
-        if isinstance(item, Correction):
-            status, in_by_auto_start = item.new_status, False
-            flags = []  # a review resolves everything before it
-            continue
-
-        scan = item
-        if _is_duplicate(scan, previous, duplicate_window):
-            duplicates.append(scan.id)
-            previous = scan
-            continue
-        previous = scan
-
-        if scan.action == COLLECT:
-            # REQ-WRB-06: never changes status; flag if not confirmed safe (§8.3).
-            if status == IN_WATER or flags:
-                flags.append(Flag(Reason.COLLECTED_WHILE_NOT_SAFE, scan.id, scan.time))
-            continue
-
-        if scan.action == TAG_IN and in_by_auto_start:
-            in_by_auto_start = False  # optional tag-in in auto-start mode (REQ-EVT-02)
-            continue
-
-        status, reason = _apply(status, scan.action, multi_leg)
-        in_by_auto_start = False
-        if reason is not None:
-            flags.append(Flag(reason=reason, scan_id=scan.id, time=scan.time))
-
+    state = _replay(timeline, multi_leg, duplicate_window)
     return Result(
-        status=status,
-        needs_review=bool(flags),
-        flags=tuple(flags),
-        duplicates=tuple(duplicates),
+        status=state.status,
+        needs_review=bool(state.flags),
+        flags=tuple(state.flags),
+        duplicates=tuple(state.duplicates),
     )
 
 
@@ -191,11 +241,24 @@ def tagged_in_during(
     )
 
 
+def server_clock(tag: TagEvent) -> datetime.datetime:
+    """When the scan was made, on the server clock (REQ-OFF-05)."""
+    if tag.clock_offset_ms is None:
+        return tag.device_time
+    return tag.device_time + datetime.timedelta(milliseconds=tag.clock_offset_ms)
+
+
 def recalculate_entry(entry: EventEntry) -> Result:
     """Recalculate an entry from its full history and save the cached status."""
     event = entry.event
     scans = [
-        Scan(id=t.id, action=t.action, time=t.device_time, device_id=t.device_id)
+        Scan(
+            id=t.id,
+            action=t.action,
+            time=server_clock(t),
+            device_id=t.device_id,
+            received=t.server_time,
+        )
         for t in entry.tag_events.filter(outcome=TagEvent.Outcome.MATCHED)
     ]
     reviews = [
