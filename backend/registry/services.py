@@ -10,6 +10,7 @@ from .visibility import can_edit_shared_details
 SHARED_FIELDS = (
     "first_name",
     "last_name",
+    "email",
     "emergency_contact_name",
     "emergency_contact_phone",
     "birth_month",

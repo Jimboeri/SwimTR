@@ -64,8 +64,27 @@ def search_swimmers(user, query: str, limit: int = SEARCH_LIMIT) -> list[Swimmer
     swimmers = Swimmer.objects.all()
     for term in terms:
         swimmers = swimmers.filter(Q(first_name__istartswith=term) | Q(last_name__istartswith=term))
-    swimmers = swimmers.order_by("last_name", "first_name", "id")[:limit]
+    return _summaries(user, swimmers.order_by("last_name", "first_name", "id")[:limit])
 
+
+def possible_matches(
+    user, first_name: str, last_name: str, email: str, limit: int = SEARCH_LIMIT
+) -> list[SwimmerSummary]:
+    """Existing swimmers who may be the person about to be created (REQ-REG-13): the
+    same full name, or the same email (case-insensitive). Results are limited
+    summaries, so a match on email never reveals the stored address (REQ-REG-11)."""
+    if not user.is_authenticated:
+        return []
+    same_name = Q(first_name__iexact=first_name.strip(), last_name__iexact=last_name.strip())
+    condition = same_name
+    if email.strip():
+        condition |= Q(email__iexact=email.strip())
+    swimmers = Swimmer.objects.filter(condition).order_by("last_name", "first_name", "id")
+    return _summaries(user, swimmers[:limit])
+
+
+def _summaries(user, swimmers) -> list[SwimmerSummary]:
+    swimmers = list(swimmers)
     my_group_ids = set(groups_for_user(user).values_list("id", flat=True))
     member_ids = set(
         GroupMembership.objects.filter(
