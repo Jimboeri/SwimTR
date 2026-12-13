@@ -1,6 +1,6 @@
 # SwimTR Plan
 
-Status: Phase 0 in progress · Last updated: 2026-12-11
+Status: Phase 0 in progress (paused: hardware away) · Phase 2 done · Last updated: 2026-12-13
 
 How SwimTR gets from proof of concept to a first live event.
 Requirements are in [SwimTR-Specification.md](SwimTR-Specification.md); day-to-day work is tracked on the Deck board **SwimTR** (id 18).
@@ -18,7 +18,7 @@ Requirements are in [SwimTR-Specification.md](SwimTR-Specification.md); day-to-d
 |---|---|---|
 | 0 | NFC proof of concept | In progress — tags read on a real phone |
 | 1 | Field test and spec sign-off | Not started |
-| 2 | Backend foundation and status engine | Not started |
+| 2 | Backend foundation and status engine | **Done** 2026-12-13 — 231 tests passing |
 | 3 | Android tagging app | Not started |
 | 4 | Organizer web app | Not started |
 | 5 | Rehearsal and deployment (MVP acceptance) | Not started |
@@ -83,6 +83,9 @@ Done so far: `android-nfc-poc` builds and runs on a physical NFC phone; several 
 
 **Goal:** a Django backend with the data model and a fully tested status engine. *All Phase 2 cards can start early, in parallel with Phases 0 and 1 — none need the phone or bands.*
 
+**Status: done 2026-12-13.** All cards below are complete and merged to `main`; `make check` passes (231 tests).
+Built ahead of Phases 0–1 while the PoC phone and bands are away (decision 2026-12-11).
+
 **Cards**
 
 - P2-01 Create `backend/` Django 5.2 project with `compose.yaml` (web + Postgres), `.env.example`, and a README run section.
@@ -104,8 +107,15 @@ Done so far: `android-nfc-poc` builds and runs on a physical NFC phone; several 
 
 **Exit criteria**
 
-- `docker compose up` gives a working admin.
-- All REQ-STA requirements have passing tests.
+- ✅ `docker compose up` gives a working admin.
+- ✅ All REQ-STA requirements have passing tests (REQ-STA-01 to 11, each named in at least one test).
+
+**Carried into later phases**
+
+- The full close safety check with acknowledgement (REQ-EVT-08 to 10) is P4-13; until then admin Close refuses while anyone is not confirmed safe.
+- The scan upload endpoint (P3-03) must store the clock offset on each TagEvent and recalculate affected entries.
+- Organizer views (Phase 4) must fetch through the `*_for_user` scopes and check `can_manage_*` before changes (P2-10).
+- Q8 and Q9 still need an organizer's view (P1-03).
 
 ## Phase 3 — Android tagging app
 
