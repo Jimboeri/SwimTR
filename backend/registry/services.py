@@ -15,6 +15,7 @@ SHARED_FIELDS = (
     "emergency_contact_phone",
     "birth_month",
     "birth_year",
+    "only_my_groups",  # REQ-REG-17
 )
 
 
