@@ -39,6 +39,7 @@ Requirements are in [SwimTR-Specification.md](SwimTR-Specification.md); day-to-d
 | 2026-12-12 | A scan synced after a review that it predates re-flags the entry if it would have changed status or raised a flag, rather than being silently overridden by the review (REQ-REV-05). A late scan that agrees with the review (same resulting status, no new flag) does not re-flag. |
 | 2026-12-12 | Every swimmer has a required email, used only to contact them about events they took part in (first use: unreturned pool bands). Visible like emergency contacts; SwimTR doesn't send email itself in the MVP (REQ-REG-01, REQ-WRB-13, REQ-PRV-07, Q9). |
 | 2026-12-12 | Open questions Q2, Q3, Q6 and Q7 resolved as proposed; Q7 became REQ-REG-17 ("only my groups"). Q8 moves to the organizer walkthrough (P1-03). |
+| 2026-12-13 | An inactive (did-not-start) entry that is not confirmed safe stays in the counts and the not-confirmed-safe list (REQ-REG-08, safety bias). |
 
 ---
 

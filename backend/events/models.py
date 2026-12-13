@@ -90,6 +90,10 @@ class Phase(models.Model):
 class EventEntry(models.Model):
     """A swimmer entered in one event."""
 
+    # §8.3: confirmed safe only when Out or Not expected AND not flagged. Everything
+    # else (in the water, or any flag) is not confirmed safe. Use in queries.
+    CONFIRMED_SAFE = Q(status__in=["out", "not_expected"], needs_review=False)
+
     class Status(models.TextChoices):
         NOT_EXPECTED = "not_expected", "Not expected"
         IN_WATER = "in_water", "In the water"
@@ -127,3 +131,8 @@ class EventEntry(models.Model):
 
     def __str__(self) -> str:
         return f"{self.swimmer} in {self.event}"
+
+    @property
+    def is_confirmed_safe(self) -> bool:
+        """§8.3. Must agree with CONFIRMED_SAFE."""
+        return self.status in (self.Status.OUT, self.Status.NOT_EXPECTED) and not self.needs_review
