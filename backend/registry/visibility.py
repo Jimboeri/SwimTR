@@ -49,6 +49,16 @@ class SwimmerSummary:
     in_my_groups: bool
 
 
+def _findable(user, swimmers: QuerySet[Swimmer]) -> QuerySet[Swimmer]:
+    """Drop swimmers who asked to be found only by their own groups (REQ-REG-17),
+    unless they belong to one of the user's groups. Super users see everyone."""
+    if user.is_superuser:
+        return swimmers
+    return swimmers.filter(
+        Q(only_my_groups=False) | Q(memberships__group__in=groups_for_user(user))
+    ).distinct()
+
+
 def search_swimmers(user, query: str, limit: int = SEARCH_LIMIT) -> list[SwimmerSummary]:
     """Search all swimmers by name, across every group (REQ-REG-10).
 
@@ -61,7 +71,7 @@ def search_swimmers(user, query: str, limit: int = SEARCH_LIMIT) -> list[Swimmer
     if not terms:
         return []
 
-    swimmers = Swimmer.objects.all()
+    swimmers = _findable(user, Swimmer.objects.all())
     for term in terms:
         swimmers = swimmers.filter(Q(first_name__istartswith=term) | Q(last_name__istartswith=term))
     return _summaries(user, swimmers.order_by("last_name", "first_name", "id")[:limit])
@@ -79,7 +89,9 @@ def possible_matches(
     condition = same_name
     if email.strip():
         condition |= Q(email__iexact=email.strip())
-    swimmers = Swimmer.objects.filter(condition).order_by("last_name", "first_name", "id")
+    swimmers = _findable(user, Swimmer.objects.filter(condition)).order_by(
+        "last_name", "first_name", "id"
+    )
     return _summaries(user, swimmers[:limit])
 
 

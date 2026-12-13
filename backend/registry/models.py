@@ -49,6 +49,9 @@ class Swimmer(models.Model):
     birth_year = models.PositiveSmallIntegerField(
         null=True, blank=True, validators=[MinValueValidator(1900), MaxValueValidator(2100)]
     )
+    # On the swimmer's request: hidden from other groups' search and match check
+    # (REQ-REG-17). Groups they already belong to are unaffected.
+    only_my_groups = models.BooleanField(default=False)
     groups = models.ManyToManyField(SwimGroup, through="GroupMembership", related_name="swimmers")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
