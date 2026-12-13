@@ -23,6 +23,29 @@ def groups_for_user(user) -> QuerySet[SwimGroup]:
     return SwimGroup.objects.filter(organizers=user)
 
 
+def can_manage_group(user, group: SwimGroup) -> bool:
+    """All organizers of a group have equal access to it (REQ-ROL-02)."""
+    if not user.is_authenticated:
+        return False
+    return user.is_superuser or group.organizers.filter(pk=user.pk).exists()
+
+
+def swimmers_for_user(user) -> QuerySet[Swimmer]:
+    """Swimmers whose full record the user may see: members of their groups
+    (REQ-PRV-02). Anyone else is only reachable through search (REQ-REG-11)."""
+    if not user.is_authenticated:
+        return Swimmer.objects.none()
+    if user.is_superuser:
+        return Swimmer.objects.all()
+    return Swimmer.objects.filter(memberships__group__in=groups_for_user(user)).distinct()
+
+
+def wristbands_for_user(user) -> QuerySet[Wristband]:
+    """Bands the user's groups issued and manage (REQ-WRB-11). Other groups' bands
+    worn by the user's swimmers are shown through visible_personal_bands."""
+    return Wristband.objects.filter(issuing_group__in=groups_for_user(user))
+
+
 def can_see_full_record(user, swimmer: Swimmer) -> bool:
     """Full details incl. emergency contact: super users, or organizers of the
     swimmer's groups (REQ-PRV-02)."""
