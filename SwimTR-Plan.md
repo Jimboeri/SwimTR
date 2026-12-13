@@ -99,6 +99,7 @@ Done so far: `android-nfc-poc` builds and runs on a physical NFC phone; several 
 - P2-07b Late scans that agree with the review don't re-flag (REQ-REV-05).
 - P2-08 Confirmed-safe calculation and event counts (spec §8.3, REQ-MON-01), with tests.
 - P2-09 Django admin for super users: groups, organizers, swimmers, wristbands.
+- P2-09a Admin actions for open, start, start next phase and close event, calling events.services (helps test the device API before the organizer UI).
 - P2-10 Group-scoped permissions for organizers (REQ-ROL-02, REQ-SEC-02), with tests including an organizer in two groups.
 
 **Exit criteria**
