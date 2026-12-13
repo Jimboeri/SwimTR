@@ -1,6 +1,7 @@
 """Swim groups, the shared swimmer register, and wristbands (spec §3.1, §4, §5)."""
 
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import Q
@@ -179,6 +180,16 @@ class Wristband(models.Model):
         # Normalise on every save so all input paths store the same form (CLAUDE.md).
         self.tag_uid = normalise_tag_uid(self.tag_uid)
         super().save(*args, **kwargs)
+
+    def clean_fields(self, exclude=None):
+        # Forms (admin, organizer UI) validate before saving: normalise first so typed
+        # input like "04:a2:3b:1c" is accepted. Bad input is reported by the validator.
+        if self.tag_uid and not (exclude and "tag_uid" in exclude):
+            try:
+                self.tag_uid = normalise_tag_uid(self.tag_uid)
+            except ValidationError:
+                pass
+        super().clean_fields(exclude=exclude)
 
     @property
     def identifies_swimmer(self) -> bool:
