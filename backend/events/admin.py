@@ -1,8 +1,9 @@
 """Django admin for super users (P2-09). Event state changes go through
 events.services (open, start, close), so state fields are read-only here."""
 
-from django.contrib import admin
+from django.contrib import admin, messages
 
+from . import services
 from .models import Event, EventEntry, Phase
 
 
@@ -37,6 +38,39 @@ class EventAdmin(admin.ModelAdmin):
         "closed_by",
     ]
     inlines = [PhaseInline]
+    actions = ["open_events", "start_events", "start_next_phase", "close_events"]
+
+    def _run(self, request, queryset, verb, transition):
+        for event in queryset:
+            try:
+                transition(event)
+            except services.InvalidTransition as exc:
+                self.message_user(
+                    request, f"{event}: not {verb}. {' '.join(exc.messages)}", messages.ERROR
+                )
+            else:
+                self.message_user(request, f"{event}: {verb}.", messages.SUCCESS)
+
+    @admin.action(description="Open selected events (devices can pair)")
+    def open_events(self, request, queryset):
+        self._run(request, queryset, "opened", lambda e: services.open_event(e, request.user))
+
+    @admin.action(description="Start selected events")
+    def start_events(self, request, queryset):
+        self._run(request, queryset, "started", lambda e: services.start_event(e, request.user))
+
+    @admin.action(description="Start next phase (multi-leg)")
+    def start_next_phase(self, request, queryset):
+        self._run(
+            request,
+            queryset,
+            "moved to the next phase",
+            lambda e: services.start_next_phase(e, request.user),
+        )
+
+    @admin.action(description="Close selected events (only when everyone is confirmed safe)")
+    def close_events(self, request, queryset):
+        self._run(request, queryset, "closed", lambda e: _close_if_all_safe(e, request.user))
 
     def save_model(self, request, obj, form, change):
         if not change:
@@ -66,3 +100,17 @@ class EventEntryAdmin(admin.ModelAdmin):
             obj.added_by = request.user
         super().save_model(request, obj, form, change)
         recalculate_entry(obj)  # e.g. active changed, or late arrival in auto-start
+
+
+def _close_if_all_safe(event: Event, user) -> Event:
+    """Admin close: refuse while anyone is not confirmed safe (§8.3, REQ-EVT-09).
+    Acknowledging with a written reason is the organizer close screen (P4-13)."""
+    from tagging.counts import not_confirmed_safe_entries  # tagging depends on events
+
+    not_safe = not_confirmed_safe_entries(event).count()
+    if not_safe:
+        raise services.InvalidTransition(
+            f"{not_safe} swimmer(s) not confirmed safe: review them first.",
+            code="not_confirmed_safe",
+        )
+    return services.close_event(event, user)

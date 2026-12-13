@@ -261,3 +261,77 @@ def test_wristband_form_reports_bad_tag_uid(client, group_a):
     assert response.status_code == 200
     assert b"hexadecimal" in response.content
     assert not Wristband.objects.exists()
+
+
+# --- Event actions (P2-09a) -------------------------------------------------------
+
+
+def act(client, action, *events):
+    return client.post(
+        url(Event, "changelist"),
+        {"action": action, "_selected_action": [e.pk for e in events]},
+        follow=True,
+    )
+
+
+def page_messages(response):
+    return [str(m) for m in response.context["messages"]]
+
+
+@pytest.fixture
+def draft(group_a):
+    return Event.objects.create(
+        group=group_a, name="Test", date=T0.date(), mode=Event.Mode.MULTI_LEG
+    )
+
+
+def test_admin_opens_and_starts_an_event(client, draft, superuser):
+    act(client, "open_events", draft)
+    response = act(client, "start_events", draft)
+
+    draft.refresh_from_db()
+    assert draft.state == Event.State.RUNNING
+    assert draft.started_by == superuser
+    assert draft.current_phase.number == 1
+    assert page_messages(response) == ["Test (2026-01-10): started."]
+
+
+def test_admin_starts_next_phase(client, draft):
+    act(client, "open_events", draft)
+    act(client, "start_events", draft)
+    act(client, "start_next_phase", draft)
+
+    draft.refresh_from_db()
+    assert draft.current_phase.number == 2
+
+
+def test_admin_invalid_transition_is_reported_not_raised(client, draft):
+    response = act(client, "start_events", draft)  # Draft can't start
+
+    assert response.status_code == 200
+    draft.refresh_from_db()
+    assert draft.state == Event.State.DRAFT
+    [message] = page_messages(response)
+    assert message.startswith("Test (2026-01-10): not started.")
+
+
+def test_admin_close_refused_while_someone_is_not_confirmed_safe(client, running):
+    event, entry, *_ = running
+    entry.refresh_from_db()
+    EventEntry.objects.filter(pk=entry.pk).update(status="in_water")
+
+    response = act(client, "close_events", event)
+
+    event.refresh_from_db()
+    assert event.state == Event.State.RUNNING
+    assert "1 swimmer(s) not confirmed safe" in page_messages(response)[0]
+
+
+def test_admin_closes_when_everyone_is_confirmed_safe(client, running, superuser):
+    event, entry, *_ = running
+    EventEntry.objects.filter(pk=entry.pk).update(status="out", needs_review=False)
+
+    act(client, "close_events", event)
+
+    event.refresh_from_db()
+    assert (event.state, event.closed_by) == (Event.State.CLOSED, superuser)
