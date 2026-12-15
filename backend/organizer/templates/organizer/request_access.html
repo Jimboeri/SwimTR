@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Request access{% endblock %}
+{% block content %}
+<h1>Request organizer access</h1>
+<p>Tell us about your swim group. The SwimTR administrator reviews every request and emails you an invite link once your group is set up.</p>
+<form method="post" class="stack" novalidate>
+  {% csrf_token %}
+  {% for field in form %}
+    {% if field.name == "website" %}
+      <div class="hp" aria-hidden="true"><label>{{ field.label }} {{ field }}</label></div>
+    {% elif field.name == "group_kind" %}
+      <fieldset>
+        <legend>{{ field.label|capfirst }}</legend>
+        {{ field }}
+        {% for error in field.errors %}<span class="error">{{ error }}</span>{% endfor %}
+      </fieldset>
+    {% else %}
+      <label>{{ field.label|capfirst }} {{ field }}
+        {% if field.help_text %}<span class="muted help">{{ field.help_text }}</span>{% endif %}
+        {% for error in field.errors %}<span class="error">{{ error }}</span>{% endfor %}
+      </label>
+    {% endif %}
+  {% endfor %}
+  {% for error in form.non_field_errors %}<p class="error">{{ error }}</p>{% endfor %}
+  <button type="submit">Send request</button>
+</form>
+<p class="muted">We use these details only to set up your access. Requests are deleted 90 days after they are handled.</p>
+{% endblock %}
