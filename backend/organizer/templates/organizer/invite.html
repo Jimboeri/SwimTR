@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Join {{ invite.group.name }}{% endblock %}
+{% block content %}
+<h1>Join {{ invite.group.name }}</h1>
+<p>You have been invited to be an organizer of <strong>{{ invite.group.name }}</strong> on SwimTR.
+   This link works once and expires on {{ invite.expires_at|date:"j F Y" }}.</p>
+{% if user.is_authenticated %}
+  <form method="post">
+    {% csrf_token %}
+    <p>You are logged in as <strong>{{ user.username }}</strong>.</p>
+    <button type="submit">Join {{ invite.group.name }}</button>
+  </form>
+{% else %}
+  <h2>Create your account</h2>
+  <form method="post" class="stack">
+    {% csrf_token %}
+    {% for field in form %}
+      <label>{{ field.label }} {{ field }}
+        {% if field.help_text %}<span class="muted help">{{ field.help_text|safe }}</span>{% endif %}
+        {% for error in field.errors %}<span class="error">{{ error }}</span>{% endfor %}
+      </label>
+    {% endfor %}
+    {% for error in form.non_field_errors %}<p class="error">{{ error }}</p>{% endfor %}
+    <button type="submit">Create account and join</button>
+  </form>
+  <p>Already have a SwimTR account? <a href="{{ login_url }}">Log in first</a>, then you'll come back here to join.</p>
+{% endif %}
+{% endblock %}

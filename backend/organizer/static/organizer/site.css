@@ -43,3 +43,4 @@ input { min-height: 2.6rem; padding: 0.3rem 0.5rem; border: 2px solid var(--mute
 .lead { font-size: 1.15rem; }
 .steps li { margin-bottom: 0.6rem; }
 a.button { display: inline-block; min-height: 2.6rem; padding: 0.5rem 1.2rem; background: var(--accent); color: var(--paper); border: 2px solid var(--ink); border-radius: 6px; text-decoration: none; font-weight: 600; }
+.help { font-weight: normal; font-size: 0.85rem; } .help ul { margin: 0.2rem 0 0; padding-left: 1.2rem; }

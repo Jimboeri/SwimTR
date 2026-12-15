@@ -60,11 +60,19 @@ Design principles:
 - **REQ-ROL-02** All organizers of a group have the same access: any of them can manage the group's swimmers and wristbands, and create, run, review and close any of its events. An organizer sees only the data of their own groups.
 - **REQ-ROL-03** Several organizers can use the dashboard for the same event at the same time and see the same live state. If two organizers act on the same item (e.g. resolve the same flag), the second sees that it has already been handled and by whom.
 - **REQ-ROL-04** Registration changes, reviews, event start/close and close acknowledgements record which organizer did them.
-- **REQ-ROL-05** There is no public sign-up. A super user creates a swim group and an invite for its first organizer; SwimTR shows a one-time invite link that the super user sends themselves (SwimTR sends no email).
-- **REQ-ROL-06** Any organizer of a group can invite more organizers to that group in the same way. An invite is for one group, works once, expires after 7 days and can be cancelled. Accepting it creates the account (username and password chosen by the invitee) or, for someone who already has an account, adds the group to it after they log in. Invites record who created and who accepted them.
+- **REQ-ROL-05** There is no public sign-up. A super user reviews access requests (REQ-ROL-10) in admin and approves one by creating a new swim group or choosing an existing one; SwimTR then creates an invite and emails the requester the link with a short getting-started guide. A request can be declined with an optional reason, which is emailed. A super user can also create an invite directly; its link is shown once on screen and can be emailed.
+- **REQ-ROL-06** Any organizer of a group can invite more organizers to that group by entering their email address (SwimTR emails the link) or by copying the link. An invite is for one group, works once, expires after 7 days and can be cancelled. Accepting it creates the account (username and password chosen by the invitee) or, for someone who already has an account, adds the group to it after they log in. Invites record who created and who accepted them.
 - **REQ-ROL-07** Any organizer of a group can remove another organizer from it, and an organizer can leave a group. A group always keeps at least one organizer. Removals are recorded (who and when).
-- **REQ-ROL-08** Forgotten passwords are reset by a super user for the MVP (no email). Revisit with Q9 if a mail service is added.
-- **REQ-ROL-09** The public welcome page explains how to get access (new group, joining a group, using an invite link, forgotten password) and how to contact the SwimTR administrator. The contact name and email are set per installation, not in the code; without them a generic message is shown. Visitors see no group or swimmer data.
+- **REQ-ROL-08** Forgotten passwords are reset by an emailed one-time link. Every organizer account has an email address, captured when they accept their invite.
+- **REQ-ROL-09** The public welcome page explains how to get access (request access, joining a group, using an invite link, forgotten password), links to the access request form, and shows how to contact the SwimTR administrator. The contact name and email are set per installation, not in the code; without them a generic message is shown. Visitors see no group or swimmer data.
+- **REQ-ROL-10** Anyone can request access with a public form: name, email, phone (optional), the swim group or club, whether it is a new group or one already on SwimTR, and a short message. A hidden-field check stops simple spam bots. SwimTR stores the request, emails the SwimTR administrator, and emails the requester a confirmation saying what happens next.
+
+### 3.2 Email
+
+- **REQ-EML-01** SwimTR sends email through a mail service set per installation (SMTP settings in `.env`, Q10). In development, emails are written to the server log instead of being sent.
+- **REQ-EML-02** Emails are plain text, come from a configured SwimTR address, and say why the recipient is getting them. SwimTR never emails swimmers without an organizer's action (REQ-PRV-07).
+- **REQ-EML-03** If an email can't be sent, the action still completes and the person who did it is told, with the link or message shown so they can pass it on another way.
+- **REQ-EML-04** Application logs record that an email of a given kind was sent or failed, never the address or content (REQ-PRV-05).
 
 ## 4. Domain model
 
@@ -307,6 +315,7 @@ SwimTR holds personal information (names, emails, emergency contacts, birth mont
 - **REQ-PRV-04** A super user can anonymise a swimmer on request: personal details are removed in every group and event records keep only the swimmer ID. (Super user rather than organizer, because the record is shared across groups.)
 - **REQ-PRV-06** The privacy notice tells swimmers that their name, email and emergency contact are held in a register shared by the groups that use SwimTR, what the email is used for (REQ-PRV-07), and that they can ask to be hidden from other groups (REQ-REG-17).
 - **REQ-PRV-07** A swimmer's email is used only to contact them about events they took part in, such as returning a pool band. It is not used for marketing.
+- **REQ-PRV-08** Access requests (REQ-ROL-10) hold personal details of people who aren't organizers yet. They are kept while open and deleted 90 days after being approved or declined.
 - **REQ-PRV-05** Personal details are not written to application logs.
 
 ## 14. Non-functional requirements
@@ -342,7 +351,8 @@ The MVP is accepted when, in a rehearsal event with real wristbands and at least
 | Q4 | Which wristband model and tag type (e.g. NTAG213) is the standard?             | Record what passed the PoC; buy a test batch                                                                               |
 | Q5 | Where will production be hosted?                                               | Decide in Phase 5                                                                                                          |
 | Q8 | Do the search results show enough to tell two people with the same name apart? | Name + birth month/year + last 3 phone digits — check with organizers (P1-03)                                              |
-| Q9 | Should SwimTR send band-return emails itself?                                  | Not in the MVP: the organizer's own email app is opened, pre-filled (REQ-WRB-13). Revisit if organizers find that too slow |
+| Q9 | Should SwimTR send band-return emails itself?                                  | Email is now available (§3.2). Ask organizers (P1-03): send from SwimTR, or keep the pre-filled link in their own email app (REQ-WRB-13) |
+| Q10 | Which mail service sends SwimTR's email? | An SMTP account with a transactional mail provider or an existing mail host; decide before deployment (Phase 5). Dev uses the console |
 
 Previously open, now resolved:
 

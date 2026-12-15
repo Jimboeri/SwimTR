@@ -42,6 +42,7 @@ Requirements are in [SwimTR-Specification.md](SwimTR-Specification.md); day-to-d
 | 2026-12-13 | An inactive (did-not-start) entry that is not confirmed safe stays in the counts and the not-confirmed-safe list (REQ-REG-08, safety bias). |
 | 2026-12-15 | Phase 4 (organizer web app) may start early, before Phases 0–1 exit, while the hardware is still unavailable. Phone-dependent checks are done once the hardware is back. |
 | 2026-12-15 | Organizers join by invite link, not public sign-up: a super user creates the group and invites its first organizer; organizers invite co-organizers. No email is sent (REQ-ROL-05 to 08). A public welcome page explains the process and how to contact the administrator, whose details are set in `.env` (REQ-ROL-09). |
+| 2026-12-15 | SwimTR sends email (Django's built-in email over SMTP; provider set in `.env`, chosen before deployment, Q10). First uses: access requests notify the administrator, approved requests and co-organizer invites are emailed, password reset by email (REQ-EML-01 to 04, REQ-ROL-05/06/08/10). Replaces "SwimTR sends no email". |
 
 ---
 
@@ -151,13 +152,17 @@ Built ahead of Phases 0–1 while the PoC phone and bands are away (decision 202
 
 **Goal:** everything an organizer needs to set up, run and close an event. *Can start early (decision 2026-12-15): no card needs the phone or bands; the device API is in place for end-to-end checks later.*
 
-Working order on Deck: P4-01, 01a, 01b, 02, 04, 05, 02a, 06, 06c, 06a, 07, 08, 09, 10, 11, 12, 13, 06b, 14, 15, 16, 03, 17, 18.
+Working order on Deck: P4-01, 01a, 01c, 01d, 01e, 01b, 01f, 02, 04, 05, 02a, 06, 06c, 06a, 07, 08, 09, 10, 11, 12, 13, 06b, 14, 15, 16, 03, 17, 18.
 
 **Cards**
 
 - P4-01 Organizer login, group-scoped navigation, and a public welcome page with the access process and administrator contact (REQ-SEC-01/02, REQ-ROL-09).
 - P4-01a Organizer invites: invite model, one-time accept page (new account or existing login), super user creates a group's first invite in admin (REQ-ROL-05/06).
-- P4-01b Group organizers page: invite co-organizers (copy link), cancel invites, remove an organizer or leave, keeping at least one (REQ-ROL-06/07).
+- P4-01c Email foundation: SMTP settings from `.env` (console in dev), a send helper with plain-text templates, fallback when sending fails, logs without addresses (REQ-EML-01 to 04).
+- P4-01d Access request form linked from the welcome page: stored request, spam check, email to the administrator, confirmation to the requester (REQ-ROL-10, REQ-PRV-08).
+- P4-01e Approve or decline access requests in admin: create a group or pick an existing one, invite emailed with a getting-started guide; direct invites can be emailed too (REQ-ROL-05).
+- P4-01b Group organizers page: invite co-organizers by email or copy link, cancel invites, remove an organizer or leave, keeping at least one (REQ-ROL-06/07).
+- P4-01f Password reset by email; organizer email captured when accepting an invite (REQ-ROL-08).
 - P4-02 Swimmer list: add and edit swimmers (name, email, emergency contact required; "only my groups" tick), with the match check before creating (REQ-REG-01/13/14/17).
 - P4-02a Search all swimmers and add to an event, with limited results for other groups' swimmers (REQ-REG-10/11/12).
 - P4-03 CSV import with preview, error report (incl. missing email) and matches to existing swimmers (REQ-REG-02/13).
