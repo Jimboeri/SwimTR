@@ -1,0 +1,8 @@
+Hello {{ request.name }},
+
+Thank you for asking for organizer access to {{ site_name }} for {{ request.group_name }}.
+We aren't able to set up access this time.
+{% if request.decision_note %}
+{{ request.decision_note }}
+{% endif %}
+If you have questions, reply to this email{% if admin_name %} to reach {{ admin_name }}{% endif %}.

@@ -1,5 +1,7 @@
 """Swim groups, the shared swimmer register, and wristbands (spec §3.1, §4, §5)."""
 
+from datetime import timedelta
+
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
@@ -243,6 +245,7 @@ class OrganizerInvite(models.Model):
 
     group = models.ForeignKey(SwimGroup, on_delete=models.CASCADE, related_name="invites")
     token_hash = models.CharField(max_length=64, unique=True, editable=False)
+    email = models.EmailField(blank=True, help_text="Who the link was emailed to, if anyone.")
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+"
     )
@@ -286,6 +289,15 @@ class OrganizerInvite(models.Model):
         return self.status == "pending"
 
 
+class AccessRequestQuerySet(models.QuerySet):
+    KEEP_FOR = timedelta(days=90)
+
+    def expired(self, now=None):
+        """Approved or declined more than 90 days ago (REQ-PRV-08)."""
+        cutoff = (now or timezone.now()) - self.KEEP_FOR
+        return self.exclude(status="pending").filter(decided_at__lt=cutoff)
+
+
 class AccessRequest(models.Model):
     """Someone asking to become an organizer (REQ-ROL-10).
 
@@ -324,10 +336,29 @@ class AccessRequest(models.Model):
         on_delete=models.SET_NULL,
         related_name="+",
     )
-    decision_note = models.TextField(blank=True)
+    decision_note = models.TextField(
+        blank=True, help_text="Reason for declining, emailed to the requester."
+    )
+    group = models.ForeignKey(
+        SwimGroup,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+        help_text="The group the requester was invited to.",
+    )
+    invite = models.OneToOneField(
+        OrganizerInvite, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+
+    objects = AccessRequestQuerySet.as_manager()
 
     class Meta:
         ordering = ["-created_at"]
 
     def __str__(self) -> str:
         return f"{self.name} for {self.group_name} ({self.get_status_display()})"
+
+    @property
+    def is_pending(self) -> bool:
+        return self.status == self.Status.PENDING

@@ -1,0 +1,1 @@
+Your invite to {{ group.name }} on {{ site_name }}

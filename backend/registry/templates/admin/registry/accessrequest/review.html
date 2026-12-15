@@ -1,0 +1,41 @@
+{% extends "admin/base_site.html" %}
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+  <a href="{% url 'admin:index' %}">Home</a>
+  &rsaquo; <a href="{% url 'admin:registry_accessrequest_changelist' %}">Access requests</a>
+  &rsaquo; Review
+</div>
+{% endblock %}
+{% block content %}
+<h1>Review access request</h1>
+<table>
+  <tr><th>Received</th><td>{{ req.created_at }}</td></tr>
+  <tr><th>Name</th><td>{{ req.name }}</td></tr>
+  <tr><th>Email</th><td><a href="mailto:{{ req.email }}">{{ req.email }}</a></td></tr>
+  <tr><th>Phone</th><td>{{ req.phone|default:"not given" }}</td></tr>
+  <tr><th>Group</th><td>{{ req.group_name }} ({{ req.get_group_kind_display }})</td></tr>
+  <tr><th>About their events</th><td>{{ req.message|linebreaksbr }}</td></tr>
+  <tr><th>Status</th><td>{{ req.get_status_display }}{% if req.decided_by %} by {{ req.decided_by }}, {{ req.decided_at }}{% endif %}</td></tr>
+  {% if req.group %}<tr><th>Invited to</th><td>{{ req.group }}</td></tr>{% endif %}
+  {% if req.decision_note %}<tr><th>Reason given</th><td>{{ req.decision_note|linebreaksbr }}</td></tr>{% endif %}
+</table>
+
+{% if req.is_pending %}
+<h2>Approve</h2>
+<p>SwimTR creates the invite and emails {{ req.name }} the link and a getting-started guide.</p>
+<form method="post">
+  {% csrf_token %}
+  <input type="hidden" name="action" value="approve">
+  {{ approve_form.as_p }}
+  <input type="submit" class="default" value="Approve and email invite">
+</form>
+
+<h2>Decline</h2>
+<form method="post">
+  {% csrf_token %}
+  <input type="hidden" name="action" value="decline">
+  {{ decline_form.as_p }}
+  <input type="submit" value="Decline and email {{ req.name }}">
+</form>
+{% endif %}
+{% endblock %}

@@ -19,12 +19,13 @@ def _hash(raw: str) -> str:
     return hashlib.sha256(raw.encode()).hexdigest()
 
 
-def create_invite(group: SwimGroup, created_by) -> tuple[OrganizerInvite, str]:
+def create_invite(group: SwimGroup, created_by, email: str = "") -> tuple[OrganizerInvite, str]:
     """Return the invite and its raw token. The token is not stored: show it once."""
     raw = secrets.token_urlsafe(32)
     invite = OrganizerInvite.objects.create(
         group=group,
         token_hash=_hash(raw),
+        email=email,
         created_by=created_by,
         expires_at=timezone.now() + datetime.timedelta(days=OrganizerInvite.VALID_FOR_DAYS),
     )
