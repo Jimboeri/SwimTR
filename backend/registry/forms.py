@@ -2,7 +2,7 @@
 
 from django import forms
 
-from .models import AccessRequest, SwimGroup
+from .models import AccessRequest, OrganizerInvite, SwimGroup
 
 
 class ApproveForm(forms.Form):
@@ -50,3 +50,21 @@ class DeclineForm(forms.Form):
         widget=forms.Textarea(attrs={"rows": 4, "cols": 60}),
         help_text="Optional. Included in the email to the requester.",
     )
+
+
+class OrganizerInviteForm(forms.ModelForm):
+    """Direct invite from admin (REQ-ROL-05). With an email address the link is
+    emailed; without one it is shown once to copy."""
+
+    name = forms.CharField(
+        max_length=150,
+        required=False,
+        help_text="Optional: used to greet them in the email. Not stored.",
+    )
+
+    class Meta:
+        model = OrganizerInvite
+        fields = ["group", "email", "name"]
+        help_texts = {
+            "email": "Optional: SwimTR emails the link here. Leave blank to copy the link yourself."
+        }

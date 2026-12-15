@@ -5,10 +5,17 @@ import re
 
 import pytest
 from django.contrib.auth import get_user_model
+from django.core import mail
 from django.urls import reverse
 from django.utils import timezone
 
-from registry.invites import InviteNotUsable, accept_invite, cancel_invite, create_invite
+from registry.invites import (
+    InviteNotUsable,
+    accept_invite,
+    cancel_invite,
+    create_invite,
+    find_invite,
+)
 from registry.models import OrganizerInvite
 
 pytestmark = pytest.mark.django_db
@@ -200,3 +207,65 @@ def test_admin_cancel_action(client, group_a, admin_user):
     )
     invite.refresh_from_db()
     assert invite.status == "cancelled"
+
+
+# --- Emailed direct invites (P4-01h, REQ-ROL-05, REQ-EML-03) ------------------------
+
+INVITEE = "invited.organizer@example.com"
+
+
+def _add_invite(client, admin_user, **data):
+    client.force_login(admin_user)
+    return client.post(reverse("admin:registry_organizerinvite_add"), data, follow=True)
+
+
+def test_req_rol_05_direct_invite_is_emailed(client, group_a, admin_user):
+    response = _add_invite(client, admin_user, group=group_a.pk, email=INVITEE, name="Test Invitee")
+
+    invite = OrganizerInvite.objects.get()
+    assert invite.email == INVITEE
+    [email] = mail.outbox
+    assert email.to == [INVITEE]
+    assert email.subject == f"Your invite to {group_a.name} on SwimTR"
+    assert email.body.startswith("Hello Test Invitee,")
+    assert "a SwimTR administrator invited you to help organize" in email.body
+    link = re.search(r"http://testserver(/invite/[^/]+/)", email.body).group(1)
+    [message] = [str(m) for m in response.context["messages"]]
+    assert message == f"Invite to {group_a.name} emailed to {INVITEE}."
+    assert "/invite/" not in message  # the link is not shown when the email went
+
+    client.logout()
+    assert client.get(link).status_code == 200
+
+
+def test_direct_invite_without_name_greets_plainly(client, group_a, admin_user):
+    _add_invite(client, admin_user, group=group_a.pk, email=INVITEE)
+
+    assert mail.outbox[0].body.startswith("Hello,")
+
+
+def test_direct_invite_without_email_shows_link_and_sends_nothing(client, group_a, admin_user):
+    response = _add_invite(client, admin_user, group=group_a.pk)
+
+    assert mail.outbox == []
+    [message] = [str(m) for m in response.context["messages"]]
+    assert message.startswith(f"Invite link for {group_a.name}")
+    assert OrganizerInvite.objects.get().email == ""
+
+
+def test_req_eml_03_failed_direct_invite_email_shows_link(client, group_a, admin_user, monkeypatch):
+    monkeypatch.setattr("registry.admin.send_invite_email", lambda *args, **kwargs: False)
+
+    response = _add_invite(client, admin_user, group=group_a.pk, email=INVITEE)
+
+    [message] = [str(m) for m in response.context["messages"]]
+    assert message.startswith(f"The email to {INVITEE} could not be sent.")
+    raw = re.search(r"/invite/([^/]+)/", message).group(1)
+    assert find_invite(raw) == OrganizerInvite.objects.get()
+
+
+def test_direct_invite_rejects_bad_email(client, group_a, admin_user):
+    response = _add_invite(client, admin_user, group=group_a.pk, email="not-an-email")
+
+    assert response.context["adminform"].form.errors["email"]
+    assert not OrganizerInvite.objects.exists()
