@@ -43,6 +43,7 @@ Reference requirement IDs from the spec in card titles or descriptions where the
 | Device API | Django REST Framework | JSON over HTTPS, device authenticates with an event token. |
 | Organizer UI | Django templates + HTMX | Server-rendered; no SPA framework. Must work on a tablet. |
 | Database | PostgreSQL 16 | SQLite is acceptable only in tests. |
+| Email | Django email over SMTP | Provider set in `.env` (decided 2026-12-15, provider still open: spec Q10). Console backend in development. |
 | Deployment | Docker Compose | One `compose.yaml` runs web + db locally and in production. |
 
 Do not introduce new frameworks, languages or hosted services without a Deck card that

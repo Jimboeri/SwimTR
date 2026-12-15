@@ -1,8 +1,16 @@
 """Django admin for super users (P2-09)."""
 
-from django.contrib import admin
+from django.contrib import admin, messages
 
-from .models import GroupMembership, SwimGroup, Swimmer, SwimmerChange, Wristband
+from .invites import cancel_invite, create_invite
+from .models import (
+    GroupMembership,
+    OrganizerInvite,
+    SwimGroup,
+    Swimmer,
+    SwimmerChange,
+    Wristband,
+)
 from .services import SHARED_FIELDS, update_swimmer_details
 
 
@@ -85,3 +93,38 @@ class WristbandAdmin(admin.ModelAdmin):
 class SwimmerChangeAdmin(ReadOnlyAdminMixin, admin.ModelAdmin):
     list_display = ["changed_at", "swimmer", "field", "changed_by"]
     list_filter = ["field"]
+
+
+@admin.register(OrganizerInvite)
+class OrganizerInviteAdmin(admin.ModelAdmin):
+    """A super user invites a group's first organizer (REQ-ROL-05). The link is shown
+    once, as a message, and sent by the super user themselves."""
+
+    list_display = ["group", "status", "created_by", "created_at", "expires_at", "accepted_by"]
+    list_filter = ["group"]
+    fields = ["group"]
+    autocomplete_fields = ["group"]
+    actions = ["cancel_invites"]
+
+    def has_change_permission(self, request, obj=None):
+        return False  # invites are created or cancelled, never edited
+
+    def save_model(self, request, obj, form, change):
+        invite, raw = create_invite(form.cleaned_data["group"], request.user)
+        # The admin logs and redirects using obj: make it the saved invite.
+        obj.__dict__.update({k: v for k, v in invite.__dict__.items() if not k.startswith("_")})
+        link = request.build_absolute_uri(f"/invite/{raw}/")
+        self.message_user(
+            request,
+            f"Invite link for {invite.group} (copy it now, it won't be shown again): {link}",
+            messages.WARNING,
+        )
+
+    def response_add(self, request, obj, post_url_continue=None):
+        return self.response_post_save_add(request, obj)
+
+    @admin.action(description="Cancel selected invites")
+    def cancel_invites(self, request, queryset):
+        for invite in queryset:
+            cancel_invite(invite, request.user)
+        self.message_user(request, "Selected pending invites cancelled.", messages.SUCCESS)
