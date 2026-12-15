@@ -15,4 +15,57 @@
     <li class="muted">No events yet.</li>
   {% endfor %}
 </ul>
+
+<h2>Organizers</h2>
+<p class="muted">Every organizer of {{ group.name }} has the same access to its swimmers, wristbands and events.</p>
+<ul class="list">
+  {% for organizer in organizers %}
+    <li class="row-actions">
+      <span>{{ organizer.get_full_name|default:organizer.username }}{% if organizer == user %} (you){% endif %}</span>
+      <form method="post" action="{% url 'organizer:group_remove_organizer' group.id organizer.id %}" class="inline">
+        {% csrf_token %}
+        {% if organizer == user %}
+          <button type="submit" class="link" onclick="return confirm('Leave {{ group.name|escapejs }}? You will lose access to its swimmers and events.')">Leave group</button>
+        {% else %}
+          <button type="submit" class="link" onclick="return confirm('Remove {{ organizer.get_full_name|default:organizer.username|escapejs }} from {{ group.name|escapejs }}?')">Remove</button>
+        {% endif %}
+      </form>
+    </li>
+  {% empty %}
+    <li class="muted">No organizers.</li>
+  {% endfor %}
+</ul>
+
+<h3>Invite an organizer</h3>
+{% if new_link %}
+  <div class="notice">
+    <p><strong>Copy this invite link now</strong>, it won't be shown again. It works once and expires in 7 days.</p>
+    <input class="copy-link" type="text" readonly value="{{ new_link }}" onfocus="this.select()" aria-label="Invite link">
+  </div>
+{% endif %}
+<form method="post" action="{% url 'organizer:group_invite' group.id %}" class="stack">
+  {% csrf_token %}
+  {% for field in invite_form %}
+    <label>{{ field.label }} {{ field }}
+      <span class="muted help">{{ field.help_text }}</span>
+      {% for error in field.errors %}<span class="error">{{ error }}</span>{% endfor %}
+    </label>
+  {% endfor %}
+  <button type="submit">Create invite</button>
+</form>
+
+{% if invites %}
+  <h3>Pending invites</h3>
+  <ul class="list">
+    {% for invite in invites %}
+      <li class="row-actions">
+        <span>{{ invite.email|default:"Link to copy" }}</span>
+        <span class="muted">by {{ invite.created_by.get_full_name|default:invite.created_by.username|default:"an administrator" }}, expires {{ invite.expires_at|date:"j M" }}</span>
+        <form method="post" action="{% url 'organizer:group_invite_cancel' group.id invite.id %}" class="inline">
+          {% csrf_token %}<button type="submit" class="link">Cancel</button>
+        </form>
+      </li>
+    {% endfor %}
+  </ul>
+{% endif %}
 {% endblock %}

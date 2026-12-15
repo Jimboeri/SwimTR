@@ -288,6 +288,33 @@ class OrganizerInvite(models.Model):
     def is_usable(self) -> bool:
         return self.status == "pending"
 
+    @classmethod
+    def pending_q(cls) -> Q:
+        return Q(accepted_at__isnull=True, cancelled_at__isnull=True, expires_at__gt=timezone.now())
+
+
+class OrganizerRemoval(models.Model):
+    """Someone stopped being an organizer of a group (REQ-ROL-07). Leaving is a
+    removal by the organizer themselves."""
+
+    group = models.ForeignKey(SwimGroup, on_delete=models.CASCADE, related_name="+")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="+")
+    removed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    removed_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["-removed_at"]
+
+    def __str__(self) -> str:
+        how = "left" if self.removed_by_id == self.user_id else f"removed by {self.removed_by}"
+        return f"{self.user} {how} {self.group}"
+
+    @property
+    def is_leave(self) -> bool:
+        return self.removed_by_id == self.user_id
+
 
 class AccessRequestQuerySet(models.QuerySet):
     KEEP_FOR = timedelta(days=90)

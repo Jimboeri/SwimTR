@@ -20,6 +20,7 @@ from .models import (
     AccessRequest,
     GroupMembership,
     OrganizerInvite,
+    OrganizerRemoval,
     SwimGroup,
     Swimmer,
     SwimmerChange,
@@ -269,3 +270,11 @@ class AccessRequestAdmin(ReadOnlyAdminMixin, admin.ModelAdmin):
                 f"Contact them at {req.email}.",
                 messages.WARNING,
             )
+
+
+@admin.register(OrganizerRemoval)
+class OrganizerRemovalAdmin(ReadOnlyAdminMixin, admin.ModelAdmin):
+    """Who stopped being an organizer of which group, and who removed them (REQ-ROL-07)."""
+
+    list_display = ["removed_at", "group", "user", "removed_by"]
+    list_filter = ["group"]
