@@ -64,7 +64,7 @@ Still to record (Phase 0 cards in [SwimTR-Plan.md](../SwimTR-Plan.md)):
 
 | Item | Value |
 |---|---|
-| Phone model / Android version | _to record_ |
+| Phone model / Android version | OnePlus 13 (CPH2653), Android 17, build CPH2653_17.0.1.202(EX01); recorded 2026-12-16 |
 | Wristband model | _to record_ |
 | Tag type (e.g. NTAG213) | _to record_ |
 | Read success rate (dry, 20 taps per band) | _to record_ |
