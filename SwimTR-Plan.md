@@ -137,7 +137,7 @@ Built ahead of Phases 0–1 while the PoC phone and bands are away (decision 202
 - P3-08 Tagging screen: mode switch with clear colour/text, large buttons (REQ-TAG-01).
 - P3-09 Scan handling: look up roster, save scan locally, show name + result, sound/vibrate (REQ-TAG-02/03/04).
 - P3-10 WorkManager sync: upload pending scans, refresh roster, show unsent count (REQ-OFF-02/03).
-- P3-11 Start event / phase with confirmation (REQ-TAG-05).
+- P3-11 Start event / phase with confirmation (REQ-TAG-05). Needs a connection (not queued offline); sends `expected_phase` and, on 409, shows the current state from the reply instead of retrying.
 - P3-11a Collect bands mode (REQ-TAG-06, REQ-WRB-05/06).
 - P3-12 Airplane-mode test: tag 20 scans offline, reconnect, check all arrive once.
 

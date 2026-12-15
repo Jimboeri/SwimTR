@@ -47,6 +47,10 @@ class Event(models.Model):
     opened_by = _who()
     started_at = models.DateTimeField(null=True, blank=True)
     started_by = _who()
+    # When a phone starts the event there is no user; record the device (REQ-ROL-04).
+    started_by_device = models.ForeignKey(
+        "tagging.Device", null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
     closed_at = models.DateTimeField(null=True, blank=True)
     closed_by = _who()
     # In the event's QR code (REQ-DEV-02). Kept readable because the QR page shows it
@@ -97,6 +101,9 @@ class Phase(models.Model):
     number = models.PositiveSmallIntegerField()
     started_at = models.DateTimeField()
     started_by = _who()
+    started_by_device = models.ForeignKey(
+        "tagging.Device", null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
     ended_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
