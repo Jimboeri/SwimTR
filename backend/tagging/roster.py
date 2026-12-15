@@ -4,6 +4,8 @@ Used for the device roster (REQ-OFF-01) and, on upload, to resolve each scan to 
 entry (P3-03), so the phone and the server always agree.
 """
 
+import datetime
+
 from events.models import Event, EventEntry
 from registry.models import Wristband
 
@@ -39,3 +41,22 @@ def band_owners(event: Event) -> dict[str, tuple[EventEntry, Wristband]]:
         ):
             owners[band.tag_uid] = (entry, band)
     return owners
+
+
+def collected_pool_bands(
+    event: Event,
+) -> dict[str, list[tuple[datetime.datetime, EventEntry, Wristband]]]:
+    """Pool bands already collected in this event: tag UID → [(collected at, entry,
+    band)], oldest first. A scan made before collection, but synced after it, still
+    belongs to that entry (REQ-WRB-03, REQ-OFF-02)."""
+    collected: dict[str, list] = {}
+    entries = (
+        event.entries.filter(pool_band__kind=Wristband.Kind.POOL, band_collected_at__isnull=False)
+        .select_related("pool_band", "swimmer")
+        .order_by("band_collected_at")
+    )
+    for entry in entries:
+        collected.setdefault(entry.pool_band.tag_uid, []).append(
+            (entry.band_collected_at, entry, entry.pool_band)
+        )
+    return collected
