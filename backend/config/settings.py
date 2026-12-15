@@ -36,6 +36,7 @@ INSTALLED_APPS = [
     "events",
     "tagging",
     "organizer",
+    "notifications",
 ]
 
 MIDDLEWARE = [
@@ -108,6 +109,23 @@ LOGOUT_REDIRECT_URL = "login"
 # Shown on the public welcome page so new organizers know who to ask (REQ-ROL-09).
 SWIMTR_ADMIN_NAME = os.environ.get("SWIMTR_ADMIN_NAME", "").strip()
 SWIMTR_ADMIN_EMAIL = os.environ.get("SWIMTR_ADMIN_EMAIL", "").strip()
+
+# Email (spec §3.2, REQ-EML-01). With no EMAIL_HOST, emails are printed to the
+# console log instead of sent. The production mail service is open question Q10.
+EMAIL_HOST = os.environ.get("EMAIL_HOST", "").strip()
+EMAIL_BACKEND = (
+    "django.core.mail.backends.smtp.EmailBackend"
+    if EMAIL_HOST
+    else "django.core.mail.backends.console.EmailBackend"
+)
+EMAIL_PORT = int(os.environ.get("EMAIL_PORT", "587"))
+EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
+EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", True)
+EMAIL_USE_SSL = env_bool("EMAIL_USE_SSL", False)
+EMAIL_TIMEOUT = 15
+DEFAULT_FROM_EMAIL = os.environ.get("SWIMTR_FROM_EMAIL", "").strip() or "SwimTR <noreply@localhost>"
+SERVER_EMAIL = DEFAULT_FROM_EMAIL
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 

@@ -69,10 +69,11 @@ Design principles:
 
 ### 3.2 Email
 
-- **REQ-EML-01** SwimTR sends email through a mail service set per installation (SMTP settings in `.env`, Q10). In development, emails are written to the server log instead of being sent.
+- **REQ-EML-01** SwimTR sends email through a mail service set per installation (SMTP settings in `.env`; Google or Migadu, Q10). In development, emails are written to the server log instead of being sent.
 - **REQ-EML-02** Emails are plain text, come from a configured SwimTR address, and say why the recipient is getting them. SwimTR never emails swimmers without an organizer's action (REQ-PRV-07).
 - **REQ-EML-03** If an email can't be sent, the action still completes and the person who did it is told, with the link or message shown so they can pass it on another way.
 - **REQ-EML-04** Application logs record that an email of a given kind was sent or failed, never the address or content (REQ-PRV-05).
+- **REQ-EML-05** Every email SwimTR tries to send is listed in admin for super users only: time, kind, recipients, subject, sent or failed (with the error type), and who triggered it. The body is not kept, because it can hold invite or password-reset links. The list is view-only and entries are deleted after 12 months.
 
 ## 4. Domain model
 
@@ -345,17 +346,17 @@ The MVP is accepted when, in a rehearsal event with real wristbands and at least
 
 ## 16. Open questions
 
-| #  | Question                                                                       | Proposed answer                                                                                                            |
-| -- | ------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
-| Q1 | Is 30 seconds the right duplicate-read window?                                 | Test in Phase 1 with real bands                                                                                            |
-| Q4 | Which wristband model and tag type (e.g. NTAG213) is the standard?             | Record what passed the PoC; buy a test batch                                                                               |
-| Q5 | Where will production be hosted?                                               | Decide in Phase 5                                                                                                          |
-| Q8 | Do the search results show enough to tell two people with the same name apart? | Name + birth month/year + last 3 phone digits — check with organizers (P1-03)                                              |
-| Q9 | Should SwimTR send band-return emails itself?                                  | Email is now available (§3.2). Ask organizers (P1-03): send from SwimTR, or keep the pre-filled link in their own email app (REQ-WRB-13) |
-| Q10 | Which mail service sends SwimTR's email? | An SMTP account with a transactional mail provider or an existing mail host; decide before deployment (Phase 5). Dev uses the console |
+| #   | Question                                                                       | Proposed answer                                                                                                                          | Jim's answer                                             |
+| --- | ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| Q1  | Is 30 seconds the right duplicate-read window?                                 | Test in Phase 1 with real bands                                                                                                          |                                                          |
+| Q4  | Which wristband model and tag type (e.g. NTAG213) is the standard?             | Record what passed the PoC; buy a test batch                                                                                             |                                                          |
+| Q5  | Where will production be hosted?                                               | Decide in Phase 5                                                                                                                        |                                                          |
+| Q9  | Should SwimTR send band-return emails itself?                                  | Email is now available (§3.2). Ask organizers (P1-03): send from SwimTR, or keep the pre-filled link in their own email app (REQ-WRB-13) |                                                          |
 
 Previously open, now resolved:
 
+- Q8 Do the search results show enough to tell two people with the same name apart? → Yes: name, birth month/year and the last 3 phone digits (Jim, 2026-12-15).
+- Q10 Which mail service sends SwimTR's email? → Jim provides an SMTP account, Google or Migadu; set in `.env` at deployment (2026-12-15).
 - Q2 Should event staff see emergency contacts during an incident? → No for the MVP; the organizer has them on the dashboard (agreed by Jim, 2026-12-12).
 - Q3 Does indefinite retention need a stated purpose and a privacy notice? → Yes; write a short privacy notice before the first live event (REQ-PRV-06, plan P5-04).
 - Q6 Do tag-ins during *Open* count as in the water? → Yes (REQ-EVT-05).
