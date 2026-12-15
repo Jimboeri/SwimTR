@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Add swimmer · {{ group.name }}{% endblock %}
+{% block content %}
+<p><a href="{% url 'organizer:group_swimmers' group.id %}">← Swimmers</a></p>
+<h1>Add swimmer to {{ group.name }}</h1>
+<p class="muted">* required. SwimTR checks for an existing record before creating a new one, because swimmers are shared between groups.</p>
+<form method="post" class="stack">
+  {% csrf_token %}
+  {% include "organizer/_swimmer_fields.html" %}
+  <button type="submit">Add swimmer</button>
+</form>
+{% endblock %}

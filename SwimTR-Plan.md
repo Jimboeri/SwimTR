@@ -20,7 +20,7 @@ Requirements are in [SwimTR-Specification.md](SwimTR-Specification.md); day-to-d
 | 1 | Field test and spec sign-off | Not started |
 | 2 | Backend foundation and status engine | **Done** 2026-12-13 — 231 tests passing |
 | 3 | Android tagging app | Device API done (P3-01 to P3-04); app waits for the hardware |
-| 4 | Organizer web app | In progress (started early, 2026-12-15) — login, invites, email foundation, sent mail list, access requests, approval, emailed invites, group organizers page and password reset done (P4-01, 01a, 01c, 01g, 01d, 01e, 01h, 01b, 01f) |
+| 4 | Organizer web app | In progress (started early, 2026-12-15) — login, invites, email foundation, sent mail list, access requests, approval, emailed invites, group organizers page, password reset and swimmer list done (P4-01, 01a, 01c, 01g, 01d, 01e, 01h, 01b, 01f, 02) |
 | 5 | Rehearsal and deployment (MVP acceptance) | Not started |
 | 6 | First live event and review | Not started |
 
@@ -153,7 +153,7 @@ Built ahead of Phases 0–1 while the PoC phone and bands are away (decision 202
 
 **Goal:** everything an organizer needs to set up, run and close an event. *Can start early (decision 2026-12-15): no card needs the phone or bands; the device API is in place for end-to-end checks later.*
 
-Working order on Deck: P4-01, 01a, 01c, 01g, 01d, 01e, 01h, 01b, 01f, 02, 04, 05, 02a, 06, 06c, 06a, 07, 08, 09, 10, 11, 12, 13, 06b, 14, 15, 16, 03, 17, 18.
+Working order on Deck: P4-01, 01a, 01c, 01g, 01d, 01e, 01h, 01b, 01f, 02, 02b, 04, 05, 02a, 06, 06c, 06a, 07, 08, 09, 10, 11, 12, 13, 06b, 14, 15, 16, 03, 17, 18.
 
 **Cards**
 
@@ -166,7 +166,8 @@ Working order on Deck: P4-01, 01a, 01c, 01g, 01d, 01e, 01h, 01b, 01f, 02, 04, 05
 - P4-01h Email direct invites from admin (REQ-ROL-05).
 - P4-01b Group organizers page: invite co-organizers by email or copy link, cancel invites, remove an organizer or leave, keeping at least one (REQ-ROL-06/07).
 - P4-01f Password reset by email; organizer email captured when accepting an invite (REQ-ROL-08).
-- P4-02 Swimmer list: add and edit swimmers (name, email, emergency contact required; "only my groups" tick), with the match check before creating (REQ-REG-01/13/14/17).
+- P4-02 Swimmer list and add swimmer (name, email, emergency contact required; "only my groups" tick), with the match check before creating (REQ-REG-01/13/17).
+- P4-02b Swimmer page: view and edit shared details with history, this group's ID and notes (REQ-REG-14/17).
 - P4-02a Search all swimmers and add to an event, with limited results for other groups' swimmers (REQ-REG-10/11/12).
 - P4-03 CSV import with preview, error report (incl. missing email) and matches to existing swimmers (REQ-REG-02/13).
 - P4-04 Create event: mode, site, phases (spec §6.1).

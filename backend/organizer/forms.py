@@ -3,7 +3,8 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.forms import PasswordResetForm, UserCreationForm
 
 from notifications.email import send_email
-from registry.models import AccessRequest
+from registry.models import AccessRequest, GroupMembership, Swimmer
+from registry.services import SHARED_FIELDS
 
 
 def _email_in_use(email: str, exclude_pk=None) -> bool:
@@ -114,3 +115,50 @@ class CoOrganizerInviteForm(forms.Form):
         label="Their email",
         help_text="SwimTR emails them the link. Leave blank to copy the link yourself.",
     )
+
+
+class NewSwimmerForm(forms.ModelForm):
+    """Add a swimmer to a group (REQ-REG-01): name, email and emergency contact
+    required; the rest optional. The group's own fields aren't shared."""
+
+    group_swimmer_id = forms.CharField(
+        max_length=50,
+        required=False,
+        label="Group swimmer ID",
+        help_text="Your group's own number for this swimmer, if you use one.",
+    )
+    notes = forms.CharField(
+        required=False,
+        widget=forms.Textarea(attrs={"rows": 3}),
+        help_text="Only your group's organizers see these.",
+    )
+
+    class Meta:
+        model = Swimmer
+        fields = list(SHARED_FIELDS)
+        labels = {
+            "only_my_groups": "Only my groups",
+            "emergency_contact_name": "Emergency contact name",
+            "emergency_contact_phone": "Emergency contact phone",
+        }
+        help_texts = {
+            "only_my_groups": "Tick if the swimmer asks not to be found by other groups.",
+            "birth_month": "Optional, 1 to 12. Needs the year too.",
+            "birth_year": "Optional.",
+        }
+
+    def __init__(self, *args, group, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.group = group
+
+    def clean_group_swimmer_id(self):
+        value = self.cleaned_data["group_swimmer_id"].strip()
+        if (
+            value
+            and GroupMembership.objects.filter(group=self.group, group_swimmer_id=value).exists()
+        ):
+            raise forms.ValidationError("Another swimmer in this group has this ID.")
+        return value
+
+    def details(self) -> dict:
+        return {field: self.cleaned_data[field] for field in SHARED_FIELDS}

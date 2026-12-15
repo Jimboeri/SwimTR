@@ -3,8 +3,8 @@
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 
-from .models import Swimmer, SwimmerChange
-from .visibility import can_edit_shared_details
+from .models import GroupMembership, SwimGroup, Swimmer, SwimmerChange
+from .visibility import can_edit_shared_details, can_find, can_manage_group
 
 # Shared details any of the swimmer's groups may edit (REQ-REG-14).
 SHARED_FIELDS = (
@@ -59,3 +59,55 @@ def update_swimmer_details(user, swimmer: Swimmer, **changes) -> list[SwimmerCha
     for change in pending:
         change.save()
     return pending
+
+
+def _check_group(user, group: SwimGroup) -> None:
+    if not can_manage_group(user, group):
+        raise PermissionDenied("Only organizers of this group can add swimmers to it.")
+
+
+@transaction.atomic
+def register_swimmer(
+    user, group: SwimGroup, *, group_swimmer_id: str = "", notes: str = "", **details
+) -> Swimmer:
+    """Create a new swimmer in `group` (REQ-REG-01). Run the match check
+    (possible_matches, REQ-REG-13) first: this always creates a new record."""
+    _check_group(user, group)
+    unknown = set(details) - set(SHARED_FIELDS)
+    if unknown:
+        raise ValueError(f"Not swimmer details: {', '.join(sorted(unknown))}")
+    swimmer = Swimmer(**details)
+    swimmer.full_clean()
+    swimmer.save()
+    GroupMembership.objects.create(
+        swimmer=swimmer,
+        group=group,
+        group_swimmer_id=group_swimmer_id.strip(),
+        notes=notes.strip(),
+        added_by=user,
+    )
+    return swimmer
+
+
+@transaction.atomic
+def add_existing_swimmer(
+    user, group: SwimGroup, swimmer: Swimmer, *, group_swimmer_id: str = "", notes: str = ""
+) -> tuple[GroupMembership, bool]:
+    """Add an existing swimmer to `group`, as picked from the match check or search
+    (REQ-REG-13, REQ-REG-10). Returns the membership and whether it is new.
+
+    Only swimmers the user could find may be added: someone who asked for "only my
+    groups" can't be added by another group (REQ-REG-17).
+    """
+    _check_group(user, group)
+    if not user.is_authenticated or not can_find(user, swimmer):
+        raise PermissionDenied("This swimmer can't be added by your group.")
+    return GroupMembership.objects.get_or_create(
+        swimmer=swimmer,
+        group=group,
+        defaults={
+            "group_swimmer_id": group_swimmer_id.strip(),
+            "notes": notes.strip(),
+            "added_by": user,
+        },
+    )

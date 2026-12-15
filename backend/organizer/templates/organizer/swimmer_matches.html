@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Possible matches · {{ group.name }}{% endblock %}
+{% block content %}
+<p><a href="{% url 'organizer:group_swimmers' group.id %}">← Swimmers</a></p>
+<h1>Is this someone already on SwimTR?</h1>
+<p>These swimmers have the same name or email as <strong>{{ form.cleaned_data.first_name }} {{ form.cleaned_data.last_name }}</strong>.
+   If one of them is the same person, use that record so their details stay in one place.</p>
+<table class="table">
+  <thead><tr><th>Name</th><th>Born</th><th>Phone ends</th><th></th></tr></thead>
+  <tbody>
+    {% for match in matches %}
+      <tr>
+        <td>{{ match.name }} <span class="muted">#{{ match.swimmer_id }}</span></td>
+        <td>{% if match.birth_year %}{% if match.birth_month %}{{ match.birth_month }}/{% endif %}{{ match.birth_year }}{% else %}–{% endif %}</td>
+        <td>{{ match.phone_last3|default:"–" }}</td>
+        <td>
+          {% if match.swimmer_id in members %}
+            <span class="muted">Already in {{ group.name }}</span>
+          {% else %}
+            <form method="post" action="{% url 'organizer:swimmer_add_existing' group.id %}" class="inline">
+              {% csrf_token %}
+              <input type="hidden" name="swimmer_id" value="{{ match.swimmer_id }}">
+              {% for field in form %}{{ field.as_hidden }}{% endfor %}
+              <button type="submit">Use this swimmer</button>
+            </form>
+          {% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+  </tbody>
+</table>
+<form method="post" action="{% url 'organizer:swimmer_add' group.id %}">
+  {% csrf_token %}
+  {% for field in form %}{{ field.as_hidden }}{% endfor %}
+  <input type="hidden" name="confirm_new" value="1">
+  <button type="submit" class="link">None of these: create a new swimmer</button>
+</form>
+{% endblock %}

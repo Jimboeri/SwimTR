@@ -82,6 +82,11 @@ def _findable(user, swimmers: QuerySet[Swimmer]) -> QuerySet[Swimmer]:
     ).distinct()
 
 
+def can_find(user, swimmer: Swimmer) -> bool:
+    """Whether the swimmer could appear in this user's search or match check."""
+    return _findable(user, Swimmer.objects.filter(pk=swimmer.pk)).exists()
+
+
 def search_swimmers(user, query: str, limit: int = SEARCH_LIMIT) -> list[SwimmerSummary]:
     """Search all swimmers by name, across every group (REQ-REG-10).
 
