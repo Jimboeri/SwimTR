@@ -4,6 +4,7 @@ from django.db import connection
 from django.http import HttpRequest, JsonResponse
 from django.urls import include, path
 
+from organizer.forms import SwimTRPasswordResetForm
 from tagging import api
 
 
@@ -24,5 +25,26 @@ urlpatterns = [
     path("api/v1/start/", api.StartView.as_view(), name="api-start"),
     path("login/", auth_views.LoginView.as_view(), name="login"),
     path("logout/", auth_views.LogoutView.as_view(), name="logout"),
+    # Password reset by emailed one-time link (REQ-ROL-08).
+    path(
+        "password-reset/",
+        auth_views.PasswordResetView.as_view(form_class=SwimTRPasswordResetForm),
+        name="password_reset",
+    ),
+    path(
+        "password-reset/sent/",
+        auth_views.PasswordResetDoneView.as_view(),
+        name="password_reset_done",
+    ),
+    path(
+        "password-reset/<uidb64>/<token>/",
+        auth_views.PasswordResetConfirmView.as_view(),
+        name="password_reset_confirm",
+    ),
+    path(
+        "password-reset/done/",
+        auth_views.PasswordResetCompleteView.as_view(),
+        name="password_reset_complete",
+    ),
     path("", include("organizer.urls")),
 ]

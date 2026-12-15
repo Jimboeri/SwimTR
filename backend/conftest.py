@@ -30,7 +30,9 @@ def make_swimmer(db):
 @pytest.fixture
 def make_organizer(db):
     def _make(username, *groups):
-        user = get_user_model().objects.create_user(username, password="x-test-pass-1")
+        user = get_user_model().objects.create_user(
+            username, email=f"{username}@example.com", password="x-test-pass-1"
+        )
         for group in groups:
             group.organizers.add(user)
         return user

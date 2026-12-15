@@ -24,6 +24,8 @@ ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1")
 
 
 INSTALLED_APPS = [
+    # First, so its registration/ templates (login, password reset) win over admin's.
+    "organizer",
     "django.contrib.admin",
     "django.contrib.auth",
     "django.contrib.contenttypes",
@@ -35,7 +37,6 @@ INSTALLED_APPS = [
     "registry",
     "events",
     "tagging",
-    "organizer",
     "notifications",
 ]
 

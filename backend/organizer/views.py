@@ -24,7 +24,7 @@ from registry.organizers import (
 )
 from registry.visibility import groups_for_user
 
-from .forms import AccessRequestForm, CoOrganizerInviteForm, OrganizerSignupForm
+from .forms import AccessRequestForm, AddEmailForm, CoOrganizerInviteForm, OrganizerSignupForm
 
 CONFIRMATION_FAILED = "confirmation_failed"
 
@@ -151,10 +151,20 @@ def invite(request, token: str):
 
     form = None
     if request.user.is_authenticated:
+        # Every organizer has an email for password resets (REQ-ROL-08).
+        if not request.user.email:
+            form = AddEmailForm(
+                request.POST or None, user=request.user, initial={"email": found.email}
+            )
         if request.method == "POST":
-            return _join(request, found, request.user)
+            if form is None:
+                return _join(request, found, request.user)
+            if form.is_valid():
+                request.user.email = form.cleaned_data["email"]
+                request.user.save(update_fields=["email"])
+                return _join(request, found, request.user)
     else:
-        form = OrganizerSignupForm(request.POST or None)
+        form = OrganizerSignupForm(request.POST or None, initial={"email": found.email})
         if request.method == "POST" and form.is_valid():
             with transaction.atomic():
                 user = form.save()

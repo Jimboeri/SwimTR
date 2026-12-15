@@ -8,6 +8,14 @@
   <form method="post">
     {% csrf_token %}
     <p>You are logged in as <strong>{{ user.username }}</strong>.</p>
+    {% if form %}
+      <p>Add an email address to your account first. It is used to reset your password if you forget it.</p>
+      {% for field in form %}
+        <label>{{ field.label }} {{ field }}
+          {% for error in field.errors %}<span class="error">{{ error }}</span>{% endfor %}
+        </label>
+      {% endfor %}
+    {% endif %}
     <button type="submit">Join {{ invite.group.name }}</button>
   </form>
 {% else %}

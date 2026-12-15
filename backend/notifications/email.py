@@ -35,7 +35,8 @@ def _render(name: str, context: Mapping[str, Any]) -> str:
 
 def render_email(template: str, context: Mapping[str, Any], reason: str) -> tuple[str, str]:
     """Return (subject, body) for an email without sending it."""
-    full = {"site_name": SITE_NAME, **context, "reason": reason}
+    # SITE_NAME wins: Django's password reset context has its own site_name (the domain).
+    full = {**context, "site_name": SITE_NAME, "reason": reason}
     subject = " ".join(_render(f"email/{template}_subject.txt", full).split())
     body = _render(f"email/{template}.txt", full).rstrip() + "\n"
     body += _render("email/_footer.txt", full)

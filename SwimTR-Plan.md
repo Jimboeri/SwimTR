@@ -20,7 +20,7 @@ Requirements are in [SwimTR-Specification.md](SwimTR-Specification.md); day-to-d
 | 1 | Field test and spec sign-off | Not started |
 | 2 | Backend foundation and status engine | **Done** 2026-12-13 — 231 tests passing |
 | 3 | Android tagging app | Device API done (P3-01 to P3-04); app waits for the hardware |
-| 4 | Organizer web app | In progress (started early, 2026-12-15) — login, invites, email foundation, sent mail list, access requests, approval, emailed invites and group organizers page done (P4-01, 01a, 01c, 01g, 01d, 01e, 01h, 01b) |
+| 4 | Organizer web app | In progress (started early, 2026-12-15) — login, invites, email foundation, sent mail list, access requests, approval, emailed invites, group organizers page and password reset done (P4-01, 01a, 01c, 01g, 01d, 01e, 01h, 01b, 01f) |
 | 5 | Rehearsal and deployment (MVP acceptance) | Not started |
 | 6 | First live event and review | Not started |
 
