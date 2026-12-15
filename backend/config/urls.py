@@ -18,4 +18,5 @@ urlpatterns = [
     path("health/", health, name="health"),
     path("api/v1/pair/", api.PairView.as_view(), name="api-pair"),
     path("api/v1/device/", api.DeviceView.as_view(), name="api-device"),
+    path("api/v1/roster/", api.RosterView.as_view(), name="api-roster"),
 ]

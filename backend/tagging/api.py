@@ -10,6 +10,7 @@ from rest_framework.views import APIView
 from events.models import Event
 
 from .models import Device
+from .roster import band_owners
 
 
 def event_data(event: Event) -> dict:
@@ -65,3 +66,39 @@ class DeviceView(APIView):
 
     def get(self, request):
         return Response(device_data(request.auth))
+
+
+class RosterView(APIView):
+    """The event roster for a paired phone (REQ-OFF-01): who is entered and every tag
+    UID that identifies them. Names only: no email, emergency contact or birth details
+    (REQ-PRV-02). Inactive entries are included so a did-not-start swimmer who taps
+    is still recognised."""
+
+    def get(self, request):
+        event = request.auth.event
+        bands: dict[int, list[dict]] = {}
+        for entry, band in band_owners(event).values():
+            bands.setdefault(entry.id, []).append(
+                {"tag_uid": band.tag_uid, "label": band.label, "kind": band.kind}
+            )
+        entries = event.entries.select_related("swimmer").order_by(
+            "swimmer__last_name", "swimmer__first_name", "id"
+        )
+        phase = event.current_phase
+        return Response(
+            {
+                "event": event_data(event),
+                "current_phase": phase.number if phase else None,
+                "swimmers": [
+                    {
+                        "entry_id": entry.id,
+                        "swimmer_id": entry.swimmer_id,
+                        "first_name": entry.swimmer.first_name,
+                        "last_name": entry.swimmer.last_name,
+                        "active": entry.active,
+                        "bands": sorted(bands.get(entry.id, []), key=lambda b: b["tag_uid"]),
+                    }
+                    for entry in entries
+                ],
+            }
+        )
