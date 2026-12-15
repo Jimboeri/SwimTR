@@ -8,6 +8,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from events import services
 from events.models import Event
 
 from .models import Device
@@ -134,3 +135,50 @@ class ScanUploadView(APIView):
                 "results": [r.as_dict() for r in results],
             }
         )
+
+
+class StartSerializer(serializers.Serializer):
+    action = serializers.ChoiceField(choices=["start_event", "start_phase"])
+    # The phase the phone currently shows; required for start_phase.
+    expected_phase = serializers.IntegerField(required=False, min_value=0)
+
+    def validate(self, attrs):
+        if attrs["action"] == "start_phase" and "expected_phase" not in attrs:
+            raise serializers.ValidationError({"expected_phase": "Required to start a phase."})
+        return attrs
+
+
+def _state(event: Event) -> dict:
+    phase = event.current_phase
+    return {"event": event_data(event), "current_phase": phase.number if phase else None}
+
+
+class StartView(APIView):
+    """Start the event or the next phase from a phone (REQ-EVT-06, REQ-TAG-05).
+
+    The app asks for confirmation first. A refused start (already started, or the
+    phase has moved on) returns 409 with the current state so the app can catch up.
+    """
+
+    def post(self, request):
+        data = StartSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        device = request.auth
+        try:
+            if data.validated_data["action"] == "start_event":
+                services.start_event(device.event, None, device=device)
+            else:
+                services.start_next_phase(
+                    device.event,
+                    None,
+                    device=device,
+                    expected_phase=data.validated_data["expected_phase"],
+                )
+        except services.InvalidTransition as exc:
+            device.event.refresh_from_db()
+            return Response(
+                {"detail": " ".join(exc.messages), "code": exc.code, **_state(device.event)},
+                status=status.HTTP_409_CONFLICT,
+            )
+        device.event.refresh_from_db()
+        return Response(_state(device.event))

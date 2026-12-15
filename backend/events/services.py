@@ -55,9 +55,10 @@ def open_event(event: Event, user) -> Event:
 
 
 @transaction.atomic
-def start_event(event: Event, user) -> Event:
+def start_event(event: Event, user, device=None) -> Event:
     """Open → Running (REQ-EVT-06). A multi-leg event starts phase 1.
     An auto-start event puts every active entry in the water (REQ-STA-08).
+    From a phone, user is None and device records who did it (REQ-ROL-04).
     """
     event = _lock(event)
     _check(event, State.RUNNING)
@@ -65,9 +66,12 @@ def start_event(event: Event, user) -> Event:
     event.state = State.RUNNING
     event.started_at = now
     event.started_by = user
+    event.started_by_device = device
     event.save()
     if event.is_multi_leg:
-        Phase.objects.create(event=event, number=1, started_at=now, started_by=user)
+        Phase.objects.create(
+            event=event, number=1, started_at=now, started_by=user, started_by_device=device
+        )
     if event.mode == Event.Mode.SINGLE_AUTO:
         from tagging.status import recalculate_event  # tagging depends on events
 
@@ -76,8 +80,13 @@ def start_event(event: Event, user) -> Event:
 
 
 @transaction.atomic
-def start_next_phase(event: Event, user) -> Phase:
-    """Start the next phase of a running multi-leg event (REQ-EVT-06)."""
+def start_next_phase(event: Event, user, device=None, expected_phase: int | None = None) -> Phase:
+    """Start the next phase of a running multi-leg event (REQ-EVT-06).
+
+    expected_phase: the phase the caller believes is current. If another phone has
+    already moved on (or this is a retry), nothing happens, so a phase never advances
+    twice by accident.
+    """
     event = _lock(event)
     if not event.is_multi_leg:
         raise InvalidTransition("Only multi-leg events have phases.", code="not_multi_leg")
@@ -85,11 +94,18 @@ def start_next_phase(event: Event, user) -> Phase:
         raise InvalidTransition("The event must be Running.", code="not_running")
     now = timezone.now()
     current = event.current_phase
+    current_number = current.number if current else 0
+    if expected_phase is not None and expected_phase != current_number:
+        raise InvalidTransition(
+            f"Phase {current_number} is already current.", code="phase_moved_on"
+        )
     if current is not None and current.ended_at is None:
         current.ended_at = now
         current.save(update_fields=["ended_at"])
-    number = (current.number if current else 0) + 1
-    return Phase.objects.create(event=event, number=number, started_at=now, started_by=user)
+    number = current_number + 1
+    return Phase.objects.create(
+        event=event, number=number, started_at=now, started_by=user, started_by_device=device
+    )
 
 
 @transaction.atomic

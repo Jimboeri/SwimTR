@@ -34,6 +34,7 @@ class EventAdmin(admin.ModelAdmin):
         "opened_by",
         "started_at",
         "started_by",
+        "started_by_device",
         "closed_at",
         "closed_by",
     ]
