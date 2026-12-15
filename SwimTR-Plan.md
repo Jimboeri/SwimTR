@@ -126,6 +126,7 @@ Built ahead of Phases 0–1 while the PoC phone and bands are away (decision 202
 - P3-01 Pairing endpoint: exchange QR pairing secret for a device token (REQ-DEV-02, REQ-SEC-03/04).
 - P3-02 Roster endpoint for a paired device (REQ-OFF-01), excluding emergency contacts; tests.
 - P3-03 Scan upload endpoint: batch upload, idempotent on scan UUID, records the clock offset on the Device and on each TagEvent (`clock_offset_ms`), then recalculates affected entries (REQ-OFF-04/05); tests.
+- P3-03a Collect scans return pool bands (REQ-TAG-06, REQ-WRB-05): a matched collect scan marks the entry's pool band collected and available; scans of a pool band made before it was collected still resolve to that entry, even when they sync later; tests.
 - P3-04 Start event / start phase endpoint (REQ-EVT-06); tests.
 
 **Cards — app**
