@@ -115,7 +115,7 @@ def request_access(request):
             return redirect("organizer:request_sent")
         access_request = form.save()
         review_url = request.build_absolute_uri(
-            reverse("admin:registry_accessrequest_change", args=[access_request.pk])
+            reverse("admin:registry_accessrequest_review", args=[access_request.pk])
         )
         notified = notify_access_request(access_request, review_url)
         if not notified.requester:

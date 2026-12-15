@@ -71,7 +71,7 @@ def test_req_rol_10_administrator_is_emailed_details_and_review_link(client):
     assert email.subject == "Access request: Test Organizer for Test Harbour Swimmers"
     assert REQUESTER in email.body
     assert "Weekly harbour swims & a summer series." in email.body
-    review = reverse("admin:registry_accessrequest_change", args=[request.pk])
+    review = reverse("admin:registry_accessrequest_review", args=[request.pk])
     assert f"http://testserver{review}" in email.body
 
 

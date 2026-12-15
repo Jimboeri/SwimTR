@@ -1,7 +1,20 @@
 """Django admin for super users (P2-09)."""
 
 from django.contrib import admin, messages
+from django.core.exceptions import PermissionDenied
+from django.shortcuts import get_object_or_404, redirect
+from django.template.response import TemplateResponse
+from django.urls import path, reverse
+from django.utils.html import format_html
 
+from .access_requests import (
+    RequestAlreadyDecided,
+    approve_access_request,
+    decline_access_request,
+    email_decline,
+    email_invite,
+)
+from .forms import ApproveForm, DeclineForm
 from .invites import cancel_invite, create_invite
 from .models import (
     AccessRequest,
@@ -133,16 +146,95 @@ class OrganizerInviteAdmin(admin.ModelAdmin):
 
 @admin.register(AccessRequest)
 class AccessRequestAdmin(ReadOnlyAdminMixin, admin.ModelAdmin):
-    """Requests for organizer access (REQ-ROL-10), super users only. View-only for
-    now; approving and declining is P4-01e."""
+    """Requests for organizer access (REQ-ROL-10), super users only. Approve or
+    decline from the review page (REQ-ROL-05); the request itself isn't edited."""
 
-    list_display = ["created_at", "name", "group_name", "group_kind", "status", "decided_by"]
+    list_display = ["created_at", "name", "group_name", "group_kind", "status", "review_link"]
     list_filter = ["status", "group_kind"]
     search_fields = ["name", "email", "group_name"]
     date_hierarchy = "created_at"
+    readonly_fields = ["review_link"]
 
     def has_module_permission(self, request):
         return request.user.is_active and request.user.is_superuser
 
     def has_view_permission(self, request, obj=None):
         return request.user.is_active and request.user.is_superuser
+
+    @admin.display(description="Review")
+    def review_link(self, obj):
+        label = "Approve or decline" if obj.is_pending else "View decision"
+        url = reverse("admin:registry_accessrequest_review", args=[obj.pk])
+        return format_html('<a href="{}">{}</a>', url, label)
+
+    def get_urls(self):
+        review = path(
+            "<int:pk>/review/",
+            self.admin_site.admin_view(self.review_view),
+            name="registry_accessrequest_review",
+        )
+        return [review, *super().get_urls()]
+
+    def review_view(self, request, pk):
+        if not self.has_view_permission(request):
+            raise PermissionDenied
+        req = get_object_or_404(AccessRequest, pk=pk)
+        action = request.POST.get("action") if request.method == "POST" else None
+        approve_form = ApproveForm(
+            request.POST if action == "approve" else None, access_request=req
+        )
+        decline_form = DeclineForm(request.POST if action == "decline" else None)
+        try:
+            if action == "approve" and approve_form.is_valid():
+                self._approve(request, req, approve_form.cleaned_data)
+                return redirect(request.path)
+            if action == "decline" and decline_form.is_valid():
+                self._decline(request, req, decline_form.cleaned_data["reason"])
+                return redirect(request.path)
+        except RequestAlreadyDecided as exc:
+            self.message_user(request, str(exc), messages.ERROR)
+            return redirect(request.path)
+        context = {
+            **self.admin_site.each_context(request),
+            "title": f"Review access request from {req.name}",
+            "opts": self.model._meta,
+            "req": req,
+            "approve_form": approve_form,
+            "decline_form": decline_form,
+        }
+        return TemplateResponse(request, "admin/registry/accessrequest/review.html", context)
+
+    def _approve(self, request, req, data):
+        req, raw = approve_access_request(
+            req,
+            request.user,
+            group=data["existing_group"],
+            new_group_name=data["new_group_name"],
+        )
+        link = request.build_absolute_uri(reverse("organizer:invite", args=[raw]))
+        if email_invite(req, link, request.user):
+            self.message_user(
+                request,
+                f"Approved. {req.name} has been emailed an invite to {req.group}.",
+                messages.SUCCESS,
+            )
+        else:
+            # REQ-EML-03: the action stands; show the link so it can be sent another way.
+            self.message_user(
+                request,
+                f"Approved, but the invite email could not be sent. Send {req.name} this "
+                f"link yourself (it won't be shown again): {link}",
+                messages.WARNING,
+            )
+
+    def _decline(self, request, req, reason):
+        req = decline_access_request(req, request.user, reason)
+        if email_decline(req, request.user):
+            self.message_user(request, f"Declined. {req.name} has been emailed.", messages.SUCCESS)
+        else:
+            self.message_user(
+                request,
+                f"Declined, but the email to {req.name} could not be sent. "
+                f"Contact them at {req.email}.",
+                messages.WARNING,
+            )
