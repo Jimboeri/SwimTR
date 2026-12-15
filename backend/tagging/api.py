@@ -1,5 +1,6 @@
 """Device API, version 1 (spec §7)."""
 
+from django.core.exceptions import ValidationError
 from django.db import transaction
 from rest_framework import serializers, status
 from rest_framework.exceptions import PermissionDenied
@@ -11,6 +12,7 @@ from events.models import Event
 
 from .models import Device
 from .roster import band_owners
+from .sync import MAX_BATCH, store_scans
 
 
 def event_data(event: Event) -> dict:
@@ -100,5 +102,35 @@ class RosterView(APIView):
                     }
                     for entry in entries
                 ],
+            }
+        )
+
+
+class ScanBatchSerializer(serializers.Serializer):
+    device_now = serializers.CharField()  # the phone's clock when it sent the batch
+    # Each scan is checked on its own by store_scans, so one bad scan can't block the rest.
+    scans = serializers.ListField(
+        child=serializers.DictField(), allow_empty=True, max_length=MAX_BATCH
+    )
+
+
+class ScanUploadView(APIView):
+    """Upload scans saved on the phone (REQ-OFF-02 to 05). Safe to resend."""
+
+    def post(self, request):
+        data = ScanBatchSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        try:
+            results = store_scans(
+                request.auth, data.validated_data["device_now"], data.validated_data["scans"]
+            )
+        except ValidationError as exc:
+            raise serializers.ValidationError({"device_now": exc.messages}) from exc
+        device = request.auth
+        return Response(
+            {
+                "server_time": device.last_sync_at.isoformat(),
+                "clock_offset_ms": device.clock_offset_ms,
+                "results": [r.as_dict() for r in results],
             }
         )
