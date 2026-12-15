@@ -14,8 +14,8 @@ from .access_requests import (
     email_decline,
     email_invite,
 )
-from .forms import ApproveForm, DeclineForm
-from .invites import cancel_invite, create_invite
+from .forms import ApproveForm, DeclineForm, OrganizerInviteForm
+from .invites import cancel_invite, create_invite, send_invite_email
 from .models import (
     AccessRequest,
     GroupMembership,
@@ -111,12 +111,23 @@ class SwimmerChangeAdmin(ReadOnlyAdminMixin, admin.ModelAdmin):
 
 @admin.register(OrganizerInvite)
 class OrganizerInviteAdmin(admin.ModelAdmin):
-    """A super user invites a group's first organizer (REQ-ROL-05). The link is shown
-    once, as a message, and sent by the super user themselves."""
+    """A super user invites an organizer directly (REQ-ROL-05). With an email
+    address SwimTR sends the link; otherwise, or if sending fails, the link is
+    shown once to copy (REQ-EML-03)."""
 
-    list_display = ["group", "status", "created_by", "created_at", "expires_at", "accepted_by"]
+    form = OrganizerInviteForm
+    list_display = [
+        "group",
+        "email",
+        "status",
+        "created_by",
+        "created_at",
+        "expires_at",
+        "accepted_by",
+    ]
     list_filter = ["group"]
-    fields = ["group"]
+    search_fields = ["email", "group__name"]
+    fields = ["group", "email", "name"]
     autocomplete_fields = ["group"]
     actions = ["cancel_invites"]
 
@@ -124,13 +135,33 @@ class OrganizerInviteAdmin(admin.ModelAdmin):
         return False  # invites are created or cancelled, never edited
 
     def save_model(self, request, obj, form, change):
-        invite, raw = create_invite(form.cleaned_data["group"], request.user)
+        data = form.cleaned_data
+        invite, raw = create_invite(data["group"], request.user, email=data["email"])
         # The admin logs and redirects using obj: make it the saved invite.
         obj.__dict__.update({k: v for k, v in invite.__dict__.items() if not k.startswith("_")})
-        link = request.build_absolute_uri(f"/invite/{raw}/")
+        link = request.build_absolute_uri(reverse("organizer:invite", args=[raw]))
+        if invite.email:
+            sent = send_invite_email(
+                invite,
+                link,
+                name=data["name"].strip(),
+                reason=f"a SwimTR administrator invited you to help organize {invite.group}.",
+                sent_by=request.user,
+            )
+            if sent:
+                self.message_user(
+                    request,
+                    f"Invite to {invite.group} emailed to {invite.email}.",
+                    messages.SUCCESS,
+                )
+                return
+            prefix = f"The email to {invite.email} could not be sent. "
+        else:
+            prefix = ""
         self.message_user(
             request,
-            f"Invite link for {invite.group} (copy it now, it won't be shown again): {link}",
+            f"{prefix}Invite link for {invite.group} "
+            f"(copy it now, it won't be shown again): {link}",
             messages.WARNING,
         )
 

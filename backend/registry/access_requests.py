@@ -9,7 +9,7 @@ from django.utils import timezone
 
 from notifications.email import send_email
 
-from .invites import create_invite
+from .invites import create_invite, send_invite_email
 from .models import AccessRequest, SwimGroup
 
 
@@ -99,11 +99,10 @@ def decline_access_request(request: AccessRequest, user, reason: str = "") -> Ac
 
 def email_invite(request: AccessRequest, link: str, user) -> bool:
     """Email the approved requester their invite and a getting-started guide."""
-    return send_email(
-        "invite",
-        request.email,
-        "invite",
-        {"name": request.name, "group": request.group, "link": link, "invite": request.invite},
+    return send_invite_email(
+        request.invite,
+        link,
+        name=request.name,
         reason="you asked for organizer access to SwimTR.",
         sent_by=user,
     )

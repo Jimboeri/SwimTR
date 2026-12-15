@@ -8,6 +8,8 @@ import secrets
 from django.db import transaction
 from django.utils import timezone
 
+from notifications.email import send_email
+
 from .models import OrganizerInvite, SwimGroup
 
 
@@ -57,3 +59,17 @@ def cancel_invite(invite: OrganizerInvite, user) -> OrganizerInvite:
         invite.cancelled_at = timezone.now()
         invite.save(update_fields=["cancelled_by", "cancelled_at"])
     return invite
+
+
+def send_invite_email(
+    invite: OrganizerInvite, link: str, *, name: str, reason: str, sent_by
+) -> bool:
+    """Email the invite link and a getting-started guide to invite.email."""
+    return send_email(
+        "invite",
+        invite.email,
+        "invite",
+        {"name": name, "group": invite.group, "link": link, "invite": invite},
+        reason=reason,
+        sent_by=sent_by,
+    )

@@ -1,4 +1,4 @@
-Hello {{ name }},
+Hello{% if name %} {{ name }}{% endif %},
 
 You have been invited to be an organizer of {{ group.name }} on {{ site_name }}.
 
