@@ -4,6 +4,7 @@ from django.contrib import admin, messages
 
 from .invites import cancel_invite, create_invite
 from .models import (
+    AccessRequest,
     GroupMembership,
     OrganizerInvite,
     SwimGroup,
@@ -128,3 +129,20 @@ class OrganizerInviteAdmin(admin.ModelAdmin):
         for invite in queryset:
             cancel_invite(invite, request.user)
         self.message_user(request, "Selected pending invites cancelled.", messages.SUCCESS)
+
+
+@admin.register(AccessRequest)
+class AccessRequestAdmin(ReadOnlyAdminMixin, admin.ModelAdmin):
+    """Requests for organizer access (REQ-ROL-10), super users only. View-only for
+    now; approving and declining is P4-01e."""
+
+    list_display = ["created_at", "name", "group_name", "group_kind", "status", "decided_by"]
+    list_filter = ["status", "group_kind"]
+    search_fields = ["name", "email", "group_name"]
+    date_hierarchy = "created_at"
+
+    def has_module_permission(self, request):
+        return request.user.is_active and request.user.is_superuser
+
+    def has_view_permission(self, request, obj=None):
+        return request.user.is_active and request.user.is_superuser

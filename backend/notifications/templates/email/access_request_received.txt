@@ -1,0 +1,13 @@
+Hello {{ request.name }},
+
+Thank you for asking for organizer access to {{ site_name }} for {{ request.group_name }}.
+
+What happens next:
+
+1. {% if admin_name %}{{ admin_name }}, the {{ site_name }} administrator,{% else %}The {{ site_name }} administrator{% endif %} reviews your request.
+   They may contact you first if they have questions.
+2. {% if request.group_kind == "existing" %}They check with the group's organizers, then{% else %}They set up {{ request.group_name }} on {{ site_name }}, then{% endif %} email you an invite link.
+3. Open the link within 7 days and choose a username and password.
+   You can then add swimmers and set up your first event.
+
+If you didn't ask for this, you can ignore this email.

@@ -284,3 +284,50 @@ class OrganizerInvite(models.Model):
     @property
     def is_usable(self) -> bool:
         return self.status == "pending"
+
+
+class AccessRequest(models.Model):
+    """Someone asking to become an organizer (REQ-ROL-10).
+
+    Holds personal details of people who aren't organizers yet, so it is deleted
+    90 days after it is approved or declined (REQ-PRV-08, P4-01e).
+    """
+
+    class GroupKind(models.TextChoices):
+        NEW = "new", "A new group, not on SwimTR yet"
+        EXISTING = "existing", "A group already on SwimTR"
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Waiting for review"
+        APPROVED = "approved", "Approved"
+        DECLINED = "declined", "Declined"
+
+    created_at = models.DateTimeField(default=timezone.now, db_index=True)
+    name = models.CharField("your name", max_length=150)
+    email = models.EmailField("your email")
+    phone = models.CharField("phone (optional)", max_length=40, blank=True)
+    group_name = models.CharField("swim group or club", max_length=150)
+    group_kind = models.CharField(
+        "is the group already on SwimTR?", max_length=10, choices=GroupKind.choices
+    )
+    message = models.TextField(
+        "about your events",
+        max_length=2000,
+        help_text="Where and how often you run swims, and anything else that helps.",
+    )
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
+    decided_at = models.DateTimeField(null=True, blank=True)
+    decided_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
+    decision_note = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self) -> str:
+        return f"{self.name} for {self.group_name} ({self.get_status_display()})"

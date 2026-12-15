@@ -65,7 +65,7 @@ Design principles:
 - **REQ-ROL-07** Any organizer of a group can remove another organizer from it, and an organizer can leave a group. A group always keeps at least one organizer. Removals are recorded (who and when).
 - **REQ-ROL-08** Forgotten passwords are reset by an emailed one-time link. Every organizer account has an email address, captured when they accept their invite.
 - **REQ-ROL-09** The public welcome page explains how to get access (request access, joining a group, using an invite link, forgotten password), links to the access request form, and shows how to contact the SwimTR administrator. The contact name and email are set per installation, not in the code; without them a generic message is shown. Visitors see no group or swimmer data.
-- **REQ-ROL-10** Anyone can request access with a public form: name, email, phone (optional), the swim group or club, whether it is a new group or one already on SwimTR, and a short message. A hidden-field check stops simple spam bots. SwimTR stores the request, emails the SwimTR administrator, and emails the requester a confirmation saying what happens next.
+- **REQ-ROL-10** Anyone can request access with a public form: name, email, phone (optional), the swim group or club, whether it is a new group or one already on SwimTR, and a short message. A hidden-field check stops simple spam bots. SwimTR stores the request, emails the SwimTR administrator (the configured contact, or every super user if none is set) with a link to review it, and emails the requester a confirmation saying what happens next. A filled-in hidden field looks like success but stores and sends nothing.
 
 ### 3.2 Email
 

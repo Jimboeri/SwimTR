@@ -1,0 +1,14 @@
+{{ request.name }} has asked for organizer access to {{ site_name }}.
+
+Name:   {{ request.name }}
+Email:  {{ request.email }}
+Phone:  {{ request.phone|default:"not given" }}
+Group:  {{ request.group_name }} ({{ request.get_group_kind_display }})
+
+About their events:
+{{ request.message }}
+
+Review it here:
+{{ review_url }}
+
+Reply to this email to contact {{ request.name }} directly.

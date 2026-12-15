@@ -44,3 +44,9 @@ input { min-height: 2.6rem; padding: 0.3rem 0.5rem; border: 2px solid var(--mute
 .steps li { margin-bottom: 0.6rem; }
 a.button { display: inline-block; min-height: 2.6rem; padding: 0.5rem 1.2rem; background: var(--accent); color: var(--paper); border: 2px solid var(--ink); border-radius: 6px; text-decoration: none; font-weight: 600; }
 .help { font-weight: normal; font-size: 0.85rem; } .help ul { margin: 0.2rem 0 0; padding-left: 1.2rem; }
+fieldset { border: 1px solid var(--line); border-radius: 0.4rem; padding: 0.6rem 0.8rem; }
+legend { font-weight: 600; padding: 0 0.3rem; }
+fieldset label { font-weight: normal; display: flex; gap: 0.5rem; align-items: center; }
+textarea { font: inherit; }
+/* Honeypot: off-screen for people, still in the form for bots (REQ-ROL-10). */
+.hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }

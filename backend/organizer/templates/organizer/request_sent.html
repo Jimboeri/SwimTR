@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Request sent{% endblock %}
+{% block content %}
+<h1>Request sent</h1>
+<p class="lead">Thank you. The SwimTR administrator will review your request and email you an invite link once your group is set up.</p>
+{% if confirmation_failed %}
+  <p class="error">We couldn't send you a confirmation email. Your request is saved, but please check the email address you gave, or contact the administrator below.</p>
+{% else %}
+  <p>We've emailed you a confirmation. If it hasn't arrived in a few minutes, check your spam folder.</p>
+{% endif %}
+<section class="card">
+  <h2>SwimTR administrator</h2>
+  {% if contact.email %}
+    <p>{% if contact.name %}{{ contact.name }} · {% endif %}<a href="mailto:{{ contact.email }}?subject=SwimTR%20access">{{ contact.email }}</a></p>
+  {% elif contact.name %}
+    <p>{{ contact.name }}</p>
+  {% else %}
+    <p>Contact the person who runs SwimTR for your area.</p>
+  {% endif %}
+</section>
+<p><a href="{% url 'organizer:home' %}">Back to the welcome page</a></p>
+{% endblock %}
