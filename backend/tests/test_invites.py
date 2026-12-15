@@ -32,11 +32,12 @@ def invite_url(raw):
     return reverse("organizer:invite", args=[raw])
 
 
-def signup(client, raw, username="new_org"):
+def signup(client, raw, username="new_org", email=None):
     return client.post(
         invite_url(raw),
         {
             "username": username,
+            "email": email or f"{username}@example.com",
             "first_name": "Test",
             "last_name": "Organizer",
             "password1": PASSWORD,

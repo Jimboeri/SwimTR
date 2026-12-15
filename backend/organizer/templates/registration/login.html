@@ -10,5 +10,6 @@
   <input type="hidden" name="next" value="{{ next }}">
   <button type="submit">Log in</button>
 </form>
+<p><a href="{% url 'password_reset' %}">Forgotten password?</a></p>
 <p><a href="{% url 'organizer:home' %}">New to SwimTR? How to get access</a></p>
 {% endblock %}
