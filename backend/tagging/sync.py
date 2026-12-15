@@ -19,7 +19,7 @@ from registry.models import Wristband
 from registry.tag_uid import normalise_tag_uid
 
 from .models import Device, TagEvent
-from .roster import INACTIVE_BAND_STATUSES, band_owners
+from .roster import INACTIVE_BAND_STATUSES, band_owners, collected_pool_bands
 from .status import recalculate_entry
 
 STORED, DUPLICATE, REJECTED = "stored", "duplicate", "rejected"
@@ -59,9 +59,48 @@ def _phase(event: Event, number, when: datetime.datetime):
     return started[-1] if started else None
 
 
-def _outcome(tag_uid: str, owners: dict) -> tuple[str, EventEntry | None]:
-    if tag_uid in owners:
-        return TagEvent.Outcome.MATCHED, owners[tag_uid][0]
+class _Bands:
+    """Who each tag UID belongs to, by scan time. Refreshed when a band is collected."""
+
+    def __init__(self, event: Event):
+        self.event = event
+        self.refresh()
+
+    def refresh(self) -> None:
+        self.owners = band_owners(self.event)
+        self.collected = collected_pool_bands(self.event)
+
+    def resolve(self, tag_uid: str, action: str, when: datetime.datetime):
+        """Return (entry, band) or None."""
+        past = self.collected.get(tag_uid, [])
+        if action != TagEvent.Action.COLLECT:
+            # A pool band made this scan for the entry it was collected from, if the
+            # scan was made before that collection (it may sync much later).
+            for collected_at, entry, band in past:
+                if when <= collected_at:
+                    return entry, band
+        if tag_uid in self.owners:
+            return self.owners[tag_uid]
+        if action == TagEvent.Action.COLLECT and past:
+            return past[-1][1:]  # collected again: same entry, nothing changes
+        return None
+
+
+def _collect(entry: EventEntry, band: Wristband, when: datetime.datetime) -> bool:
+    """A collect scan returns a handed-out pool band (REQ-TAG-06, REQ-WRB-05).
+    Personal bands stay with the swimmer. Never changes status (REQ-WRB-06)."""
+    if band.kind != Wristband.Kind.POOL or entry.band_collected_at is not None:
+        return False
+    entry.band_collected_at = when
+    entry.save(update_fields=["band_collected_at"])
+    band.status = Wristband.Status.AVAILABLE
+    band.save(update_fields=["status", "updated_at"])
+    return True
+
+
+def _outcome(tag_uid: str, owner) -> tuple[str, EventEntry | None]:
+    if owner is not None:
+        return TagEvent.Outcome.MATCHED, owner[0]
     if Wristband.objects.filter(tag_uid=tag_uid, status__in=INACTIVE_BAND_STATUSES).exists():
         return TagEvent.Outcome.INACTIVE_BAND, None  # REQ-WRB-08
     return TagEvent.Outcome.UNKNOWN_BAND, None  # REQ-TAG-04
@@ -72,7 +111,7 @@ def store_scans(device: Device, device_now, scans: list[dict]) -> list[ScanResul
     server_now = timezone.now()
     offset = clock_offset_ms(_parse_time(device_now), server_now)
     event = device.event
-    owners = band_owners(event)
+    bands = _Bands(event)
     results: list[ScanResult] = []
     touched: set[int] = set()
 
@@ -94,8 +133,9 @@ def store_scans(device: Device, device_now, scans: list[dict]) -> list[ScanResul
             results.append(ScanResult(scan_uuid, DUPLICATE))  # REQ-OFF-04
             continue
 
-        outcome, entry = _outcome(tag_uid, owners)
         corrected = device_time + datetime.timedelta(milliseconds=offset)
+        owner = bands.resolve(tag_uid, action, corrected)
+        outcome, entry = _outcome(tag_uid, owner)
         try:
             with transaction.atomic():
                 TagEvent.objects.create(
@@ -116,6 +156,8 @@ def store_scans(device: Device, device_now, scans: list[dict]) -> list[ScanResul
         results.append(ScanResult(scan_uuid, STORED, outcome=outcome))
         if entry is not None:
             touched.add(entry.id)
+            if action == TagEvent.Action.COLLECT and _collect(entry, owner[1], corrected):
+                bands.refresh()
 
     device.last_sync_at = server_now
     device.clock_offset_ms = offset
