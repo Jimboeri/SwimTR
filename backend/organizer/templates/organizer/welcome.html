@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Welcome{% endblock %}
+{% block content %}
+<h1>SwimTR</h1>
+<p class="lead">Know who is still in the water. Swimmers tap a wristband on a staff phone going in and coming out, and organizers see live who hasn't come back.</p>
+<p><a class="button" href="{% url 'login' %}">Organizer log in</a></p>
+<section class="card">
+  {% include "organizer/_getting_access.html" %}
+</section>
+{% endblock %}

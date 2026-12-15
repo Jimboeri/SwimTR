@@ -1,0 +1,16 @@
+<h2>How to get access</h2>
+<p>SwimTR has no public sign-up. Every organizer joins through an invite link, so swimmers' details stay with the groups they swim with.</p>
+<ol class="steps">
+  <li><strong>New group?</strong> Contact the SwimTR administrator (below). They create your swim group and send you an invite link.</li>
+  <li><strong>Joining an existing group?</strong> Ask one of its organizers to invite you from the group's page.</li>
+  <li><strong>Open the invite link</strong> and choose a username and password (or log in, if you already have an account). The link works once and expires after 7 days.</li>
+  <li><strong>Forgotten your password?</strong> Contact the administrator to reset it.</li>
+</ol>
+<h3>SwimTR administrator</h3>
+{% if contact.email %}
+  <p>{% if contact.name %}{{ contact.name }} · {% endif %}<a href="mailto:{{ contact.email }}?subject=SwimTR%20access">{{ contact.email }}</a></p>
+{% elif contact.name %}
+  <p>{{ contact.name }}</p>
+{% else %}
+  <p>Contact the person who runs SwimTR for your area.</p>
+{% endif %}
