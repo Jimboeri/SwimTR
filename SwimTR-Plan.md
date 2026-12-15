@@ -20,7 +20,7 @@ Requirements are in [SwimTR-Specification.md](SwimTR-Specification.md); day-to-d
 | 1 | Field test and spec sign-off | Not started |
 | 2 | Backend foundation and status engine | **Done** 2026-12-13 — 231 tests passing |
 | 3 | Android tagging app | Device API done (P3-01 to P3-04); app waits for the hardware |
-| 4 | Organizer web app | In progress (started early, 2026-12-15) |
+| 4 | Organizer web app | In progress (started early, 2026-12-15) — login, invites, email foundation and sent mail list done (P4-01, 01a, 01c, 01g) |
 | 5 | Rehearsal and deployment (MVP acceptance) | Not started |
 | 6 | First live event and review | Not started |
 
@@ -43,6 +43,7 @@ Requirements are in [SwimTR-Specification.md](SwimTR-Specification.md); day-to-d
 | 2026-12-15 | Phase 4 (organizer web app) may start early, before Phases 0–1 exit, while the hardware is still unavailable. Phone-dependent checks are done once the hardware is back. |
 | 2026-12-15 | Organizers join by invite link, not public sign-up: a super user creates the group and invites its first organizer; organizers invite co-organizers. No email is sent (REQ-ROL-05 to 08). A public welcome page explains the process and how to contact the administrator, whose details are set in `.env` (REQ-ROL-09). |
 | 2026-12-15 | SwimTR sends email (Django's built-in email over SMTP; provider set in `.env`, chosen before deployment, Q10). First uses: access requests notify the administrator, approved requests and co-organizer invites are emailed, password reset by email (REQ-EML-01 to 04, REQ-ROL-05/06/08/10). Replaces "SwimTR sends no email". |
+| 2026-12-15 | Q8 answered yes; Q10: Jim provides the mail account (Google or Migadu). Super users get a sent mail list in admin, without email bodies, kept 12 months (REQ-EML-05). |
 
 ---
 
@@ -73,8 +74,8 @@ Done so far: `android-nfc-poc` builds and runs on a physical NFC phone; several 
 
 - P1-01 Beach test: run the PoC at a swim spot for 20 minutes with 5+ bands; note glare, reading distance, and how fast a queue of swimmers can tap out.
 - P1-02 Measure how often accidental double-taps happen; set the duplicate-read window (spec Q1).
-- P1-03 Walk an organizer (e.g. from Swimscape) through spec §5–§10 (incl. shared swimmer register and wristbands); ask Q8 (enough in search results to tell two people apart?) and Q9 (is opening their own email app good enough?); record their feedback as Deck cards.
-- P1-04 Resolve the open questions in spec §16 that affect the MVP (Q2, Q3, Q6, Q7, Q8); update the spec. Done 2026-12-12 except Q8, which moves to P1-03.
+- P1-03 Walk an organizer (e.g. from Swimscape) through spec §5–§10 (incl. shared swimmer register and wristbands); ask Q9 (should SwimTR send band-return emails, or is their own email app good enough?); record their feedback as Deck cards.
+- P1-04 Resolve the open questions in spec §16 that affect the MVP (Q2, Q3, Q6, Q7, Q8); update the spec. Done 2026-12-12; Q8 answered by Jim 2026-12-15.
 - P1-05 Order a test batch of the chosen wristbands (enough for a rehearsal, ~30).
 
 **Exit criteria**
@@ -118,7 +119,7 @@ Built ahead of Phases 0–1 while the PoC phone and bands are away (decision 202
 - The full close safety check with acknowledgement (REQ-EVT-08 to 10) is P4-13; until then admin Close refuses while anyone is not confirmed safe.
 - The scan upload endpoint (P3-03) must store the clock offset on each TagEvent and recalculate affected entries.
 - Organizer views (Phase 4) must fetch through the `*_for_user` scopes and check `can_manage_*` before changes (P2-10).
-- Q8 and Q9 still need an organizer's view (P1-03).
+- Q9 still needs an organizer's view (P1-03). Q8 answered by Jim (2026-12-15).
 
 ## Phase 3 — Android tagging app
 
@@ -152,13 +153,14 @@ Built ahead of Phases 0–1 while the PoC phone and bands are away (decision 202
 
 **Goal:** everything an organizer needs to set up, run and close an event. *Can start early (decision 2026-12-15): no card needs the phone or bands; the device API is in place for end-to-end checks later.*
 
-Working order on Deck: P4-01, 01a, 01c, 01d, 01e, 01b, 01f, 02, 04, 05, 02a, 06, 06c, 06a, 07, 08, 09, 10, 11, 12, 13, 06b, 14, 15, 16, 03, 17, 18.
+Working order on Deck: P4-01, 01a, 01c, 01g, 01d, 01e, 01b, 01f, 02, 04, 05, 02a, 06, 06c, 06a, 07, 08, 09, 10, 11, 12, 13, 06b, 14, 15, 16, 03, 17, 18.
 
 **Cards**
 
 - P4-01 Organizer login, group-scoped navigation, and a public welcome page with the access process and administrator contact (REQ-SEC-01/02, REQ-ROL-09).
 - P4-01a Organizer invites: invite model, one-time accept page (new account or existing login), super user creates a group's first invite in admin (REQ-ROL-05/06).
 - P4-01c Email foundation: SMTP settings from `.env` (console in dev), a send helper with plain-text templates, fallback when sending fails, logs without addresses (REQ-EML-01 to 04).
+- P4-01g Sent mail list in admin for super users, without bodies, kept 12 months (REQ-EML-05).
 - P4-01d Access request form linked from the welcome page: stored request, spam check, email to the administrator, confirmation to the requester (REQ-ROL-10, REQ-PRV-08).
 - P4-01e Approve or decline access requests in admin: create a group or pick an existing one, invite emailed with a getting-started guide; direct invites can be emailed too (REQ-ROL-05).
 - P4-01b Group organizers page: invite co-organizers by email or copy link, cancel invites, remove an organizer or leave, keeping at least one (REQ-ROL-06/07).

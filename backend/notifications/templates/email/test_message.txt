@@ -1,0 +1,3 @@
+Hello {{ name }},
+
+This is a test message. If you can read it, email from {{ site_name }} is working.
