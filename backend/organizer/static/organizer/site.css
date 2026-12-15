@@ -50,3 +50,6 @@ fieldset label { font-weight: normal; display: flex; gap: 0.5rem; align-items: c
 textarea { font: inherit; }
 /* Honeypot: off-screen for people, still in the form for bots (REQ-ROL-10). */
 .hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+.row-actions { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
+.copy-link { width: 100%; max-width: 40rem; font-family: monospace; }
+.notice { border-left: 4px solid var(--warn); padding: 0.5rem 0.8rem; background: #fff8e6; }

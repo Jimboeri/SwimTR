@@ -4,21 +4,27 @@ ID is simply "not found" (REQ-SEC-02, P2-10)."""
 
 from django.conf import settings
 from django.contrib import messages
-from django.contrib.auth import login
+from django.contrib.auth import get_user_model, login
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from django.db.models import Prefetch
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
-from django.views.decorators.http import require_http_methods
+from django.views.decorators.http import require_http_methods, require_POST
 
 from events.models import Event
 from events.visibility import events_for_user
 from registry.access_requests import notify_access_request
-from registry.invites import InviteNotUsable, accept_invite, find_invite
+from registry.invites import InviteNotUsable, accept_invite, cancel_invite, find_invite
+from registry.organizers import (
+    OrganizerChangeRefused,
+    invite_organizer,
+    pending_invites,
+    remove_organizer,
+)
 from registry.visibility import groups_for_user
 
-from .forms import AccessRequestForm, OrganizerSignupForm
+from .forms import AccessRequestForm, CoOrganizerInviteForm, OrganizerSignupForm
 
 CONFIRMATION_FAILED = "confirmation_failed"
 
@@ -45,11 +51,82 @@ def _my_groups(request):
     return render(request, "organizer/home.html", {"groups": groups, "contact": admin_contact()})
 
 
+def _my_group(request, group_id: int):
+    """The group, if the user may manage it; otherwise 404 (REQ-SEC-02)."""
+    return get_object_or_404(groups_for_user(request.user), pk=group_id)
+
+
 @login_required
 def group_detail(request, group_id: int):
-    group = get_object_or_404(groups_for_user(request.user), pk=group_id)
+    return _group_page(request, _my_group(request, group_id))
+
+
+def _group_page(request, group, invite_form=None, new_link: str = ""):
     events = events_for_user(request.user).filter(group=group).order_by("-date", "-id")
-    return render(request, "organizer/group.html", {"group": group, "events": events})
+    context = {
+        "group": group,
+        "events": events,
+        "organizers": group.organizers.order_by("first_name", "last_name", "username"),
+        "invites": pending_invites(group).order_by("-created_at"),
+        "invite_form": invite_form or CoOrganizerInviteForm(),
+        "new_link": new_link,
+    }
+    return render(request, "organizer/group.html", context)
+
+
+@login_required
+@require_POST
+def group_invite(request, group_id: int):
+    """Invite a co-organizer by email, or create a link to copy (REQ-ROL-06)."""
+    group = _my_group(request, group_id)
+    form = CoOrganizerInviteForm(request.POST)
+    if not form.is_valid():
+        return _group_page(request, group, invite_form=form)
+    invite, link, emailed = invite_organizer(
+        group,
+        request.user,
+        lambda raw: request.build_absolute_uri(reverse("organizer:invite", args=[raw])),
+        email=form.cleaned_data["email"],
+    )
+    if emailed:
+        messages.success(request, f"Invite emailed to {invite.email}.")
+        return redirect("organizer:group", group_id=group.pk)
+    if invite.email:
+        messages.warning(
+            request, f"The email to {invite.email} could not be sent. Copy the link below instead."
+        )
+    # The link is shown once, in this response only; it is never stored (REQ-EML-03).
+    return _group_page(request, group, new_link=link)
+
+
+@login_required
+@require_POST
+def group_invite_cancel(request, group_id: int, invite_id: int):
+    group = _my_group(request, group_id)
+    invite = get_object_or_404(group.invites, pk=invite_id)
+    cancel_invite(invite, request.user)
+    messages.success(request, "Invite cancelled.")
+    return redirect("organizer:group", group_id=group.pk)
+
+
+@login_required
+@require_POST
+def group_remove_organizer(request, group_id: int, user_id: int):
+    """Remove an organizer, or leave the group if it's yourself (REQ-ROL-07)."""
+    group = _my_group(request, group_id)
+    user = get_object_or_404(get_user_model(), pk=user_id)
+    leaving = user == request.user
+    try:
+        remove_organizer(group, user, request.user)
+    except OrganizerChangeRefused as exc:
+        messages.error(request, str(exc))
+        return redirect("organizer:group", group_id=group.pk)
+    if leaving:
+        messages.success(request, f"You have left {group.name}.")
+        return redirect("organizer:home")
+    name = user.get_full_name() or user.username
+    messages.success(request, f"{name} is no longer an organizer of {group.name}.")
+    return redirect("organizer:group", group_id=group.pk)
 
 
 @login_required

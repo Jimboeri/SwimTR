@@ -38,3 +38,14 @@ class AccessRequestForm(forms.ModelForm):
     @property
     def is_bot(self) -> bool:
         return bool(self.cleaned_data.get("website", "").strip())
+
+
+class CoOrganizerInviteForm(forms.Form):
+    """Invite a co-organizer (REQ-ROL-06). Without an address, the link is shown
+    to copy."""
+
+    email = forms.EmailField(
+        required=False,
+        label="Their email",
+        help_text="SwimTR emails them the link. Leave blank to copy the link yourself.",
+    )

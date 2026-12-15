@@ -7,6 +7,17 @@ app_name = "organizer"
 urlpatterns = [
     path("", views.home, name="home"),
     path("groups/<int:group_id>/", views.group_detail, name="group"),
+    path("groups/<int:group_id>/invites/", views.group_invite, name="group_invite"),
+    path(
+        "groups/<int:group_id>/invites/<int:invite_id>/cancel/",
+        views.group_invite_cancel,
+        name="group_invite_cancel",
+    ),
+    path(
+        "groups/<int:group_id>/organizers/<int:user_id>/remove/",
+        views.group_remove_organizer,
+        name="group_remove_organizer",
+    ),
     path("events/<int:event_id>/", views.event_detail, name="event"),
     path("invite/<str:token>/", views.invite, name="invite"),
     path("request-access/", views.request_access, name="request_access"),
