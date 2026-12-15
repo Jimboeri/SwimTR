@@ -1,5 +1,7 @@
 """Events, phases and event entries (spec §4, §6)."""
 
+import secrets
+
 from django.conf import settings
 from django.db import models
 from django.db.models import Q
@@ -7,6 +9,10 @@ from django.db.models import Q
 from registry.models import SwimGroup, Swimmer, Wristband
 
 USER = settings.AUTH_USER_MODEL
+
+
+def new_pairing_secret() -> str:
+    return secrets.token_urlsafe(24)
 
 
 def _who(related_name: str = "+"):
@@ -43,6 +49,9 @@ class Event(models.Model):
     started_by = _who()
     closed_at = models.DateTimeField(null=True, blank=True)
     closed_by = _who()
+    # In the event's QR code (REQ-DEV-02). Kept readable because the QR page shows it
+    # again; regenerate it if a photo of the QR leaks (REQ-SEC-05).
+    pairing_secret = models.CharField(max_length=64, default=new_pairing_secret, editable=False)
 
     class Meta:
         ordering = ["-date", "-id"]
@@ -57,6 +66,20 @@ class Event(models.Model):
 
     def __str__(self) -> str:
         return f"{self.name} ({self.date})"
+
+    @property
+    def accepts_devices(self) -> bool:
+        """Devices can pair and use the API only while Open or Running
+        (REQ-EVT-04, REQ-EVT-11, REQ-SEC-04/05)."""
+        return self.state in (self.State.OPEN, self.State.RUNNING)
+
+    def pairing_secret_matches(self, candidate: str) -> bool:
+        return secrets.compare_digest(self.pairing_secret.encode(), str(candidate).encode())
+
+    def regenerate_pairing_secret(self) -> None:
+        """REQ-SEC-05. Devices already paired keep working; new pairings need the new QR."""
+        self.pairing_secret = new_pairing_secret()
+        self.save(update_fields=["pairing_secret"])
 
     @property
     def is_multi_leg(self) -> bool:
