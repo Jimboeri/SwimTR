@@ -53,3 +53,9 @@ textarea { font: inherit; }
 .row-actions { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
 .copy-link { width: 100%; max-width: 40rem; font-family: monospace; }
 .notice { border-left: 4px solid var(--warn); padding: 0.5rem 0.8rem; background: #fff8e6; }
+.table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+.table th, .table td { text-align: left; padding: 0.5rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+.table th { font-size: 0.9rem; color: var(--muted); }
+.stack label.check { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+.stack label.check .help { flex-basis: 100%; }
+input[type="search"] { min-height: 2.6rem; font: inherit; padding: 0 0.5rem; }

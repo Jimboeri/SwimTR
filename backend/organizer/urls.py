@@ -8,6 +8,13 @@ urlpatterns = [
     path("", views.home, name="home"),
     path("groups/<int:group_id>/", views.group_detail, name="group"),
     path("groups/<int:group_id>/invites/", views.group_invite, name="group_invite"),
+    path("groups/<int:group_id>/swimmers/", views.group_swimmers, name="group_swimmers"),
+    path("groups/<int:group_id>/swimmers/add/", views.swimmer_add, name="swimmer_add"),
+    path(
+        "groups/<int:group_id>/swimmers/add-existing/",
+        views.swimmer_add_existing,
+        name="swimmer_add_existing",
+    ),
     path(
         "groups/<int:group_id>/invites/<int:invite_id>/cancel/",
         views.group_invite_cancel,

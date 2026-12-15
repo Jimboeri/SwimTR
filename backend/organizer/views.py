@@ -6,8 +6,10 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import get_user_model, login
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from django.db.models import Prefetch
+from django.db.models import Prefetch, Q
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_http_methods, require_POST
@@ -16,15 +18,23 @@ from events.models import Event
 from events.visibility import events_for_user
 from registry.access_requests import notify_access_request
 from registry.invites import InviteNotUsable, accept_invite, cancel_invite, find_invite
+from registry.models import Swimmer
 from registry.organizers import (
     OrganizerChangeRefused,
     invite_organizer,
     pending_invites,
     remove_organizer,
 )
-from registry.visibility import groups_for_user
+from registry.services import add_existing_swimmer, register_swimmer
+from registry.visibility import groups_for_user, possible_matches
 
-from .forms import AccessRequestForm, AddEmailForm, CoOrganizerInviteForm, OrganizerSignupForm
+from .forms import (
+    AccessRequestForm,
+    AddEmailForm,
+    CoOrganizerInviteForm,
+    NewSwimmerForm,
+    OrganizerSignupForm,
+)
 
 CONFIRMATION_FAILED = "confirmation_failed"
 
@@ -218,3 +228,88 @@ def request_sent(request):
         "organizer/request_sent.html",
         {"confirmation_failed": confirmation_failed, "contact": admin_contact()},
     )
+
+
+# --- Swimmers (P4-02) -----------------------------------------------------------
+
+
+@login_required
+def group_swimmers(request, group_id: int):
+    """The group's swimmers, with a name filter (REQ-REG-01)."""
+    group = _my_group(request, group_id)
+    memberships = group.memberships.select_related("swimmer").order_by(
+        "swimmer__last_name", "swimmer__first_name", "swimmer_id"
+    )
+    query = request.GET.get("q", "").strip()
+    for term in query.split():
+        memberships = memberships.filter(
+            Q(swimmer__first_name__istartswith=term)
+            | Q(swimmer__last_name__istartswith=term)
+            | Q(group_swimmer_id__iexact=term)
+        )
+    context = {
+        "group": group,
+        "memberships": memberships,
+        "query": query,
+        "total": group.memberships.count(),
+    }
+    return render(request, "organizer/swimmers.html", context)
+
+
+@login_required
+@require_http_methods(["GET", "POST"])
+def swimmer_add(request, group_id: int):
+    """Add a swimmer. The match check runs first (REQ-REG-13): the organizer picks an
+    existing swimmer or confirms a new record."""
+    group = _my_group(request, group_id)
+    form = NewSwimmerForm(request.POST or None, group=group)
+    if request.method == "POST" and form.is_valid():
+        if not request.POST.get("confirm_new"):
+            data = form.cleaned_data
+            matches = possible_matches(
+                request.user, data["first_name"], data["last_name"], data["email"]
+            )
+            if matches:
+                members = set(
+                    group.memberships.filter(
+                        swimmer_id__in=[m.swimmer_id for m in matches]
+                    ).values_list("swimmer_id", flat=True)
+                )
+                context = {"group": group, "form": form, "matches": matches, "members": members}
+                return render(request, "organizer/swimmer_matches.html", context)
+        swimmer = register_swimmer(
+            request.user,
+            group,
+            group_swimmer_id=form.cleaned_data["group_swimmer_id"],
+            notes=form.cleaned_data["notes"],
+            **form.details(),
+        )
+        messages.success(request, f"{swimmer.full_name} added to {group.name}.")
+        return redirect("organizer:group_swimmers", group_id=group.pk)
+    return render(request, "organizer/swimmer_add.html", {"group": group, "form": form})
+
+
+@login_required
+@require_POST
+def swimmer_add_existing(request, group_id: int):
+    """Use an existing swimmer from the match check (REQ-REG-13)."""
+    group = _my_group(request, group_id)
+    swimmer = get_object_or_404(Swimmer, pk=request.POST.get("swimmer_id") or 0)
+    # Carry over this group's ID and notes from the add form, if they were valid.
+    form = NewSwimmerForm(request.POST, group=group)
+    form.is_valid()
+    try:
+        _, created = add_existing_swimmer(
+            request.user,
+            group,
+            swimmer,
+            group_swimmer_id=form.cleaned_data.get("group_swimmer_id", ""),
+            notes=form.cleaned_data.get("notes", ""),
+        )
+    except PermissionDenied:
+        raise Http404 from None
+    if created:
+        messages.success(request, f"{swimmer.full_name} added to {group.name}.")
+    else:
+        messages.info(request, f"{swimmer.full_name} is already in {group.name}.")
+    return redirect("organizer:group_swimmers", group_id=group.pk)
