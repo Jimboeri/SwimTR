@@ -1,6 +1,6 @@
 # SwimTR Specification
 
-Status: draft for review · Last updated: 2026-12-13
+Status: draft for review · Last updated: 2026-12-15
 
 This is the single source of requirements for SwimTR.
 Delivery phases and status are in [SwimTR-Plan.md](SwimTR-Plan.md).
@@ -49,7 +49,7 @@ Design principles:
 
 | Role | Logs in? | Uses | Can do |
 |---|---|---|---|
-| Super user | Yes | Web (Django admin) | Create and manage swim groups, assign organizers, platform settings |
+| Super user | Yes | Web (Django admin) | Create and manage swim groups, invite each group's first organizer, platform settings |
 | Organizer | Yes | Web dashboard (laptop/tablet) | Manage swimmers and wristbands, create and run events, monitor, resolve anomalies, close events, view reports |
 | Event staff | No — device is paired to the event | Android app | Start event/phase, tag swimmers in and out |
 | Swimmer | No | Wristband | Tap in and out |
@@ -60,6 +60,11 @@ Design principles:
 - **REQ-ROL-02** All organizers of a group have the same access: any of them can manage the group's swimmers and wristbands, and create, run, review and close any of its events. An organizer sees only the data of their own groups.
 - **REQ-ROL-03** Several organizers can use the dashboard for the same event at the same time and see the same live state. If two organizers act on the same item (e.g. resolve the same flag), the second sees that it has already been handled and by whom.
 - **REQ-ROL-04** Registration changes, reviews, event start/close and close acknowledgements record which organizer did them.
+- **REQ-ROL-05** There is no public sign-up. A super user creates a swim group and an invite for its first organizer; SwimTR shows a one-time invite link that the super user sends themselves (SwimTR sends no email).
+- **REQ-ROL-06** Any organizer of a group can invite more organizers to that group in the same way. An invite is for one group, works once, expires after 7 days and can be cancelled. Accepting it creates the account (username and password chosen by the invitee) or, for someone who already has an account, adds the group to it after they log in. Invites record who created and who accepted them.
+- **REQ-ROL-07** Any organizer of a group can remove another organizer from it, and an organizer can leave a group. A group always keeps at least one organizer. Removals are recorded (who and when).
+- **REQ-ROL-08** Forgotten passwords are reset by a super user for the MVP (no email). Revisit with Q9 if a mail service is added.
+- **REQ-ROL-09** The public welcome page explains how to get access (new group, joining a group, using an invite link, forgotten password) and how to contact the SwimTR administrator. The contact name and email are set per installation, not in the code; without them a generic message is shown. Visitors see no group or swimmer data.
 
 ## 4. Domain model
 

@@ -35,6 +35,7 @@ INSTALLED_APPS = [
     "registry",
     "events",
     "tagging",
+    "organizer",
 ]
 
 MIDDLEWARE = [
@@ -99,6 +100,14 @@ USE_TZ = True
 
 STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
+
+LOGIN_URL = "login"
+LOGIN_REDIRECT_URL = "organizer:home"
+LOGOUT_REDIRECT_URL = "login"
+
+# Shown on the public welcome page so new organizers know who to ask (REQ-ROL-09).
+SWIMTR_ADMIN_NAME = os.environ.get("SWIMTR_ADMIN_NAME", "").strip()
+SWIMTR_ADMIN_EMAIL = os.environ.get("SWIMTR_ADMIN_EMAIL", "").strip()
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 

@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}{{ event.name }}{% endblock %}
+{% block content %}
+<p><a href="{% url 'organizer:group' event.group_id %}">← {{ event.group.name }}</a></p>
+<h1>{{ event.name }}</h1>
+<p>
+  {{ event.date }}{% if event.site %} · {{ event.site }}{% endif %} ·
+  {{ event.get_mode_display }} ·
+  <span class="state state-{{ event.state }}">{{ event.get_state_display }}</span>
+</p>
+<p class="muted">Swimmers, bands and the live dashboard come in later cards.</p>
+{% endblock %}
