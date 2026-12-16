@@ -5,11 +5,12 @@
 <h1>Edit {{ swimmer.full_name }}</h1>
 <form method="post" class="stack">
   {% csrf_token %}
-  <h2>Shared details</h2>
-  <p class="muted">* required. Every group this swimmer swims with sees these. Each change is recorded with your name.</p>
+  <p class="muted">* required. Every group this swimmer swims with sees the swimmer, emergency contact and privacy details. Each change is recorded with your name.</p>
   {% include "organizer/_swimmer_fields.html" with form=details_form %}
-  <h2>{{ group.name }} only</h2>
-  {% include "organizer/_swimmer_fields.html" with form=group_form %}
+  <fieldset class="stack section">
+    <legend>{{ group.name }} only</legend>
+    {% include "organizer/_swimmer_fields.html" with form=group_form %}
+  </fieldset>
   <button type="submit">Save</button>
 </form>
 {% endblock %}

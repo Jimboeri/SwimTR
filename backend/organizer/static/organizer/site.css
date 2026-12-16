@@ -47,6 +47,8 @@ a.button { display: inline-block; min-height: 2.6rem; padding: 0.5rem 1.2rem; ba
 fieldset { border: 1px solid var(--line); border-radius: 0.4rem; padding: 0.6rem 0.8rem; }
 legend { font-weight: 600; padding: 0 0.3rem; }
 fieldset label { font-weight: normal; display: flex; gap: 0.5rem; align-items: center; }
+fieldset.section { padding: 0.8rem 1rem 1rem; }
+fieldset.section > legend { font-size: 1.15rem; }
 textarea { font: inherit; }
 /* Honeypot: off-screen for people, still in the form for bots (REQ-ROL-10). */
 .hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
