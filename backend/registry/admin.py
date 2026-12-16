@@ -18,6 +18,7 @@ from .forms import ApproveForm, DeclineForm, OrganizerInviteForm
 from .invites import cancel_invite, create_invite, send_invite_email
 from .models import (
     AccessRequest,
+    BandChange,
     GroupMembership,
     OrganizerInvite,
     OrganizerRemoval,
@@ -102,6 +103,27 @@ class WristbandAdmin(admin.ModelAdmin):
     list_filter = ["kind", "status", "issuing_group"]
     search_fields = ["tag_uid", "label", "allocated_swimmer__last_name"]
     autocomplete_fields = ["issuing_group", "allocated_swimmer"]
+
+    def get_readonly_fields(self, request, obj=None):
+        # Changes to an existing band must be recorded with who made them (P4-06e):
+        # use the group's band page, which super users can open for any group.
+        if obj is not None:
+            return ["issuing_group", "tag_uid", "kind", "status", "allocated_swimmer"]
+        return []
+
+    def save_model(self, request, obj, form, change):
+        if change:
+            super().save_model(request, obj, form, change)
+        else:
+            from .bands import register_band
+
+            register_band(request.user, obj.issuing_group, obj)
+
+
+@admin.register(BandChange)
+class BandChangeAdmin(ReadOnlyAdminMixin, admin.ModelAdmin):
+    list_display = ["changed_at", "band", "change", "old_swimmer", "new_swimmer", "changed_by"]
+    list_filter = ["change", "band__issuing_group"]
 
 
 @admin.register(SwimmerChange)

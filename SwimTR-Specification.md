@@ -146,7 +146,7 @@ Every wristband is owned by a group and is one of two kinds. A group can have bo
 - **REQ-WRB-02** A personal band is allocated to one swimmer. It stays allocated between events and works at the events of **any** group (REQ-REG-06).
 - **REQ-WRB-10** A swimmer can have any number of personal bands, issued by one or more groups. When a new one is issued, SwimTR lists the swimmer's existing bands (label and issuing group) so the organizer can mark an old one lost if it is a replacement, but it never blocks issuing another.
 - **REQ-WRB-11** A band always stays associated with the group that issued it, wherever it is used. Organizers of other groups the swimmer belongs to see the band's label and issuing group.
-- **REQ-WRB-12** Only the issuing group's organizers can reallocate a personal band, change its kind or retire it. Organizers of any group the swimmer belongs to can mark it lost (e.g. lost at their event).
+- **REQ-WRB-12** Only the issuing group's organizers can reallocate a personal band, change its kind or retire it. Organizers of any group the swimmer belongs to can mark it lost (e.g. lost at their event). Every change to a band (added, allocated, taken back, kind, status) is recorded with who made it and when, and is never edited or deleted.
 - **REQ-WRB-03** A pool band is assigned to a swimmer for one event only. The assignment ends when the band is collected or the event closes.
 - **REQ-WRB-04** A pool band handed out but not yet collected can't be assigned in another event.
 - **REQ-WRB-05** Bands collected after the swim are recorded by scanning them in the app's **Collect bands** mode (§7.2) or by ticking them off on the dashboard. A collected band goes back to *available*.
