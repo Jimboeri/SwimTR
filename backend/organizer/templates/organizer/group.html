@@ -5,6 +5,7 @@
 <h1>{{ group.name }}</h1>
 <p><a class="button" href="{% url 'organizer:group_swimmers' group.id %}">Swimmers</a></p>
 <h2>Events</h2>
+<p><a class="button" href="{% url 'organizer:event_add' group.id %}">New event</a></p>
 <ul class="list">
   {% for event in events %}
     <li>

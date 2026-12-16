@@ -171,7 +171,7 @@ Working order on Deck: P4-01, 01a, 01c, 01g, 01d, 01e, 01h, 01b, 01f, 02, 02b, 0
 - P4-02a Search all swimmers and add to an event, with limited results for other groups' swimmers (REQ-REG-10/11/12).
 - P4-03 CSV import with preview, error report (incl. missing email) and matches to existing swimmers (REQ-REG-02/13).
 - P4-04 Create event: mode, site, phases (spec §6.1).
-- P4-05 Add swimmers to an event, incl. copy from a previous event (REQ-REG-03, 08). Recalculate the entry's status on add and on active/inactive change, so a late arrival in a running auto-start event is shown in the water (REQ-STA-08, REQ-REG-09).
+- P4-05 Add swimmers to an event, incl. copy from a previous event (REQ-REG-03, 08). Recalculate the entry's status on add and on active/inactive change, so a late arrival in a running mass start event is shown in the water (REQ-STA-08, REQ-REG-09).
 - P4-06 Wristband register: add bands as personal or pool, allocate personal bands, band status (REQ-WRB-01/02/08).
 - P4-06c Personal bands across groups: list existing bands when issuing, issuing group shown, who can reallocate / mark lost (REQ-WRB-10/11/12), with tests.
 - P4-06a Assign bands for an event: all personal bands resolve to the swimmer automatically, pool band by one scan at hand-out (REQ-REG-05/06/07, REQ-WRB-03/04).

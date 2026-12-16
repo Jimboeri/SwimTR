@@ -101,7 +101,7 @@ erDiagram
 | Swimmer | SwimTR swimmer ID, name, email, emergency contact name + phone, birth month/year (optional), "only my groups" flag (REQ-REG-17), personal bands (none, one or several — REQ-WRB-10) | **One shared record per person across all groups** (§5.1). Full date of birth is **not** collected |
 | GroupMembership | swimmer, group, group notes (optional), date added | Links a swimmer to each group they swim with. Notes are visible only to that group |
 | Wristband | issuing group, tag UID (unique), label printed on band, kind (personal / pool), allocated swimmer (personal only), status (REQ-WRB-08) | §5.3 |
-| Event | name, date, site, mode (single-leg tag-in required / single-leg auto-start / multi-leg), state, created by, closed by | One QR code per event |
+| Event | name, date, site, mode (single-leg tag-in required / single-leg mass start / multi-leg), state, created by, closed by | One QR code per event |
 | Phase | number, start time, end time | Multi-leg only. Lightweight: no per-leg live tracking |
 | EventEntry | event, swimmer, pool band handed out (if any), band collected (time, by whom — pool bands), active flag, current status, needs-review flag | The swimmer *in this event* |
 | Device | event, device label, token (stored hashed), last sync time, clock offset, revoked | One per paired phone per event |
@@ -130,7 +130,7 @@ A swimmer joins a group (gets a GroupMembership) the first time one of that grou
 - **REQ-REG-02** An organizer can bulk import swimmers from CSV. Email is a required column. Import shows a preview with errors, duplicates within the file, and possible matches to existing swimmers (REQ-REG-13) before saving.
 - **REQ-REG-03** An organizer can copy swimmers from a previous event into a new one. Nothing is copied without an explicit organizer action.
 - **REQ-REG-04** On-site registration (new swimmer + wristband assignment) takes no more than one screen and can be done on a tablet in under a minute.
-- **REQ-REG-08** An organizer can mark an entry inactive (did not start). Inactive entries are excluded from counts and from auto-start — but an inactive entry that is not confirmed safe (e.g. tagged in anyway) is still counted and listed, so it never drops out of *not confirmed safe* (§8.3).
+- **REQ-REG-08** An organizer can mark an entry inactive (did not start). Inactive entries are excluded from counts and from a mass start — but an inactive entry that is not confirmed safe (e.g. tagged in anyway) is still counted and listed, so it never drops out of *not confirmed safe* (§8.3).
 - **REQ-REG-09** Registration changes are allowed while the event is running (late arrivals); the device roster updates at the next sync.
 
 ### 5.3 Wristbands
@@ -164,7 +164,7 @@ Every wristband is owned by a group and is one of two kinds. A group can have bo
 ### 6.1 Modes
 
 - **REQ-EVT-01 Single-leg, tag-in required.** Swimmers count as in the water only once they tag in.
-- **REQ-EVT-02 Single-leg, auto-start.** When the event starts, every active entry becomes *in the water*. Tag-in is optional. Tag-out is required.
+- **REQ-EVT-02 Single-leg, mass start.** The swim starts when staff press **Start** on the phone app or an organizer clicks **Start** on the event page (REQ-EVT-06). Every active entry then becomes *in the water*. Tag-in is optional. Tag-out is required.
 - **REQ-EVT-03 Multi-leg.** One event with several phases. Swimmers tag in for each phase they swim and tag out after it. A swimmer can skip a phase by not tagging in. The live view shows *in the water / out*, not which leg.
 
 ### 6.2 Event states
@@ -236,7 +236,7 @@ Each entry has a **status** and a separate **needs-review flag**:
 | Status | Meaning |
 |---|---|
 | Not expected | Registered, not currently expected in the water |
-| In the water | Tagged in, or auto-started and not yet tagged out |
+| In the water | Tagged in, or in the water from a mass start and not yet tagged out |
 | Out | Tagged out |
 
 The needs-review flag is set by any anomaly and cleared only by a review (§9).
@@ -255,7 +255,7 @@ A *duplicate read* is a scan for the same swimmer (by any of their bands) whose 
 | Out | Tag-in (multi-leg) | In the water | — normal next phase | REQ-STA-06 |
 | Out | Tag-in (single-leg) | In the water | **Yes** — re-entry after finishing | REQ-STA-07 |
 
-- **REQ-STA-08** On event start in auto-start mode, all active *Not expected* entries become *In the water*.
+- **REQ-STA-08** On event start in mass start mode, all active *Not expected* entries become *In the water*.
 - **REQ-STA-09** A swimmer who doesn't tag in for a multi-leg phase stays *Out* (they skipped it) and is shown as "not swimming this phase".
 - **REQ-STA-10** When scans from several devices arrive out of order, status is recalculated from the full TagEvent history in device-time order. The status shown is always reproducible from the history.
 - **REQ-STA-11** All anomalies, including the scenario "forgot to tag in, then tagged out twice", keep every scan; nothing is discarded.
@@ -291,7 +291,7 @@ This is the number the dashboard leads with and the number checked at close.
 
 ## 11. Time tracking and reporting
 
-- **REQ-TIM-01** Each in-water interval (tag-in → tag-out, or event/phase start → tag-out in auto-start mode) is stored with start and end time.
+- **REQ-TIM-01** Each in-water interval (tag-in → tag-out, or event/phase start → tag-out in mass start mode) is stored with start and end time.
 - **REQ-TIM-02** Total time in the water per swimmer, and per phase for multi-leg events, is calculated from the intervals. It is shown on the summary; prominent display during the event is not required.
 - **REQ-RPT-01** The event summary contains: event name, date, site, group, the organizers who ran it (created, started, closed); total registered; tagged in; tagged out; not confirmed safe at close (with the acknowledgement reason, if any); anomalies and their resolutions; unknown-band scans; pool bands not collected (REQ-WRB-07); per-swimmer times; per-phase breakdown for multi-leg events.
 - **REQ-RPT-02** The summary can be viewed in the browser, printed, and exported as CSV.
@@ -337,7 +337,7 @@ The MVP is accepted when, in a rehearsal event with real wristbands and at least
    An organizer of a second group finds one of those swimmers by search, adds them to their own event, and no duplicate record is created.
    The event uses both personal bands and pool bands handed out on the day.
 3. Two phones pair by QR code.
-4. A single-leg auto-start event and a two-phase multi-leg event both run end to end.
+4. A single-leg mass start event and a two-phase multi-leg event both run end to end.
 5. Tagging continues with a phone in airplane mode, and scans appear on the dashboard after reconnecting.
 6. Each anomaly in §8.2 is produced on purpose and appears flagged on the dashboard.
 7. Close is blocked by a swimmer still in the water, and succeeds after review.

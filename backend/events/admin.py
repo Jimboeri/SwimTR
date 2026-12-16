@@ -100,7 +100,7 @@ class EventEntryAdmin(admin.ModelAdmin):
         if not change:
             obj.added_by = request.user
         super().save_model(request, obj, form, change)
-        recalculate_entry(obj)  # e.g. active changed, or late arrival in auto-start
+        recalculate_entry(obj)  # e.g. active changed, or late arrival in a mass start
 
 
 def _close_if_all_safe(event: Event, user) -> Event:

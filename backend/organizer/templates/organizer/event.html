@@ -7,6 +7,32 @@
   {{ event.date }}{% if event.site %} · {{ event.site }}{% endif %} ·
   {{ event.get_mode_display }} ·
   <span class="state state-{{ event.state }}">{{ event.get_state_display }}</span>
+  {% if event.is_multi_leg and event.state == State.RUNNING %}{% with phase=event.current_phase %}{% if phase %} · Phase {{ phase.number }}{% endif %}{% endwith %}{% endif %}
 </p>
+
+<div class="row-actions">
+  {% if event.state == State.DRAFT %}
+    <a class="button" href="{% url 'organizer:event_edit' event.id %}">Edit</a>
+    <form method="post" action="{% url 'organizer:event_open' event.id %}" class="inline">
+      {% csrf_token %}
+      <button type="submit">Open event</button>
+    </form>
+    <span class="muted">Opening lets phones pair and swimmers tag in. A group can have one open or running event at a time.</span>
+  {% elif event.state == State.OPEN %}
+    <form method="post" action="{% url 'organizer:event_start' event.id %}" class="inline">
+      {% csrf_token %}
+      <button type="submit" onclick="return confirm('Start {{ event.name|escapejs }} now?')">Start event</button>
+    </form>
+    {% if event.mode == "single_auto" %}<span class="muted">Every active swimmer will be in the water when you start.</span>{% endif %}
+  {% elif event.state == State.RUNNING and event.is_multi_leg %}
+    {% with phase=event.current_phase %}
+      <form method="post" action="{% url 'organizer:event_next_phase' event.id %}" class="inline">
+        {% csrf_token %}
+        <input type="hidden" name="expected_phase" value="{{ phase.number|default:0 }}">
+        <button type="submit" onclick="return confirm('Start phase {{ phase.number|default:0|add:1 }}?')">Start phase {{ phase.number|default:0|add:1 }}</button>
+      </form>
+    {% endwith %}
+  {% endif %}
+</div>
 <p class="muted">Swimmers, bands and the live dashboard come in later cards.</p>
 {% endblock %}

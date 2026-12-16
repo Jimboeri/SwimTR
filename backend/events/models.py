@@ -25,7 +25,7 @@ def _who(related_name: str = "+"):
 class Event(models.Model):
     class Mode(models.TextChoices):
         SINGLE_TAG_IN = "single_tag_in", "Single-leg, tag-in required"  # REQ-EVT-01
-        SINGLE_AUTO = "single_auto", "Single-leg, auto-start"  # REQ-EVT-02
+        SINGLE_AUTO = "single_auto", "Single-leg, mass start"  # REQ-EVT-02
         MULTI_LEG = "multi_leg", "Multi-leg"  # REQ-EVT-03
 
     class State(models.TextChoices):
@@ -37,7 +37,7 @@ class Event(models.Model):
     group = models.ForeignKey(SwimGroup, on_delete=models.PROTECT, related_name="events")
     name = models.CharField(max_length=200)
     date = models.DateField()
-    site = models.CharField(max_length=200, blank=True)
+    site = models.CharField("location", max_length=200, blank=True)
     mode = models.CharField(max_length=20, choices=Mode.choices)
     state = models.CharField(max_length=10, choices=State.choices, default=State.DRAFT)
 
@@ -138,7 +138,7 @@ class EventEntry(models.Model):
     )
     band_collected_at = models.DateTimeField(null=True, blank=True)
     band_collected_by = _who()
-    # REQ-REG-08: inactive = did not start; excluded from counts and auto-start.
+    # REQ-REG-08: inactive = did not start; excluded from counts and mass start.
     active = models.BooleanField(default=True)
     # Cached result of the status engine (spec §8, cards P2-06/07); TagEvents are the truth.
     status = models.CharField(max_length=15, choices=Status.choices, default=Status.NOT_EXPECTED)

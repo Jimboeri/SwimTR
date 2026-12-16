@@ -7,7 +7,7 @@ always reproducible from the history (REQ-STA-10).
 `recalculate_entry` is the thin database wrapper that loads an entry's history,
 runs the engine and saves the cached result on the EventEntry.
 
-Covered: the §8.2 transition table (REQ-STA-01..07), reviews (P2-06); auto-start
+Covered: the §8.2 transition table (REQ-STA-01..07), reviews (P2-06); mass start
 (REQ-STA-08), skipped phases (REQ-STA-09), duplicate reads (REQ-STA-11) and band
 collection (REQ-WRB-06) (P2-07); clock-offset correction (REQ-OFF-05) and scans
 that arrive after a review (REQ-REV-05) (P2-07a).
@@ -125,7 +125,7 @@ _Item = tuple[tuple[datetime.datetime, int, int], object]
 @dataclass
 class _State:
     status: str = NOT_EXPECTED
-    in_by_auto_start: bool = False  # in the water only because the event auto-started
+    in_by_auto_start: bool = False  # in the water only because of a mass start
     flags: list[Flag] = field(default_factory=list)
     duplicates: list[int] = field(default_factory=list)
     previous: Scan | None = None
@@ -188,7 +188,7 @@ def _replay(timeline: list[_Item], multi_leg: bool, window: datetime.timedelta |
             continue
 
         if scan.action == TAG_IN and state.in_by_auto_start:
-            state.in_by_auto_start = False  # optional tag-in in auto-start mode (REQ-EVT-02)
+            state.in_by_auto_start = False  # optional tag-in in mass start mode (REQ-EVT-02)
             continue
 
         state.status, reason = _apply(state.status, scan.action, multi_leg)
@@ -209,7 +209,7 @@ def compute_status(
 ) -> Result:
     """Replay an entry's scans and reviews in time order and return its status.
 
-    auto_start_at: when an auto-start event started, for an active entry (REQ-STA-08).
+    auto_start_at: when a mass start event started, for an active entry (REQ-STA-08).
     duplicate_window: the group's duplicate-read window; None disables it.
     """
     for scan in scans:
@@ -281,6 +281,6 @@ def recalculate_entry(entry: EventEntry) -> Result:
 
 
 def recalculate_event(event: Event) -> None:
-    """Recalculate every entry of an event, e.g. after an auto-start (REQ-STA-08)."""
+    """Recalculate every entry of an event, e.g. after a mass start (REQ-STA-08)."""
     for entry in event.entries.select_related("event__group"):
         recalculate_entry(entry)
