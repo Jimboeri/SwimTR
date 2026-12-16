@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block title %}Band {{ band }} · {{ group.name }}{% endblock %}
+{% block content %}
+<p><a href="{% url 'organizer:group_bands' group.id %}">← Wristbands</a></p>
+<h1>Band {{ band }}</h1>
+<table class="table">
+  <tr><th>Tag UID</th><td><code>{{ band.tag_uid }}</code></td></tr>
+  <tr><th>Kind</th><td>{{ band.get_kind_display }}</td></tr>
+  <tr><th>Status</th><td>{{ band.get_status_display }}</td></tr>
+  {% if band.allocated_swimmer %}
+    <tr><th>Swimmer</th><td>{{ band.allocated_swimmer.full_name }}{% if band.status != Status.ALLOCATED %} <span class="muted">(last allocated to; this band no longer identifies them)</span>{% endif %}</td></tr>
+  {% endif %}
+</table>
+
+{% if band.status == Status.HANDED_OUT %}
+  <p class="muted">This pool band is handed out in an event. Collect it, or mark it lost, from that event.</p>
+{% else %}
+  {% if band.kind == Kind.PERSONAL and band.status != Status.LOST and band.status != Status.RETIRED %}
+    <section class="card">
+      <h2>{% if band.status == Status.ALLOCATED %}Reallocate{% else %}Allocate{% endif %} to a swimmer</h2>
+      {% if swimmers %}
+        <form method="post" action="{% url 'organizer:band_change' group.id band.id %}" class="row-actions">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="allocate">
+          <select name="swimmer" aria-label="Swimmer" required>
+            <option value="">Choose a swimmer…</option>
+            {% for s in swimmers %}<option value="{{ s.id }}"{% if s.id == band.allocated_swimmer_id %} selected{% endif %}>{{ s.last_name }}, {{ s.first_name }}</option>{% endfor %}
+          </select>
+          <button type="submit">{% if band.status == Status.ALLOCATED %}Reallocate{% else %}Allocate{% endif %}</button>
+        </form>
+      {% else %}
+        <p class="muted">{{ group.name }} has no swimmers yet.</p>
+      {% endif %}
+      {% if band.status == Status.ALLOCATED %}
+        <form method="post" action="{% url 'organizer:band_change' group.id band.id %}">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="unallocate">
+          <button type="submit" class="secondary">Take back (make available)</button>
+        </form>
+      {% endif %}
+    </section>
+  {% endif %}
+
+  {% if band.status == Status.AVAILABLE %}
+    <section class="card">
+      <h2>Kind</h2>
+      <form method="post" action="{% url 'organizer:band_change' group.id band.id %}">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="kind">
+        {% if band.kind == Kind.PERSONAL %}
+          <input type="hidden" name="kind" value="pool">
+          <button type="submit" class="secondary">Change to pool band</button>
+        {% else %}
+          <input type="hidden" name="kind" value="personal">
+          <button type="submit" class="secondary">Change to personal band</button>
+        {% endif %}
+      </form>
+    </section>
+  {% endif %}
+
+  <section class="card">
+    <h2>Status</h2>
+    <div class="row-actions">
+      {% if band.status == Status.LOST or band.status == Status.RETIRED %}
+        <form method="post" action="{% url 'organizer:band_change' group.id band.id %}">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="status">
+          <input type="hidden" name="status" value="available">
+          <button type="submit">Found / back in use (available)</button>
+        </form>
+      {% endif %}
+      {% if band.status != Status.LOST %}
+        <form method="post" action="{% url 'organizer:band_change' group.id band.id %}">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="status">
+          <input type="hidden" name="status" value="lost">
+          <button type="submit" class="secondary" onclick="return confirm('Mark band {{ band|escapejs }} as lost? It will no longer identify a swimmer.')">Mark lost</button>
+        </form>
+      {% endif %}
+      {% if band.status != Status.RETIRED %}
+        <form method="post" action="{% url 'organizer:band_change' group.id band.id %}">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="status">
+          <input type="hidden" name="status" value="retired">
+          <button type="submit" class="secondary" onclick="return confirm('Retire band {{ band|escapejs }}? It will no longer identify a swimmer.')">Retire</button>
+        </form>
+      {% endif %}
+    </div>
+  </section>
+{% endif %}
+{% endblock %}

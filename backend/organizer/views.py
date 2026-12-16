@@ -26,6 +26,7 @@ from events.entries import (
 from events.models import Event, EventEntry
 from events.services import InvalidTransition, open_event, start_event, start_next_phase
 from events.visibility import events_for_user
+from registry import bands as band_changes
 from registry.access_requests import notify_access_request
 from registry.invites import InviteNotUsable, accept_invite, cancel_invite, find_invite
 from registry.models import GroupMembership, Swimmer, Wristband
@@ -691,3 +692,55 @@ def band_add(request, group_id: int):
     return render(
         request, "organizer/band_add.html", {"group": group, "form": form, "added": added}
     )
+
+
+def _my_band(request, group_id: int, band_id: int) -> tuple:
+    """A band the user's group issued; otherwise 404 (REQ-WRB-12, REQ-SEC-02)."""
+    group = _my_group(request, group_id)
+    band = get_object_or_404(
+        group.wristbands.select_related("issuing_group", "allocated_swimmer"), pk=band_id
+    )
+    return group, band
+
+
+@login_required
+def band_detail(request, group_id: int, band_id: int):
+    """A band's page: allocate a personal band, change kind or status (P4-06d)."""
+    group, band = _my_band(request, group_id, band_id)
+    context = {
+        "group": group,
+        "band": band,
+        "Kind": Wristband.Kind,
+        "Status": Wristband.Status,
+        "swimmers": group.swimmers.order_by("last_name", "first_name", "id"),
+    }
+    return render(request, "organizer/band.html", context)
+
+
+@login_required
+@require_POST
+def band_change(request, group_id: int, band_id: int):
+    """Apply one change from the band page; refusals are shown as messages."""
+    group, band = _my_band(request, group_id, band_id)
+    action = request.POST.get("action")
+    try:
+        if action == "allocate":
+            swimmer = get_object_or_404(group.swimmers, pk=request.POST.get("swimmer") or 0)
+            band_changes.allocate(request.user, band, swimmer)
+            done = f"Band {band} allocated to {swimmer.full_name}."
+        elif action == "unallocate":
+            band_changes.unallocate(request.user, band)
+            done = f"Band {band} is available again."
+        elif action == "kind":
+            band = band_changes.set_kind(request.user, band, request.POST.get("kind", ""))
+            done = f"Band {band} is now a {band.get_kind_display().lower()} band."
+        elif action == "status":
+            band = band_changes.set_status(request.user, band, request.POST.get("status", ""))
+            done = f"Band {band} marked {band.get_status_display().lower()}."
+        else:
+            raise Http404
+    except band_changes.BandChangeRefused as exc:
+        messages.error(request, exc.messages[0])
+    else:
+        messages.success(request, done)
+    return redirect("organizer:band", group_id=group.pk, band_id=band.pk)
