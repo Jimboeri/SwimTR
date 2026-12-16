@@ -5,11 +5,14 @@ import datetime
 import uuid
 
 import pytest
+from django.core.exceptions import PermissionDenied
+from django.db import IntegrityError, connection, transaction
 from django.urls import reverse
 
-from events.models import Event, EventEntry
+from events.models import EntryActiveChange, Event, EventEntry
 from events.services import close_event, open_event, start_event
-from tagging.models import Device, TagEvent
+from tagging.models import Device, Review, TagEvent
+from tagging.reviews import record_review
 
 pytestmark = pytest.mark.django_db
 
@@ -242,7 +245,7 @@ def test_req_reg_08_inactive_but_tagged_in_stays_not_confirmed_safe(
     )
     client.force_login(org)
 
-    client.post(_url("event_entry_active", event, entry), {"active": "0"})
+    client.post(_url("event_entry_active", event, entry), {"active": "0", "reason": "Test reason"})
 
     entry.refresh_from_db()
     assert entry.active is False
@@ -278,3 +281,211 @@ def test_req_sec_02_other_groups_event_swimmers_not_reachable(
     entry.refresh_from_db()
     assert entry.active is True
     assert event.entries.count() == 1
+
+
+# --- Who marked did not start (P4-05a, REQ-REG-08, REQ-ROL-04) ----------------------
+
+
+def test_req_reg_08_each_active_change_is_recorded(client, org, make_event, members):
+    event = make_event()
+    entry = EventEntry.objects.create(event=event, swimmer=members[0])
+    client.force_login(org)
+
+    client.post(_url("event_entry_active", event, entry), {"active": "0"})
+    client.post(_url("event_entry_active", event, entry), {"active": "0"})  # no change
+    client.post(_url("event_entry_active", event, entry), {"active": "1"})
+
+    changes = list(EntryActiveChange.objects.filter(entry=entry))
+    assert [(c.active, c.previous_status, c.changed_by) for c in changes] == [
+        (False, "not_expected", org),
+        (True, "not_expected", org),
+    ]
+    page = client.get(_url("event_swimmers", event)).content.decode()
+    assert "Marked did not start by org_a" in page
+    assert "Marked as started by org_a" in page
+
+
+def test_req_reg_08_in_water_needs_a_reason(client, org, make_event, members):
+    """After a mass start, "did not start" would make the swimmer count as safe."""
+    event = make_event(mode=Mode.SINGLE_AUTO)
+    entry = EventEntry.objects.create(event=event, swimmer=members[0])
+    _running(event, org)
+    client.force_login(org)
+
+    response = client.post(
+        _url("event_entry_active", event, entry), {"active": "0", "reason": "  "}, follow=True
+    )
+
+    assert "Give a reason" in response.content.decode()
+    entry.refresh_from_db()
+    assert (entry.active, entry.status) == (True, EventEntry.Status.IN_WATER)
+    assert not EntryActiveChange.objects.exists()
+
+    client.post(
+        _url("event_entry_active", event, entry),
+        {"active": "0", "reason": "Seen on the beach, never went in"},
+    )
+
+    entry.refresh_from_db()
+    assert (entry.active, entry.status) == (False, EventEntry.Status.NOT_EXPECTED)
+    [change] = EntryActiveChange.objects.filter(entry=entry)
+    assert (change.previous_status, change.reason) == (
+        "in_water",
+        "Seen on the beach, never went in",
+    )
+
+
+def test_in_water_swimmer_goes_to_a_reason_page(client, org, make_event, members):
+    event = make_event(mode=Mode.SINGLE_AUTO)
+    entry = EventEntry.objects.create(event=event, swimmer=members[0])
+    client.force_login(org)
+    reason_url = _url("event_entry_did_not_start", event, entry)
+
+    before = client.get(_url("event_swimmers", event)).content.decode()
+    _running(event, org)
+    after = client.get(_url("event_swimmers", event)).content.decode()
+    page = client.get(reason_url).content.decode()
+
+    assert reason_url not in before
+    assert reason_url in after
+    assert "is shown as In the water" in page
+    assert 'name="reason"' in page
+
+
+def test_reason_page_only_for_swimmers_in_the_water(client, org, make_event, members):
+    event = make_event()
+    entry = EventEntry.objects.create(event=event, swimmer=members[0])
+    client.force_login(org)
+
+    response = client.get(_url("event_entry_did_not_start", event, entry))
+
+    assert response.url == _url("event_swimmers", event)
+
+
+def test_did_not_start_swimmer_has_mark_as_started_button(client, org, make_event, members):
+    event = make_event()
+    EventEntry.objects.create(event=event, swimmer=members[0], active=False)
+    client.force_login(org)
+
+    page = client.get(_url("event_swimmers", event)).content.decode()
+
+    assert '<button type="submit">Mark as started</button>' in page
+
+
+def test_active_change_is_append_only(org, make_event, members):
+    entry = EventEntry.objects.create(event=make_event(), swimmer=members[0])
+    change = EntryActiveChange.objects.create(
+        entry=entry, active=False, previous_status="not_expected", changed_by=org
+    )
+
+    with pytest.raises(ValueError, match="append-only"):
+        change.delete()
+    with pytest.raises(ValueError, match="append-only"):
+        change.save()
+    with pytest.raises(IntegrityError, match="append-only"), transaction.atomic():
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "UPDATE events_entryactivechange SET reason = 'x' WHERE id = %s", [change.pk]
+            )
+    with pytest.raises(IntegrityError, match="append-only"), transaction.atomic():
+        with connection.cursor() as cursor:
+            cursor.execute("DELETE FROM events_entryactivechange WHERE id = %s", [change.pk])
+
+
+def test_in_water_change_without_reason_is_refused_by_the_database(org, make_event, members):
+    entry = EventEntry.objects.create(event=make_event(), swimmer=members[0])
+
+    with pytest.raises(IntegrityError), transaction.atomic():
+        EntryActiveChange.objects.create(
+            entry=entry, active=False, previous_status="in_water", changed_by=org
+        )
+
+
+def test_admin_cannot_change_active_directly(client, make_event, members, django_user_model):
+    entry = EventEntry.objects.create(event=make_event(), swimmer=members[0])
+    admin = django_user_model.objects.create_superuser("admin", "admin@example.com", "x-pass-1")
+    client.force_login(admin)
+
+    response = client.get(reverse("admin:events_evententry_change", args=[entry.pk]))
+
+    assert response.status_code == 200
+    assert "active" not in response.context["adminform"].form.fields
+
+
+# --- Mark as out by hand (P4-12a, REQ-REV-02/03) -------------------------------------
+
+
+@pytest.fixture
+def in_water(org, make_event, members):
+    """A running mass start event: members[0] is in the water."""
+    event = make_event(mode=Mode.SINGLE_AUTO)
+    entry = EventEntry.objects.create(event=event, swimmer=members[0])
+    _running(event, org)
+    entry.refresh_from_db()
+    assert entry.status == EventEntry.Status.IN_WATER
+    return entry
+
+
+def test_req_rev_03_mark_as_out_creates_a_review(client, org, in_water):
+    event = in_water.event
+    client.force_login(org)
+
+    response = client.post(
+        _url("event_entry_out", event, in_water), {"reason": "Left by boat with the kayaker"}
+    )
+
+    assert response.url == _url("event_swimmers", event)
+    in_water.refresh_from_db()
+    assert in_water.status == EventEntry.Status.OUT
+    assert in_water.is_confirmed_safe
+    [review] = Review.objects.filter(entry=in_water)
+    assert (review.reviewer, review.previous_status, review.new_status, review.reason) == (
+        org,
+        "in_water",
+        "out",
+        "Left by boat with the kayaker",
+    )
+    assert review.post_close is False
+    page = client.get(_url("event_swimmers", event)).content.decode()
+    assert "Set to Out by org_a" in page
+
+
+def test_req_rev_02_mark_as_out_needs_a_reason(client, org, in_water):
+    client.force_login(org)
+
+    response = client.post(_url("event_entry_out", in_water.event, in_water), {"reason": " "})
+
+    assert response.status_code == 200
+    assert "Give a reason for the change." in response.content.decode()
+    in_water.refresh_from_db()
+    assert in_water.status == EventEntry.Status.IN_WATER
+    assert not Review.objects.exists()
+
+
+def test_mark_as_out_button_only_for_swimmers_in_the_water(client, org, in_water, members):
+    event = in_water.event
+    waiting = EventEntry.objects.create(event=event, swimmer=members[1], active=False)
+    client.force_login(org)
+
+    page = client.get(_url("event_swimmers", event)).content.decode()
+    not_in_water = client.get(_url("event_entry_out", event, waiting))
+
+    assert _url("event_entry_out", event, in_water) in page
+    assert _url("event_entry_out", event, waiting) not in page
+    assert not_in_water.url == _url("event_swimmers", event)
+
+
+def test_record_review_refuses_other_groups(make_organizer, group_b, in_water):
+    outsider = make_organizer("org_b", group_b)
+
+    with pytest.raises(PermissionDenied):
+        record_review(outsider, in_water, "out", "Not my group")
+
+
+def test_req_sec_02_mark_as_out_other_group_not_found(client, make_organizer, group_b, in_water):
+    client.force_login(make_organizer("org_b", group_b))
+
+    url = _url("event_entry_out", in_water.event, in_water)
+    assert client.get(url).status_code == 404
+    assert client.post(url, {"reason": "x"}).status_code == 404
+    assert not Review.objects.exists()

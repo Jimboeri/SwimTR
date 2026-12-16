@@ -4,7 +4,7 @@ events.services (open, start, close), so state fields are read-only here."""
 from django.contrib import admin, messages
 
 from . import services
-from .models import Event, EventEntry, Phase
+from .models import EntryActiveChange, Event, EventEntry, Phase
 
 
 class PhaseInline(admin.TabularInline):
@@ -94,6 +94,13 @@ class EventEntryAdmin(admin.ModelAdmin):
     # Cached results of the status engine: corrections are Reviews, not edits.
     readonly_fields = ["status", "needs_review", "added_at", "added_by"]
 
+    def get_readonly_fields(self, request, obj=None):
+        # Changing "active" must be recorded with who and why (P4-05a): use the event's
+        # Swimmers page, which super users can open for any group.
+        if obj is not None:
+            return [*self.readonly_fields, "active"]
+        return self.readonly_fields
+
     def save_model(self, request, obj, form, change):
         from tagging.status import recalculate_entry  # tagging depends on events
 
@@ -115,3 +122,21 @@ def _close_if_all_safe(event: Event, user) -> Event:
             code="not_confirmed_safe",
         )
     return services.close_event(event, user)
+
+
+@admin.register(EntryActiveChange)
+class EntryActiveChangeAdmin(admin.ModelAdmin):
+    """Read-only audit trail of "did not start" / active changes (P4-05a)."""
+
+    list_display = ["entry", "active", "previous_status", "changed_by", "changed_at"]
+    list_filter = ["active", "entry__event"]
+    search_fields = ["entry__swimmer__first_name", "entry__swimmer__last_name", "reason"]
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False

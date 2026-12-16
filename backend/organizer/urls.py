@@ -54,6 +54,16 @@ urlpatterns = [
         views.event_entry_active,
         name="event_entry_active",
     ),
+    path(
+        "events/<int:event_id>/entries/<int:entry_id>/did-not-start/",
+        views.event_entry_did_not_start,
+        name="event_entry_did_not_start",
+    ),
+    path(
+        "events/<int:event_id>/entries/<int:entry_id>/out/",
+        views.event_entry_out,
+        name="event_entry_out",
+    ),
     path("events/<int:event_id>/open/", views.event_open, name="event_open"),
     path("events/<int:event_id>/start/", views.event_start, name="event_start"),
     path("events/<int:event_id>/next-phase/", views.event_next_phase, name="event_next_phase"),

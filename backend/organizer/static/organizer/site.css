@@ -24,7 +24,8 @@ h2 { font-size: 1.3rem; margin: 0 0 0.5rem; }
 .inline { display: inline; }
 button, input, select, textarea { font: inherit; }
 button { min-height: 2.6rem; padding: 0.3rem 1.2rem; border: 2px solid var(--ink); background: var(--accent); color: var(--paper); border-radius: 6px; cursor: pointer; }
-button.link { background: none; border: none; text-decoration: underline; padding: 0; min-height: 0; }
+button.secondary, a.button.secondary { background: var(--paper); color: var(--ink); }
+button.link { background: none; border: none; color: var(--accent); text-decoration: underline; padding: 0; min-height: 0; }
 input { min-height: 2.6rem; padding: 0.3rem 0.5rem; border: 2px solid var(--muted); border-radius: 6px; width: 100%; }
 .stack { display: grid; gap: 1rem; max-width: 24rem; }
 .stack label { display: grid; gap: 0.3rem; font-weight: 600; }

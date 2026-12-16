@@ -166,3 +166,41 @@ class EventEntry(models.Model):
     def is_confirmed_safe(self) -> bool:
         """§8.3. Must agree with CONFIRMED_SAFE."""
         return self.status in (self.Status.OUT, self.Status.NOT_EXPECTED) and not self.needs_review
+
+
+class EntryActiveChange(models.Model):
+    """Who marked an entry active or "did not start", and when (REQ-REG-08, REQ-ROL-04).
+
+    Append-only, like TagEvents and Reviews: never edited or deleted (model check and
+    database trigger). Marking an in-water swimmer "did not start" makes them count as
+    safe, so it needs a reason (P4-05a).
+    """
+
+    entry = models.ForeignKey(EventEntry, on_delete=models.PROTECT, related_name="active_changes")
+    active = models.BooleanField()
+    # The entry's status at the time, before the change.
+    previous_status = models.CharField(max_length=15, choices=EventEntry.Status.choices)
+    reason = models.TextField(blank=True)
+    changed_by = _who()
+    changed_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["entry", "changed_at", "id"]
+        constraints = [
+            models.CheckConstraint(
+                name="entry_active_change_reason_when_in_water",
+                condition=Q(active=True) | ~Q(previous_status="in_water") | ~Q(reason=""),
+            ),
+        ]
+
+    def __str__(self) -> str:
+        what = "active" if self.active else "did not start"
+        return f"{self.entry} marked {what}"
+
+    def save(self, *args, **kwargs):
+        if self.pk is not None and not self._state.adding:
+            raise ValueError("EntryActiveChange records are append-only.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValueError("EntryActiveChange records are append-only.")

@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Mark as out · {{ entry.swimmer.full_name }}{% endblock %}
+{% block content %}
+<p><a href="{% url 'organizer:event_swimmers' event.id %}">← Swimmers in {{ event.name }}</a></p>
+<h1>Mark {{ entry.swimmer.full_name }} as out of the water?</h1>
+<p><strong>{{ entry.swimmer.full_name }} is shown as In the water.</strong></p>
+<p>Only do this if you know they are safely out, for example they left by boat or forgot to tag out. Give a reason: it is recorded with your name and can't be changed later.</p>
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+<form method="post" class="stack">
+  {% csrf_token %}
+  <label>Reason * <textarea name="reason" rows="3" maxlength="500" required></textarea></label>
+  <div class="row-actions">
+    <button type="submit">Mark as out</button>
+    <a class="button secondary" href="{% url 'organizer:event_swimmers' event.id %}">Cancel</a>
+  </div>
+</form>
+{% endblock %}
