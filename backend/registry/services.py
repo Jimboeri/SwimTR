@@ -67,9 +67,7 @@ def _check_group(user, group: SwimGroup) -> None:
 
 
 @transaction.atomic
-def register_swimmer(
-    user, group: SwimGroup, *, group_swimmer_id: str = "", notes: str = "", **details
-) -> Swimmer:
+def register_swimmer(user, group: SwimGroup, *, notes: str = "", **details) -> Swimmer:
     """Create a new swimmer in `group` (REQ-REG-01). Run the match check
     (possible_matches, REQ-REG-13) first: this always creates a new record."""
     _check_group(user, group)
@@ -82,7 +80,6 @@ def register_swimmer(
     GroupMembership.objects.create(
         swimmer=swimmer,
         group=group,
-        group_swimmer_id=group_swimmer_id.strip(),
         notes=notes.strip(),
         added_by=user,
     )
@@ -91,7 +88,7 @@ def register_swimmer(
 
 @transaction.atomic
 def add_existing_swimmer(
-    user, group: SwimGroup, swimmer: Swimmer, *, group_swimmer_id: str = "", notes: str = ""
+    user, group: SwimGroup, swimmer: Swimmer, *, notes: str = ""
 ) -> tuple[GroupMembership, bool]:
     """Add an existing swimmer to `group`, as picked from the match check or search
     (REQ-REG-13, REQ-REG-10). Returns the membership and whether it is new.
@@ -106,7 +103,6 @@ def add_existing_swimmer(
         swimmer=swimmer,
         group=group,
         defaults={
-            "group_swimmer_id": group_swimmer_id.strip(),
             "notes": notes.strip(),
             "added_by": user,
         },

@@ -249,9 +249,7 @@ def group_swimmers(request, group_id: int):
     query = request.GET.get("q", "").strip()
     for term in query.split():
         memberships = memberships.filter(
-            Q(swimmer__first_name__istartswith=term)
-            | Q(swimmer__last_name__istartswith=term)
-            | Q(group_swimmer_id__iexact=term)
+            Q(swimmer__first_name__istartswith=term) | Q(swimmer__last_name__istartswith=term)
         )
     context = {
         "group": group,
@@ -286,7 +284,6 @@ def swimmer_add(request, group_id: int):
         swimmer = register_swimmer(
             request.user,
             group,
-            group_swimmer_id=form.cleaned_data["group_swimmer_id"],
             notes=form.cleaned_data["notes"],
             **form.details(),
         )
@@ -301,7 +298,7 @@ def swimmer_add_existing(request, group_id: int):
     """Use an existing swimmer from the match check (REQ-REG-13)."""
     group = _my_group(request, group_id)
     swimmer = get_object_or_404(Swimmer, pk=request.POST.get("swimmer_id") or 0)
-    # Carry over this group's ID and notes from the add form, if they were valid.
+    # Carry over this group's notes from the add form, if they were valid.
     form = NewSwimmerForm(request.POST, group=group)
     form.is_valid()
     try:
@@ -309,7 +306,6 @@ def swimmer_add_existing(request, group_id: int):
             request.user,
             group,
             swimmer,
-            group_swimmer_id=form.cleaned_data.get("group_swimmer_id", ""),
             notes=form.cleaned_data.get("notes", ""),
         )
     except PermissionDenied:
@@ -341,7 +337,7 @@ def _field_label(field: str) -> str:
 @login_required
 def swimmer_detail(request, group_id: int, swimmer_id: int):
     """A swimmer's record as this group sees it: shared details, personal bands, this
-    group's ID and notes, and the change history (REQ-REG-14). Other groups'
+    group's notes, and the change history (REQ-REG-14). Other groups'
     memberships and notes are not shown (REQ-REG-11)."""
     membership = _my_membership(request, group_id, swimmer_id)
     swimmer = membership.swimmer
@@ -363,7 +359,7 @@ def swimmer_detail(request, group_id: int, swimmer_id: int):
 @require_http_methods(["GET", "POST"])
 def swimmer_edit(request, group_id: int, swimmer_id: int):
     """Edit shared details (each change recorded, REQ-REG-14), the "only my groups"
-    tick (REQ-REG-17), and this group's swimmer ID and notes."""
+    tick (REQ-REG-17), and this group's notes."""
     membership = _my_membership(request, group_id, swimmer_id)
     group, swimmer = membership.group, membership.swimmer
     data = request.POST or None

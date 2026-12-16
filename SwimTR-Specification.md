@@ -99,7 +99,7 @@ erDiagram
 | SwimGroup | name, default site | One club or organization |
 | Organizer | user account, groups (many-to-many) | A group has one or more organizers (REQ-ROL-01) |
 | Swimmer | SwimTR swimmer ID, name, email, emergency contact name + phone, birth month/year (optional), "only my groups" flag (REQ-REG-17), personal bands (none, one or several — REQ-WRB-10) | **One shared record per person across all groups** (§5.1). Full date of birth is **not** collected |
-| GroupMembership | swimmer, group, group swimmer ID (optional), group notes (optional), date added | Links a swimmer to each group they swim with. Notes are visible only to that group |
+| GroupMembership | swimmer, group, group notes (optional), date added | Links a swimmer to each group they swim with. Notes are visible only to that group |
 | Wristband | issuing group, tag UID (unique), label printed on band, kind (personal / pool), allocated swimmer (personal only), status (REQ-WRB-08) | §5.3 |
 | Event | name, date, site, mode (single-leg tag-in required / single-leg auto-start / multi-leg), state, created by, closed by | One QR code per event |
 | Phase | number, start time, end time | Multi-leg only. Lightweight: no per-leg live tracking |

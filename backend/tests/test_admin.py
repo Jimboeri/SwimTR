@@ -104,7 +104,6 @@ def test_super_user_sets_up_a_group_with_swimmers_and_bands(client, make_organiz
         **SWIMMER_FORM,
         **inline_management("memberships", total=1),
         "memberships-0-group": group.pk,
-        "memberships-0-group_swimmer_id": "T-1",
         "memberships-0-notes": "",
     }
     response = client.post(url(Swimmer, "add"), data)

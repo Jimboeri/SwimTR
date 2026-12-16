@@ -119,14 +119,8 @@ class CoOrganizerInviteForm(forms.Form):
 
 class NewSwimmerForm(forms.ModelForm):
     """Add a swimmer to a group (REQ-REG-01): name, email and emergency contact
-    required; the rest optional. The group's own fields aren't shared."""
+    required; the rest optional. The group's notes aren't shared."""
 
-    group_swimmer_id = forms.CharField(
-        max_length=50,
-        required=False,
-        label="Group swimmer ID",
-        help_text="Your group's own number for this swimmer, if you use one.",
-    )
     notes = forms.CharField(
         required=False,
         widget=forms.Textarea(attrs={"rows": 3}),
@@ -151,15 +145,6 @@ class NewSwimmerForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.group = group
 
-    def clean_group_swimmer_id(self):
-        value = self.cleaned_data["group_swimmer_id"].strip()
-        if (
-            value
-            and GroupMembership.objects.filter(group=self.group, group_swimmer_id=value).exists()
-        ):
-            raise forms.ValidationError("Another swimmer in this group has this ID.")
-        return value
-
     def details(self) -> dict:
         return {field: self.cleaned_data[field] for field in SHARED_FIELDS}
 
@@ -179,26 +164,13 @@ class SwimmerDetailsForm(forms.ModelForm):
 
 
 class GroupFieldsForm(forms.ModelForm):
-    """This group's own swimmer ID and notes; not shared with other groups."""
+    """This group's own notes about the swimmer; not shared with other groups."""
 
     class Meta:
         model = GroupMembership
-        fields = ["group_swimmer_id", "notes"]
-        labels = {"group_swimmer_id": "Group swimmer ID"}
-        help_texts = {
-            "group_swimmer_id": "Your group's own number for this swimmer, if you use one.",
-            "notes": "Only your group's organizers see these.",
-        }
+        fields = ["notes"]
+        help_texts = {"notes": "Only your group's organizers see these."}
         widgets = {"notes": forms.Textarea(attrs={"rows": 3})}
-
-    def clean_group_swimmer_id(self):
-        value = self.cleaned_data["group_swimmer_id"].strip()
-        others = GroupMembership.objects.filter(
-            group_id=self.instance.group_id, group_swimmer_id=value
-        ).exclude(pk=self.instance.pk)
-        if value and others.exists():
-            raise forms.ValidationError("Another swimmer in this group has this ID.")
-        return value
 
     def clean_notes(self):
         return self.cleaned_data["notes"].strip()
