@@ -1,4 +1,4 @@
-"""Entering swimmers in an event (REQ-REG-03/08/09).
+"""Entering swimmers in an event (REQ-REG-03/08/09/12).
 
 Every change recalculates the entry's status, so a late arrival in a running mass
 start event is shown in the water straight away (REQ-STA-08, REQ-REG-09).
@@ -10,6 +10,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 
 from registry.models import Swimmer
+from registry.services import add_existing_swimmer
 from registry.visibility import can_manage_group
 
 from .models import EntryActiveChange, Event, EventEntry
@@ -45,6 +46,18 @@ def add_swimmers(user, event: Event, swimmers: Iterable[Swimmer]) -> list[EventE
         _recalculate(entry)
         created.append(entry)
     return created
+
+
+@transaction.atomic
+def add_from_search(user, event: Event, swimmer: Swimmer) -> EventEntry | None:
+    """Enter a swimmer found by searching all of SwimTR (REQ-REG-10). They also join
+    the event's group, whose organizers then see the full record (REQ-REG-12).
+    Swimmers who asked for "only my groups" can't be added by another group
+    (REQ-REG-17): PermissionDenied. Returns the new entry, or None if already entered."""
+    _check(user, event)
+    add_existing_swimmer(user, event.group, swimmer)
+    created = add_swimmers(user, event, [swimmer])
+    return created[0] if created else None
 
 
 def previous_events(event: Event):

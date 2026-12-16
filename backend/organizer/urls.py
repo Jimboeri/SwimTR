@@ -45,6 +45,11 @@ urlpatterns = [
         name="event_swimmers_add",
     ),
     path(
+        "events/<int:event_id>/swimmers/add-found/",
+        views.event_swimmers_add_found,
+        name="event_swimmers_add_found",
+    ),
+    path(
         "events/<int:event_id>/swimmers/copy/",
         views.event_swimmers_copy,
         name="event_swimmers_copy",
