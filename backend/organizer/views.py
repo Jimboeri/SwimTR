@@ -16,6 +16,7 @@ from django.views.decorators.http import require_http_methods, require_POST
 
 from events.entries import (
     EntryChangeRefused,
+    add_from_search,
     add_swimmers,
     copy_from_event,
     needs_reason,
@@ -39,7 +40,12 @@ from registry.services import (
     register_swimmer,
     update_swimmer_details,
 )
-from registry.visibility import groups_for_user, possible_matches, visible_personal_bands
+from registry.visibility import (
+    groups_for_user,
+    possible_matches,
+    search_swimmers,
+    visible_personal_bands,
+)
 from tagging.reviews import record_review
 
 from .forms import (
@@ -500,11 +506,16 @@ def event_swimmers(request, event_id: int):
     not_entered = event.group.swimmers.exclude(entries__event=event).order_by(
         "last_name", "first_name", "id"
     )
+    query = request.GET.get("q", "").strip()
     context = {
         "event": event,
         "State": Event.State,
         "entries": entries,
         "not_entered": not_entered,
+        # REQ-REG-10/11: all of SwimTR, limited summaries only.
+        "query": query,
+        "found": search_swimmers(request.user, query) if query else [],
+        "entered_ids": set(event.entries.values_list("swimmer_id", flat=True)),
         "previous": previous_events(event),
         "can_change": event.state != Event.State.CLOSED,
     }
@@ -615,3 +626,25 @@ def event_entry_out(request, event_id: int, entry_id: int):
             return redirect("organizer:event_swimmers", event_id=event.pk)
     context = {"event": event, "entry": entry, "error": error}
     return render(request, "organizer/entry_out.html", context)
+
+
+@login_required
+@require_POST
+def event_swimmers_add_found(request, event_id: int):
+    """Enter a swimmer found by search; they also join the event's group (REQ-REG-12)."""
+    event = _my_event(request, event_id)
+    swimmer = get_object_or_404(Swimmer, pk=request.POST.get("swimmer_id") or 0)
+    try:
+        entry = add_from_search(request.user, event, swimmer)
+    except PermissionDenied:
+        raise Http404 from None  # not findable by this group (REQ-REG-17)
+    except EntryChangeRefused as exc:
+        messages.error(request, exc.messages[0])
+    else:
+        if entry:
+            messages.success(
+                request, f"{swimmer.full_name} added to {event.name} and to {event.group.name}."
+            )
+        else:
+            messages.info(request, f"{swimmer.full_name} is already entered.")
+    return redirect("organizer:event_swimmers", event_id=event.pk)

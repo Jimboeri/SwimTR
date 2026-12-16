@@ -72,6 +72,43 @@
     </section>
   {% endif %}
 
+  <section class="card" id="find">
+    <h2>Find a swimmer in SwimTR</h2>
+    <p class="muted">Search every group's swimmers by name. Adding someone from another group also adds them to {{ event.group.name }}.</p>
+    <form method="get" action="#find" class="row-actions">
+      <input type="search" name="q" value="{{ query }}" placeholder="First or last name" aria-label="Search all swimmers">
+      <button type="submit">Search</button>
+      {% if query %}<a href="{% url 'organizer:event_swimmers' event.id %}">Clear</a>{% endif %}
+    </form>
+    {% if query %}
+      <table class="table">
+        <thead><tr><th>Name</th><th>Born</th><th>Contact phone ends</th><th></th></tr></thead>
+        <tbody>
+          {% for s in found %}
+            <tr>
+              <td>{{ s.name }}{% if s.in_my_groups %} <span class="muted">(in one of your groups)</span>{% endif %}</td>
+              <td>{% if s.birth_year %}{% if s.birth_month %}{{ s.birth_month }}/{% endif %}{{ s.birth_year }}{% else %}—{% endif %}</td>
+              <td>{% if s.phone_last3 %}…{{ s.phone_last3 }}{% else %}—{% endif %}</td>
+              <td>
+                {% if s.swimmer_id in entered_ids %}
+                  <span class="muted">Already entered</span>
+                {% else %}
+                  <form method="post" action="{% url 'organizer:event_swimmers_add_found' event.id %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="swimmer_id" value="{{ s.swimmer_id }}">
+                    <button type="submit">Add to event</button>
+                  </form>
+                {% endif %}
+              </td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="4" class="muted">No swimmers match "{{ query }}". <a href="{% url 'organizer:swimmer_add' event.group.id %}">Add a new swimmer</a>.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% endif %}
+  </section>
+
   <section class="card">
     <h2>Add {{ event.group.name }} swimmers</h2>
     {% if not_entered %}
