@@ -228,6 +228,52 @@ class SwimmerChange(models.Model):
         raise ValueError("SwimmerChange records are append-only.")
 
 
+class BandChange(models.Model):
+    """Who added or changed a band, and when (REQ-ROL-04, REQ-WRB-12).
+
+    Append-only, like SwimmerChange: never edited or deleted (model check and database
+    trigger). Written by registry.bands. Reallocating a personal band changes which
+    swimmer a tap counts as, so the record matters for safety reviews (P4-06e).
+    """
+
+    class Change(models.TextChoices):
+        ADDED = "added", "Added"
+        ALLOCATED = "allocated", "Allocated"
+        TAKEN_BACK = "taken_back", "Taken back"
+        KIND = "kind", "Kind changed"
+        STATUS = "status", "Status changed"
+
+    band = models.ForeignKey(Wristband, on_delete=models.PROTECT, related_name="changes")
+    change = models.CharField(max_length=12, choices=Change.choices)
+    old_swimmer = models.ForeignKey(
+        Swimmer, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    new_swimmer = models.ForeignKey(
+        Swimmer, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    # Kind or status before and after, where that is what changed.
+    old_value = models.CharField(max_length=20, blank=True)
+    new_value = models.CharField(max_length=20, blank=True)
+    changed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    changed_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["band", "-changed_at", "-id"]
+
+    def __str__(self) -> str:
+        return f"{self.band}: {self.get_change_display()}"
+
+    def save(self, *args, **kwargs):
+        if self.pk is not None and not self._state.adding:
+            raise ValueError("BandChange records are append-only.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValueError("BandChange records are append-only.")
+
+
 class OrganizerInvite(models.Model):
     """A one-time link that makes someone an organizer of a group (REQ-ROL-05/06).
 

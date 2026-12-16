@@ -3,10 +3,11 @@ REQ-WRB-01/02/08/12, REQ-SEC-02. All personal data is obviously fake."""
 
 import pytest
 from django.core.exceptions import PermissionDenied
+from django.db import IntegrityError, connection, transaction
 from django.urls import reverse
 
 from registry import bands
-from registry.models import Wristband
+from registry.models import BandChange, Wristband
 
 pytestmark = pytest.mark.django_db
 
@@ -192,3 +193,112 @@ def test_req_wrb_12_only_issuing_group_changes_a_band(
         bands.set_status(org_b, band, Status.RETIRED)
     band.refresh_from_db()
     assert band.status == Status.ALLOCATED
+
+
+# --- Who changed a band (P4-06e, REQ-ROL-04, REQ-WRB-12) ----------------------------
+
+
+def _changes(band):
+    return [
+        (c.change, c.old_swimmer, c.new_swimmer, c.old_value, c.new_value, c.changed_by)
+        for c in BandChange.objects.filter(band=band).order_by("changed_at", "id")
+    ]
+
+
+def test_adding_a_band_is_recorded(client, org, group_a):
+    client.force_login(org)
+
+    client.post(
+        reverse("organizer:band_add", args=[group_a.pk]),
+        {"tag_uid": "04A23B1C", "label": "P1", "kind": "pool"},
+    )
+
+    band = Wristband.objects.get()
+    assert _changes(band) == [("added", None, None, "", "pool", org)]
+
+
+def test_req_wrb_12_every_change_is_recorded_with_who(
+    client, org, swimmer, make_swimmer, join, group_a, make_band
+):
+    other = make_swimmer("Bea", "Second", phone="000 000 0456")
+    join(other, group_a)
+    band = make_band()
+    client.force_login(org)
+
+    _change(client, band, action="allocate", swimmer=swimmer.pk)
+    _change(client, band, action="allocate", swimmer=other.pk)
+    _change(client, band, action="status", status="lost")
+    _change(client, band, action="status", status="available")
+    _change(client, band, action="kind", kind="pool")
+
+    assert _changes(band) == [
+        ("allocated", None, swimmer, "available", "allocated", org),
+        ("allocated", swimmer, other, "allocated", "allocated", org),
+        ("status", other, other, "allocated", "lost", org),
+        ("status", other, None, "lost", "available", org),
+        ("kind", None, None, "personal", "pool", org),
+    ]
+    page = client.get(_url("band", band)).content.decode()
+    assert "To Bea Second, was Alex Testperson" in page
+
+
+def test_take_back_is_recorded(client, org, swimmer, make_band):
+    band = make_band(status=Status.ALLOCATED, allocated_swimmer=swimmer)
+    client.force_login(org)
+
+    _change(client, band, action="unallocate")
+
+    assert _changes(band) == [("taken_back", swimmer, None, "allocated", "available", org)]
+
+
+def test_refused_change_records_nothing(client, org, swimmer, make_band):
+    band = make_band(kind=Kind.POOL)
+    client.force_login(org)
+
+    _change(client, band, action="allocate", swimmer=swimmer.pk)
+    _change(client, band, action="unallocate")
+
+    assert not BandChange.objects.exists()
+
+
+def test_band_change_is_append_only(org, make_band):
+    band = make_band()
+    change = BandChange.objects.create(band=band, change="kind", changed_by=org)
+
+    with pytest.raises(ValueError, match="append-only"):
+        change.delete()
+    with pytest.raises(ValueError, match="append-only"):
+        change.save()
+    for sql in (
+        "UPDATE registry_bandchange SET new_value = 'x' WHERE id = %s",
+        "DELETE FROM registry_bandchange WHERE id = %s",
+    ):
+        with pytest.raises(IntegrityError, match="append-only"), transaction.atomic():
+            with connection.cursor() as cursor:
+                cursor.execute(sql, [change.pk])
+
+
+def test_admin_records_adds_and_cannot_change_band_state(
+    client, group_a, swimmer, make_band, django_user_model
+):
+    admin_user = django_user_model.objects.create_superuser(
+        "admin", "admin@example.com", "x-pass-1"
+    )
+    client.force_login(admin_user)
+
+    client.post(
+        reverse("admin:registry_wristband_add"),
+        {
+            "issuing_group": group_a.pk,
+            "tag_uid": "de:ad:be:ef",
+            "label": "A9",
+            "kind": "pool",
+            "status": "available",
+        },
+    )
+    added = Wristband.objects.get(label="A9")
+    page = client.get(reverse("admin:registry_wristband_change", args=[added.pk]))
+
+    assert _changes(added) == [("added", None, None, "", "pool", admin_user)]
+    fields = page.context["adminform"].form.fields
+    assert not {"kind", "status", "allocated_swimmer", "tag_uid"} & set(fields)

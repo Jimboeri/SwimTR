@@ -683,9 +683,7 @@ def band_add(request, group_id: int):
     initial = {"kind": kind} if kind in Wristband.Kind.values else {}
     form = BandForm(request.POST or None, initial=initial, group=group)
     if request.method == "POST" and form.is_valid():
-        band = form.save(commit=False)
-        band.issuing_group = group
-        band.save()
+        band = band_changes.register_band(request.user, group, form.save(commit=False))
         messages.success(request, f"Band {band} added ({band.get_kind_display().lower()}).")
         return redirect(f"{reverse('organizer:band_add', args=[group.pk])}?kind={band.kind}")
     added = group.wristbands.order_by("-created_at", "-id")[:5]
@@ -713,6 +711,7 @@ def band_detail(request, group_id: int, band_id: int):
         "Kind": Wristband.Kind,
         "Status": Wristband.Status,
         "swimmers": group.swimmers.order_by("last_name", "first_name", "id"),
+        "changes": band.changes.select_related("old_swimmer", "new_swimmer", "changed_by"),
     }
     return render(request, "organizer/band.html", context)
 
