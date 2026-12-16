@@ -17,7 +17,7 @@
   <tbody>
     {% for band in bands %}
       <tr>
-        <td>{{ band.label|default:"—" }}</td>
+        <td><a href="{% url 'organizer:band' group.id band.id %}">{{ band.label|default:band.tag_uid }}</a></td>
         <td><code>{{ band.tag_uid }}</code></td>
         <td>{{ band.get_kind_display }}</td>
         <td>{{ band.get_status_display }}</td>
