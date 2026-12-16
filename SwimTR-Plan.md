@@ -44,6 +44,11 @@ Requirements are in [SwimTR-Specification.md](SwimTR-Specification.md); day-to-d
 | 2026-12-15 | Organizers join by invite link, not public sign-up: a super user creates the group and invites its first organizer; organizers invite co-organizers. No email is sent (REQ-ROL-05 to 08). A public welcome page explains the process and how to contact the administrator, whose details are set in `.env` (REQ-ROL-09). |
 | 2026-12-15 | SwimTR sends email (Django's built-in email over SMTP; provider set in `.env`, chosen before deployment, Q10). First uses: access requests notify the administrator, approved requests and co-organizer invites are emailed, password reset by email (REQ-EML-01 to 04, REQ-ROL-05/06/08/10). Replaces "SwimTR sends no email". |
 | 2026-12-15 | Q8 answered yes; Q10: Jim provides the mail account (Google or Migadu). Super users get a sent mail list in admin, without email bodies, kept 12 months (REQ-EML-05). |
+| 2026-12-16 | A swimmer's change history shows the username of whoever made each change, even an organizer from another group (REQ-REG-14). |
+| 2026-12-16 | The optional group swimmer ID is removed: organizers know swimmers by name. The SwimTR swimmer ID stays as the internal key (P4-02c). |
+| 2026-12-16 | Event mode "auto-start" is renamed **mass start**: the swim starts when staff press Start on the phone app or an organizer clicks Start on the event page (REQ-EVT-02). Status "Not expected" is shown as **Waiting to start** (§8). Labels only; stored values unchanged. |
+| 2026-12-16 | Every change of an entry to "did not start" or back is recorded (who, when) and never edited; a swimmer shown in the water needs a written reason (REQ-REG-08, P4-05a). |
+| 2026-12-16 | Organizers can mark a swimmer in the water as out by hand from the event Swimmers page, with a reason; this is a Review (REQ-REV-03, P4-12a), reused by the review screen (P4-12). |
 | 2026-12-17 | Organizers add bands by tapping them on a USB NFC reader that types the tag UID into the band form (keyboard emulation), or by typing it. No app mode or import for registering bands, to keep it simple (REQ-WRB-01). Reader to be bought and tested (P1-06). |
 
 ---
