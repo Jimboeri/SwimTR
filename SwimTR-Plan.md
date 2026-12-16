@@ -44,6 +44,7 @@ Requirements are in [SwimTR-Specification.md](SwimTR-Specification.md); day-to-d
 | 2026-12-15 | Organizers join by invite link, not public sign-up: a super user creates the group and invites its first organizer; organizers invite co-organizers. No email is sent (REQ-ROL-05 to 08). A public welcome page explains the process and how to contact the administrator, whose details are set in `.env` (REQ-ROL-09). |
 | 2026-12-15 | SwimTR sends email (Django's built-in email over SMTP; provider set in `.env`, chosen before deployment, Q10). First uses: access requests notify the administrator, approved requests and co-organizer invites are emailed, password reset by email (REQ-EML-01 to 04, REQ-ROL-05/06/08/10). Replaces "SwimTR sends no email". |
 | 2026-12-15 | Q8 answered yes; Q10: Jim provides the mail account (Google or Migadu). Super users get a sent mail list in admin, without email bodies, kept 12 months (REQ-EML-05). |
+| 2026-12-17 | Organizers add bands by tapping them on a USB NFC reader that types the tag UID into the band form (keyboard emulation), or by typing it. No app mode or import for registering bands, to keep it simple (REQ-WRB-01). Reader to be bought and tested (P1-06). |
 
 ---
 
@@ -77,6 +78,7 @@ Done so far: `android-nfc-poc` builds and runs on a physical NFC phone; several 
 - P1-03 Walk an organizer (e.g. from Swimscape) through spec §5–§10 (incl. shared swimmer register and wristbands); ask Q9 (should SwimTR send band-return emails, or is their own email app good enough?); record their feedback as Deck cards.
 - P1-04 Resolve the open questions in spec §16 that affect the MVP (Q2, Q3, Q6, Q7, Q8); update the spec. Done 2026-12-12; Q8 answered by Jim 2026-12-15.
 - P1-05 Order a test batch of the chosen wristbands (enough for a rehearsal, ~30).
+- P1-06 Buy and test a USB NFC reader for adding bands: same UID as the phone, and whether it presses Enter after the UID (REQ-WRB-01).
 
 **Exit criteria**
 
