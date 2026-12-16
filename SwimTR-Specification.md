@@ -142,7 +142,7 @@ Every wristband is owned by a group and is one of two kinds. A group can have bo
 | **Personal** | The swimmer keeps it | Once, to one swimmer; works at **every** group's events | Swimmer takes it home |
 | **Pool** | The organizer keeps a stock | Handed out on the day, for one event | Collected back into the pool |
 
-- **REQ-WRB-01** An organizer can register a band (scan it or type its tag UID, plus the label printed on it) as personal or pool, and change its kind later.
+- **REQ-WRB-01** An organizer can register a band (scan it or type its tag UID, plus the label printed on it) as personal or pool, and change its kind later. A label is unique within the issuing group (ignoring case), so a band can be found by its label.
 - **REQ-WRB-02** A personal band is allocated to one swimmer. It stays allocated between events and works at the events of **any** group (REQ-REG-06).
 - **REQ-WRB-10** A swimmer can have any number of personal bands, issued by one or more groups. When a new one is issued, SwimTR lists the swimmer's existing bands (label and issuing group) so the organizer can mark an old one lost if it is a replacement, but it never blocks issuing another.
 - **REQ-WRB-11** A band always stays associated with the group that issued it, wherever it is used. Organizers of other groups the swimmer belongs to see the band's label and issuing group.
