@@ -12,7 +12,7 @@ from django.db import transaction
 from registry.models import Swimmer
 from registry.visibility import can_manage_group
 
-from .models import Event, EventEntry
+from .models import EntryActiveChange, Event, EventEntry
 
 
 class EntryChangeRefused(ValidationError):
@@ -68,14 +68,36 @@ def copy_from_event(user, event: Event, source: Event) -> list[EventEntry]:
     return add_swimmers(user, event, swimmers)
 
 
+def needs_reason(entry: EventEntry, active: bool) -> bool:
+    """Marking an in-water swimmer "did not start" makes them count as safe, so it needs
+    a written reason, like a review (P4-05a)."""
+    return not active and entry.status == EventEntry.Status.IN_WATER
+
+
 @transaction.atomic
-def set_active(user, entry: EventEntry, active: bool) -> EventEntry:
-    """Mark an entry active or inactive (did not start, REQ-REG-08). An inactive entry
-    is left out of a mass start, but anyone tagged in stays not confirmed safe."""
+def set_active(user, entry: EventEntry, active: bool, reason: str = "") -> EventEntry:
+    """Mark an entry active or inactive (did not start, REQ-REG-08) and record who did
+    it, when, and why (REQ-ROL-04). An inactive entry is left out of a mass start, but
+    anyone tagged in stays not confirmed safe."""
     _check(user, entry.event)
     entry = EventEntry.objects.select_for_update().select_related("event__group").get(pk=entry.pk)
-    if entry.active != active:
-        entry.active = active
-        entry.save(update_fields=["active"])
-        _recalculate(entry)
+    if entry.active == active:
+        return entry
+    reason = reason.strip()
+    if needs_reason(entry, active) and not reason:
+        raise EntryChangeRefused(
+            f"{entry.swimmer.full_name} is in the water. Give a reason to mark them "
+            "as did not start.",
+            code="reason_required",
+        )
+    EntryActiveChange.objects.create(
+        entry=entry,
+        active=active,
+        previous_status=entry.status,
+        reason=reason,
+        changed_by=user,
+    )
+    entry.active = active
+    entry.save(update_fields=["active"])
+    _recalculate(entry)
     return entry

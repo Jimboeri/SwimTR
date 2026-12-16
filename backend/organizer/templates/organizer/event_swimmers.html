@@ -11,30 +11,48 @@
 {% if not can_change %}<p class="muted">The event is closed: its swimmers can't change.</p>{% endif %}
 
 <table class="table">
-  <thead><tr><th>Name</th><th>Status</th><th>Started?</th></tr></thead>
+  <thead><tr><th>Name</th><th>Status</th><th>Started?</th><th>Change</th></tr></thead>
   <tbody>
     {% for entry in entries %}
       <tr>
         <td>{{ entry.swimmer.last_name }}, {{ entry.swimmer.first_name }}</td>
-        <td>{{ entry.get_status_display }}{% if entry.needs_review %} · <strong>needs review</strong>{% endif %}</td>
         <td>
-          {% if entry.active %}Active{% else %}<span class="muted">Did not start</span>{% endif %}
+          {{ entry.get_status_display }}{% if entry.needs_review %} · <strong>needs review</strong>{% endif %}
+          {% for review in entry.reviews.all %}{% if forloop.last %}
+            <div class="muted help">Set to {{ review.get_new_status_display }} by {{ review.reviewer|default:"—" }}, {{ review.created_at|date:"j M H:i" }}: {{ review.reason }}</div>
+          {% endif %}{% endfor %}
+        </td>
+        <td>
+          {% if entry.active %}Yes{% else %}<strong>Did not start</strong>{% endif %}
+          {% for change in entry.active_changes.all %}
+            <div class="muted help">{% if change.active %}Marked as started{% else %}Marked did not start{% endif %} by {{ change.changed_by|default:"—" }}, {{ change.changed_at|date:"j M H:i" }}{% if change.reason %}: {{ change.reason }}{% endif %}</div>
+          {% endfor %}
+        </td>
+        <td class="row-actions">
+          {% if entry.status == "in_water" %}
+            <a class="button" href="{% url 'organizer:event_entry_out' event.id entry.id %}">Mark as out…</a>
+          {% endif %}
           {% if can_change %}
-            <form method="post" action="{% url 'organizer:event_entry_active' event.id entry.id %}" class="inline">
-              {% csrf_token %}
-              {% if entry.active %}
-                <input type="hidden" name="active" value="0">
-                <button type="submit" class="link"{% if event.state == State.RUNNING %} onclick="return confirm('Mark {{ entry.swimmer.full_name|escapejs }} as did not start? Only do this if you are sure they are not in the water.')"{% endif %}>Mark did not start</button>
-              {% else %}
+            {% if not entry.active %}
+              <form method="post" action="{% url 'organizer:event_entry_active' event.id entry.id %}">
+                {% csrf_token %}
                 <input type="hidden" name="active" value="1">
-                <button type="submit" class="link">Mark active</button>
-              {% endif %}
-            </form>
+                <button type="submit">Mark as started</button>
+              </form>
+            {% elif entry.status == "in_water" %}
+              <a class="button secondary" href="{% url 'organizer:event_entry_did_not_start' event.id entry.id %}">Did not start…</a>
+            {% else %}
+              <form method="post" action="{% url 'organizer:event_entry_active' event.id entry.id %}">
+                {% csrf_token %}
+                <input type="hidden" name="active" value="0">
+                <button type="submit" class="secondary"{% if event.state == State.RUNNING %} onclick="return confirm('Mark {{ entry.swimmer.full_name|escapejs }} as did not start? Only do this if you are sure they are not in the water.')"{% endif %}>Did not start</button>
+              </form>
+            {% endif %}
           {% endif %}
         </td>
       </tr>
     {% empty %}
-      <tr><td colspan="3" class="muted">No swimmers entered yet.</td></tr>
+      <tr><td colspan="4" class="muted">No swimmers entered yet.</td></tr>
     {% endfor %}
   </tbody>
 </table>

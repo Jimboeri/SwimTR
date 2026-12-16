@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Did not start · {{ entry.swimmer.full_name }}{% endblock %}
+{% block content %}
+<p><a href="{% url 'organizer:event_swimmers' event.id %}">← Swimmers in {{ event.name }}</a></p>
+<h1>Mark {{ entry.swimmer.full_name }} as did not start?</h1>
+<p><strong>{{ entry.swimmer.full_name }} is shown as In the water.</strong></p>
+<p>Only do this if you are sure they never went in. Give a reason why they did not start: it is recorded with your name and can't be changed later.</p>
+<form method="post" action="{% url 'organizer:event_entry_active' event.id entry.id %}" class="stack">
+  {% csrf_token %}
+  <input type="hidden" name="active" value="0">
+  <label>Reason * <textarea name="reason" rows="3" maxlength="500" required></textarea></label>
+  <div class="row-actions">
+    <button type="submit">Mark did not start</button>
+    <a class="button secondary" href="{% url 'organizer:event_swimmers' event.id %}">Cancel</a>
+  </div>
+</form>
+{% endblock %}

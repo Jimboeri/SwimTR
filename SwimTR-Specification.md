@@ -130,7 +130,7 @@ A swimmer joins a group (gets a GroupMembership) the first time one of that grou
 - **REQ-REG-02** An organizer can bulk import swimmers from CSV. Email is a required column. Import shows a preview with errors, duplicates within the file, and possible matches to existing swimmers (REQ-REG-13) before saving.
 - **REQ-REG-03** An organizer can copy swimmers from a previous event into a new one. Nothing is copied without an explicit organizer action.
 - **REQ-REG-04** On-site registration (new swimmer + wristband assignment) takes no more than one screen and can be done on a tablet in under a minute.
-- **REQ-REG-08** An organizer can mark an entry inactive (did not start). Inactive entries are excluded from counts and from a mass start — but an inactive entry that is not confirmed safe (e.g. tagged in anyway) is still counted and listed, so it never drops out of *not confirmed safe* (§8.3).
+- **REQ-REG-08** An organizer can mark an entry inactive (did not start). Inactive entries are excluded from counts and from a mass start — but an inactive entry that is not confirmed safe (e.g. tagged in anyway) is still counted and listed, so it never drops out of *not confirmed safe* (§8.3). Each change to inactive or back is recorded with who made it and when; marking an entry that is *In the water* as inactive needs a written reason. These records are never edited or deleted.
 - **REQ-REG-09** Registration changes are allowed while the event is running (late arrivals); the device roster updates at the next sync.
 
 ### 5.3 Wristbands

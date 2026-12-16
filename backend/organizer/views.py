@@ -18,10 +18,11 @@ from events.entries import (
     EntryChangeRefused,
     add_swimmers,
     copy_from_event,
+    needs_reason,
     previous_events,
     set_active,
 )
-from events.models import Event
+from events.models import Event, EventEntry
 from events.services import InvalidTransition, open_event, start_event, start_next_phase
 from events.visibility import events_for_user
 from registry.access_requests import notify_access_request
@@ -39,6 +40,7 @@ from registry.services import (
     update_swimmer_details,
 )
 from registry.visibility import groups_for_user, possible_matches, visible_personal_bands
+from tagging.reviews import record_review
 
 from .forms import (
     AccessRequestForm,
@@ -490,8 +492,10 @@ def event_swimmers(request, event_id: int):
     """Who is entered in the event, the group's swimmers not yet entered, and copying
     from a previous event (REQ-REG-03/08/09)."""
     event = _my_event(request, event_id)
-    entries = event.entries.select_related("swimmer").order_by(
-        "swimmer__last_name", "swimmer__first_name", "swimmer_id"
+    entries = (
+        event.entries.select_related("swimmer")
+        .prefetch_related("active_changes__changed_by", "reviews__reviewer")
+        .order_by("swimmer__last_name", "swimmer__first_name", "swimmer_id")
     )
     not_entered = event.group.swimmers.exclude(entries__event=event).order_by(
         "last_name", "first_name", "id"
@@ -557,15 +561,57 @@ def event_swimmers_copy(request, event_id: int):
 @login_required
 @require_POST
 def event_entry_active(request, event_id: int, entry_id: int):
-    """Mark an entry active or inactive (did not start, REQ-REG-08)."""
+    """Mark an entry active or inactive (did not start, REQ-REG-08). A swimmer shown
+    in the water goes to a page that asks why first (P4-05a)."""
     event = _my_event(request, event_id)
     entry = get_object_or_404(event.entries.select_related("swimmer"), pk=entry_id)
     active = request.POST.get("active") == "1"
+    reason = request.POST.get("reason", "").strip()
+    if needs_reason(entry, active) and not reason:
+        if "reason" in request.POST:
+            messages.error(request, "Give a reason to mark them as did not start.")
+        return redirect("organizer:event_entry_did_not_start", event_id=event.pk, entry_id=entry.pk)
 
     def change():
-        set_active(request.user, entry, active)
-        state = "active" if active else "inactive (did not start)"
+        set_active(request.user, entry, active, reason)
+        state = "as started" if active else "did not start"
         messages.success(request, f"{entry.swimmer.full_name} marked {state}.")
 
     _entries_changed(request, event, change)
     return redirect("organizer:event_swimmers", event_id=event.pk)
+
+
+@login_required
+def event_entry_did_not_start(request, event_id: int, entry_id: int):
+    """Ask why a swimmer shown in the water did not start (P4-05a). The form posts to
+    event_entry_active."""
+    event = _my_event(request, event_id)
+    entry = get_object_or_404(event.entries.select_related("swimmer"), pk=entry_id)
+    if not needs_reason(entry, False):
+        return redirect("organizer:event_swimmers", event_id=event.pk)
+    return render(request, "organizer/entry_did_not_start.html", {"event": event, "entry": entry})
+
+
+@login_required
+@require_http_methods(["GET", "POST"])
+def event_entry_out(request, event_id: int, entry_id: int):
+    """Mark a swimmer shown in the water as Out by hand, with a reason (REQ-REV-03),
+    e.g. they left by boat or forgot to tag out. Creates a Review (P4-12a)."""
+    event = _my_event(request, event_id)
+    entry = get_object_or_404(event.entries.select_related("swimmer"), pk=entry_id)
+    if entry.status != EventEntry.Status.IN_WATER:
+        messages.info(request, f"{entry.swimmer.full_name} is not shown in the water.")
+        return redirect("organizer:event_swimmers", event_id=event.pk)
+    error = ""
+    if request.method == "POST":
+        try:
+            record_review(
+                request.user, entry, EventEntry.Status.OUT, request.POST.get("reason", "")
+            )
+        except ValidationError as exc:
+            error = exc.messages[0]
+        else:
+            messages.success(request, f"{entry.swimmer.full_name} marked out.")
+            return redirect("organizer:event_swimmers", event_id=event.pk)
+    context = {"event": event, "entry": entry, "error": error}
+    return render(request, "organizer/entry_out.html", context)
