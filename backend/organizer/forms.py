@@ -4,8 +4,9 @@ from django.contrib.auth.forms import PasswordResetForm, UserCreationForm
 
 from events.models import Event
 from notifications.email import send_email
-from registry.models import AccessRequest, GroupMembership, Swimmer
+from registry.models import AccessRequest, GroupMembership, Swimmer, Wristband
 from registry.services import SHARED_FIELDS
+from registry.tag_uid import normalise_tag_uid
 
 
 def _email_in_use(email: str, exclude_pk=None) -> bool:
@@ -233,3 +234,47 @@ class EventForm(forms.ModelForm):
         help_texts = {
             "site": "Where the swim is. Starts as your group's usual location.",
         }
+
+
+class BandForm(forms.ModelForm):
+    """Register a band the group issues (REQ-WRB-01): its tag UID, typed or tapped on a
+    USB NFC reader that types it (P1-06), the label printed on it, and its kind."""
+
+    class Meta:
+        model = Wristband
+        fields = ["tag_uid", "label", "kind"]
+        labels = {"tag_uid": "Tag UID", "label": "Label printed on the band"}
+        help_texts = {
+            "tag_uid": "Tap the band on the reader, or type the UID, e.g. 04:A2:3B:1C:5D:6E:80.",
+            "kind": "Personal: kept by one swimmer. Pool: handed out at events and collected.",
+        }
+        widgets = {
+            "tag_uid": forms.TextInput(attrs={"autofocus": True, "autocomplete": "off"}),
+            "kind": forms.RadioSelect,
+        }
+
+    def __init__(self, *args, group, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.group = group
+        self.fields["label"].required = True
+
+    def clean_tag_uid(self):
+        uid = normalise_tag_uid(self.cleaned_data["tag_uid"])
+        existing = Wristband.objects.filter(tag_uid=uid).select_related("issuing_group").first()
+        if existing and existing.issuing_group_id == self.group.pk:
+            raise forms.ValidationError(
+                f"This band is already registered as {existing}.", code="duplicate"
+            )
+        if existing:
+            # Another group's band: say so, without its details (REQ-WRB-11).
+            raise forms.ValidationError(
+                "This band is already registered by another group.", code="duplicate"
+            )
+        return uid
+
+    def clean_label(self):
+        label = self.cleaned_data["label"].strip()
+        # Unique within the group so a pool band can be handed out by label (P4-06a).
+        if Wristband.objects.filter(issuing_group=self.group, label__iexact=label).exists():
+            raise forms.ValidationError(f"Your group already has a band labelled {label}.")
+        return label

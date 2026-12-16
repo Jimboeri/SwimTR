@@ -28,7 +28,7 @@ from events.services import InvalidTransition, open_event, start_event, start_ne
 from events.visibility import events_for_user
 from registry.access_requests import notify_access_request
 from registry.invites import InviteNotUsable, accept_invite, cancel_invite, find_invite
-from registry.models import GroupMembership, Swimmer
+from registry.models import GroupMembership, Swimmer, Wristband
 from registry.organizers import (
     OrganizerChangeRefused,
     invite_organizer,
@@ -51,6 +51,7 @@ from tagging.reviews import record_review
 from .forms import (
     AccessRequestForm,
     AddEmailForm,
+    BandForm,
     CoOrganizerInviteForm,
     EventForm,
     GroupFieldsForm,
@@ -648,3 +649,45 @@ def event_swimmers_add_found(request, event_id: int):
         else:
             messages.info(request, f"{swimmer.full_name} is already entered.")
     return redirect("organizer:event_swimmers", event_id=event.pk)
+
+
+# --- Wristband register (P4-06) ----------------------------------------------------
+
+
+@login_required
+def group_bands(request, group_id: int):
+    """Bands the group issued (REQ-WRB-01/11), with a label or UID filter."""
+    group = _my_group(request, group_id)
+    bands = group.wristbands.select_related("allocated_swimmer").order_by("label", "tag_uid")
+    query = request.GET.get("q", "").strip()
+    if query:
+        compact = "".join(ch for ch in query if ch.isalnum()).upper()
+        bands = bands.filter(Q(label__iexact=query) | Q(tag_uid__contains=compact or query))
+    context = {
+        "group": group,
+        "bands": bands,
+        "query": query,
+        "total": group.wristbands.count(),
+    }
+    return render(request, "organizer/bands.html", context)
+
+
+@login_required
+@require_http_methods(["GET", "POST"])
+def band_add(request, group_id: int):
+    """Add bands one after another (REQ-WRB-01). After saving, the form is ready for the
+    next band with the same kind."""
+    group = _my_group(request, group_id)
+    kind = request.GET.get("kind")
+    initial = {"kind": kind} if kind in Wristband.Kind.values else {}
+    form = BandForm(request.POST or None, initial=initial, group=group)
+    if request.method == "POST" and form.is_valid():
+        band = form.save(commit=False)
+        band.issuing_group = group
+        band.save()
+        messages.success(request, f"Band {band} added ({band.get_kind_display().lower()}).")
+        return redirect(f"{reverse('organizer:band_add', args=[group.pk])}?kind={band.kind}")
+    added = group.wristbands.order_by("-created_at", "-id")[:5]
+    return render(
+        request, "organizer/band_add.html", {"group": group, "form": form, "added": added}
+    )

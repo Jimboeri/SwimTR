@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Add bands · {{ group.name }}{% endblock %}
+{% block content %}
+<p><a href="{% url 'organizer:group_bands' group.id %}">← Wristbands</a></p>
+<h1>Add bands to {{ group.name }}</h1>
+<p class="muted">Tap a band on the reader (or type its UID), type the label printed on it, then Save. The form is then ready for the next band.</p>
+<form method="post" class="stack" id="band-form">
+  {% csrf_token %}
+  {% for error in form.non_field_errors %}<p class="error">{{ error }}</p>{% endfor %}
+  {% for field in form %}
+    {% if field.name == "kind" %}
+      <fieldset>
+        <legend>{{ field.label }} *</legend>
+        {{ field }}
+        <span class="muted help">{{ field.help_text }}</span>
+        {% for error in field.errors %}<span class="error">{{ error }}</span>{% endfor %}
+      </fieldset>
+    {% else %}
+      <label>{{ field.label }} * {{ field }}
+        <span class="muted help">{{ field.help_text }}</span>
+        {% for error in field.errors %}<span class="error">{{ error }}</span>{% endfor %}
+      </label>
+    {% endif %}
+  {% endfor %}
+  <button type="submit">Save band</button>
+</form>
+<script>
+  // A USB reader types the UID and presses Enter: move to the label instead of
+  // submitting a half-filled form (P1-06).
+  document.getElementById("id_tag_uid").addEventListener("keydown", function (event) {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      document.getElementById("id_label").focus();
+    }
+  });
+</script>
+{% if added %}
+  <h2>Added most recently</h2>
+  <ul class="list">
+    {% for band in added %}<li>{{ band.label|default:"—" }} <code>{{ band.tag_uid }}</code> <span class="muted">{{ band.get_kind_display }}</span></li>{% endfor %}
+  </ul>
+{% endif %}
+{% endblock %}

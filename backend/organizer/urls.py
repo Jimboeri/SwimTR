@@ -10,6 +10,8 @@ urlpatterns = [
     path("groups/<int:group_id>/invites/", views.group_invite, name="group_invite"),
     path("groups/<int:group_id>/swimmers/", views.group_swimmers, name="group_swimmers"),
     path("groups/<int:group_id>/swimmers/add/", views.swimmer_add, name="swimmer_add"),
+    path("groups/<int:group_id>/bands/", views.group_bands, name="group_bands"),
+    path("groups/<int:group_id>/bands/add/", views.band_add, name="band_add"),
     path(
         "groups/<int:group_id>/swimmers/<int:swimmer_id>/",
         views.swimmer_detail,

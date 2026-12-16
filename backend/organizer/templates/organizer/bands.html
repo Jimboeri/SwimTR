@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Wristbands · {{ group.name }}{% endblock %}
+{% block content %}
+<p><a href="{% url 'organizer:group' group.id %}">← {{ group.name }}</a></p>
+<h1>Wristbands</h1>
+<p class="row-actions">
+  <a class="button" href="{% url 'organizer:band_add' group.id %}">Add bands</a>
+  <span class="muted">{{ total }} band{{ total|pluralize }} issued by {{ group.name }}</span>
+</p>
+<form method="get" class="row-actions">
+  <input type="search" name="q" value="{{ query }}" placeholder="Label or UID" aria-label="Filter bands">
+  <button type="submit">Filter</button>
+  {% if query %}<a href="{% url 'organizer:group_bands' group.id %}">Clear</a>{% endif %}
+</form>
+<table class="table">
+  <thead><tr><th>Label</th><th>Tag UID</th><th>Kind</th><th>Status</th><th>Swimmer</th></tr></thead>
+  <tbody>
+    {% for band in bands %}
+      <tr>
+        <td>{{ band.label|default:"—" }}</td>
+        <td><code>{{ band.tag_uid }}</code></td>
+        <td>{{ band.get_kind_display }}</td>
+        <td>{{ band.get_status_display }}</td>
+        <td>{{ band.allocated_swimmer.full_name|default:"" }}</td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="5" class="muted">{% if query %}No bands match "{{ query }}".{% else %}No bands yet.{% endif %}</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endblock %}
