@@ -6,7 +6,7 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import get_user_model, login
 from django.contrib.auth.decorators import login_required
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.db.models import Prefetch, Q
 from django.http import Http404
@@ -18,22 +18,28 @@ from events.models import Event
 from events.visibility import events_for_user
 from registry.access_requests import notify_access_request
 from registry.invites import InviteNotUsable, accept_invite, cancel_invite, find_invite
-from registry.models import Swimmer
+from registry.models import GroupMembership, Swimmer
 from registry.organizers import (
     OrganizerChangeRefused,
     invite_organizer,
     pending_invites,
     remove_organizer,
 )
-from registry.services import add_existing_swimmer, register_swimmer
-from registry.visibility import groups_for_user, possible_matches
+from registry.services import (
+    add_existing_swimmer,
+    register_swimmer,
+    update_swimmer_details,
+)
+from registry.visibility import groups_for_user, possible_matches, visible_personal_bands
 
 from .forms import (
     AccessRequestForm,
     AddEmailForm,
     CoOrganizerInviteForm,
+    GroupFieldsForm,
     NewSwimmerForm,
     OrganizerSignupForm,
+    SwimmerDetailsForm,
 )
 
 CONFIRMATION_FAILED = "confirmation_failed"
@@ -313,3 +319,71 @@ def swimmer_add_existing(request, group_id: int):
     else:
         messages.info(request, f"{swimmer.full_name} is already in {group.name}.")
     return redirect("organizer:group_swimmers", group_id=group.pk)
+
+
+# --- Swimmer page (P4-02b) ------------------------------------------------------
+
+
+def _my_membership(request, group_id: int, swimmer_id: int) -> GroupMembership:
+    """The swimmer's membership of one of the user's groups; otherwise 404. Reaching a
+    swimmer through the group keeps other groups' swimmers out (REQ-SEC-02)."""
+    group = _my_group(request, group_id)
+    return get_object_or_404(
+        group.memberships.select_related("group", "swimmer"), swimmer_id=swimmer_id
+    )
+
+
+def _field_label(field: str) -> str:
+    label = SwimmerDetailsForm.Meta.labels.get(field) or Swimmer._meta.get_field(field).verbose_name
+    return str(label).capitalize()
+
+
+@login_required
+def swimmer_detail(request, group_id: int, swimmer_id: int):
+    """A swimmer's record as this group sees it: shared details, personal bands, this
+    group's ID and notes, and the change history (REQ-REG-14). Other groups'
+    memberships and notes are not shown (REQ-REG-11)."""
+    membership = _my_membership(request, group_id, swimmer_id)
+    swimmer = membership.swimmer
+    changes = [
+        {"change": change, "label": _field_label(change.field)}
+        for change in swimmer.changes.select_related("changed_by")
+    ]
+    context = {
+        "group": membership.group,
+        "membership": membership,
+        "swimmer": swimmer,
+        "bands": visible_personal_bands(request.user, swimmer),
+        "changes": changes,
+    }
+    return render(request, "organizer/swimmer.html", context)
+
+
+@login_required
+@require_http_methods(["GET", "POST"])
+def swimmer_edit(request, group_id: int, swimmer_id: int):
+    """Edit shared details (each change recorded, REQ-REG-14), the "only my groups"
+    tick (REQ-REG-17), and this group's swimmer ID and notes."""
+    membership = _my_membership(request, group_id, swimmer_id)
+    group, swimmer = membership.group, membership.swimmer
+    data = request.POST or None
+    # The details form works on its own copy; the service re-reads and compares.
+    details_form = SwimmerDetailsForm(data, instance=Swimmer.objects.get(pk=swimmer.pk))
+    group_form = GroupFieldsForm(data, instance=membership)
+    if request.method == "POST" and details_form.is_valid() and group_form.is_valid():
+        try:
+            with transaction.atomic():
+                update_swimmer_details(request.user, swimmer, **details_form.details())
+                group_form.save()
+        except ValidationError as error:
+            details_form.add_error(None, error)
+        else:
+            messages.success(request, f"{details_form.instance.full_name} updated.")
+            return redirect("organizer:swimmer", group_id=group.pk, swimmer_id=swimmer.pk)
+    context = {
+        "group": group,
+        "swimmer": swimmer,
+        "details_form": details_form,
+        "group_form": group_form,
+    }
+    return render(request, "organizer/swimmer_edit.html", context)

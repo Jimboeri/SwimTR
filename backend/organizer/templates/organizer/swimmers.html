@@ -19,7 +19,7 @@
   <tbody>
     {% for m in memberships %}
       <tr>
-        <td>{{ m.swimmer.last_name }}, {{ m.swimmer.first_name }}{% if m.swimmer.only_my_groups %} <span class="muted" title="Hidden from other groups">(only my groups)</span>{% endif %}</td>
+        <td><a href="{% url 'organizer:swimmer' group.id m.swimmer.id %}">{{ m.swimmer.last_name }}, {{ m.swimmer.first_name }}</a>{% if m.swimmer.only_my_groups %} <span class="muted" title="Hidden from other groups">(only my groups)</span>{% endif %}</td>
         <td>{{ m.group_swimmer_id }}</td>
         <td>{{ m.swimmer.email }}</td>
         <td>{{ m.swimmer.emergency_contact_name }} · {{ m.swimmer.emergency_contact_phone }}</td>

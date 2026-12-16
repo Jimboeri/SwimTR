@@ -162,3 +162,43 @@ class NewSwimmerForm(forms.ModelForm):
 
     def details(self) -> dict:
         return {field: self.cleaned_data[field] for field in SHARED_FIELDS}
+
+
+class SwimmerDetailsForm(forms.ModelForm):
+    """The shared details any of the swimmer's groups may edit (REQ-REG-14/17).
+    Saved through registry.services.update_swimmer_details, which records each change."""
+
+    class Meta:
+        model = Swimmer
+        fields = list(SHARED_FIELDS)
+        labels = NewSwimmerForm.Meta.labels
+        help_texts = NewSwimmerForm.Meta.help_texts
+
+    def details(self) -> dict:
+        return {field: self.cleaned_data[field] for field in SHARED_FIELDS}
+
+
+class GroupFieldsForm(forms.ModelForm):
+    """This group's own swimmer ID and notes; not shared with other groups."""
+
+    class Meta:
+        model = GroupMembership
+        fields = ["group_swimmer_id", "notes"]
+        labels = {"group_swimmer_id": "Group swimmer ID"}
+        help_texts = {
+            "group_swimmer_id": "Your group's own number for this swimmer, if you use one.",
+            "notes": "Only your group's organizers see these.",
+        }
+        widgets = {"notes": forms.Textarea(attrs={"rows": 3})}
+
+    def clean_group_swimmer_id(self):
+        value = self.cleaned_data["group_swimmer_id"].strip()
+        others = GroupMembership.objects.filter(
+            group_id=self.instance.group_id, group_swimmer_id=value
+        ).exclude(pk=self.instance.pk)
+        if value and others.exists():
+            raise forms.ValidationError("Another swimmer in this group has this ID.")
+        return value
+
+    def clean_notes(self):
+        return self.cleaned_data["notes"].strip()
