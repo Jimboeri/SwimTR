@@ -52,7 +52,7 @@ class SwimGroupAdmin(admin.ModelAdmin):
 class MembershipInline(admin.TabularInline):
     model = GroupMembership
     extra = 0
-    fields = ["group", "group_swimmer_id", "notes", "added_at", "added_by"]
+    fields = ["group", "notes", "added_at", "added_by"]
     readonly_fields = ["added_at", "added_by"]
     autocomplete_fields = ["group"]
 

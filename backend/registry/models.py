@@ -35,8 +35,8 @@ class SwimGroup(models.Model):
 class Swimmer(models.Model):
     """One shared record per person, used by every group they swim with (spec §5.1).
 
-    The primary key is the SwimTR swimmer ID. Group-specific details (group swimmer ID,
-    notes) live on GroupMembership.
+    The primary key is the SwimTR swimmer ID. Group-specific notes live on
+    GroupMembership.
     """
 
     first_name = models.CharField(max_length=100)
@@ -98,7 +98,6 @@ class GroupMembership(models.Model):
 
     swimmer = models.ForeignKey(Swimmer, on_delete=models.CASCADE, related_name="memberships")
     group = models.ForeignKey(SwimGroup, on_delete=models.CASCADE, related_name="memberships")
-    group_swimmer_id = models.CharField(max_length=50, blank=True)
     # Visible only to this group's organizers.
     notes = models.TextField(blank=True)
     added_at = models.DateTimeField(auto_now_add=True)
@@ -110,11 +109,6 @@ class GroupMembership(models.Model):
     class Meta:
         constraints = [
             models.UniqueConstraint(fields=["swimmer", "group"], name="membership_unique"),
-            models.UniqueConstraint(
-                fields=["group", "group_swimmer_id"],
-                condition=~Q(group_swimmer_id=""),
-                name="membership_group_swimmer_id_unique",
-            ),
         ]
 
     def __str__(self) -> str:

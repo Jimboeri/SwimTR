@@ -18,8 +18,8 @@ def org(make_organizer, group_a):
 def swimmer(make_swimmer, group_a, group_b, join):
     """In groups A and B, with a note in each group."""
     s = make_swimmer("Alex", "Testperson", birth_month=3, birth_year=1990)
-    join(s, group_a, group_swimmer_id="A7", notes="Group A note")
-    join(s, group_b, group_swimmer_id="B9", notes="Group B note")
+    join(s, group_a, notes="Group A note")
+    join(s, group_b, notes="Group B note")
     return s
 
 
@@ -36,7 +36,6 @@ def _form(swimmer, **overrides):
         "emergency_contact_phone": swimmer.emergency_contact_phone,
         "birth_month": swimmer.birth_month or "",
         "birth_year": swimmer.birth_year or "",
-        "group_swimmer_id": "A7",
         "notes": "Group A note",
     }
     if swimmer.only_my_groups:
@@ -57,9 +56,8 @@ def test_page_shows_shared_details_and_this_groups_fields_only(client, org, grou
     assert response.status_code == 200
     assert "alex.testperson@example.com" in text
     assert "Test Contact" in text
-    assert "A7" in text and "Group A note" in text
+    assert "Group A note" in text
     # Other groups' memberships and notes are not revealed (REQ-REG-11).
-    assert "B9" not in text
     assert "Group B note" not in text
     assert "Test Group B" not in text
 
@@ -153,44 +151,19 @@ def test_req_reg_17_only_my_groups_tick_is_recorded(client, org, group_a, swimme
     ]
 
 
-def test_edit_group_fields_changes_this_group_only(client, org, group_a, swimmer):
+def test_edit_group_notes_changes_this_group_only(client, org, group_a, swimmer):
     client.force_login(org)
 
     client.post(
         _url("swimmer_edit", group_a, swimmer),
-        _form(swimmer, group_swimmer_id=" A8 ", notes="  New A note "),
+        _form(swimmer, notes="  New A note "),
     )
 
     memberships = {m.group.name: m for m in swimmer.memberships.select_related("group")}
-    assert memberships["Test Group A"].group_swimmer_id == "A8"
     assert memberships["Test Group A"].notes == "New A note"
-    assert memberships["Test Group B"].group_swimmer_id == "B9"
     assert memberships["Test Group B"].notes == "Group B note"
-    # Group fields are not shared details, so they aren't in the shared history.
+    # Group notes are not shared details, so they aren't in the shared history.
     assert not SwimmerChange.objects.exists()
-
-
-def test_edit_group_swimmer_id_must_be_unique_in_group(
-    client, org, group_a, swimmer, make_swimmer, join
-):
-    join(make_swimmer("Carol", "Other"), group_a, group_swimmer_id="A9")
-    client.force_login(org)
-
-    response = client.post(
-        _url("swimmer_edit", group_a, swimmer), _form(swimmer, group_swimmer_id="A9")
-    )
-
-    assert response.status_code == 200
-    assert "Another swimmer in this group has this ID." in response.content.decode()
-    assert swimmer.memberships.get(group=group_a).group_swimmer_id == "A7"
-
-
-def test_edit_keeps_own_group_swimmer_id(client, org, group_a, swimmer):
-    client.force_login(org)
-
-    response = client.post(_url("swimmer_edit", group_a, swimmer), _form(swimmer, notes="x"))
-
-    assert response.status_code == 302
 
 
 def test_invalid_shared_details_save_nothing(client, org, group_a, swimmer):

@@ -54,8 +54,8 @@ def test_req_rol_01_group_has_several_organizers_and_organizer_has_several_group
 
 
 def test_swimmer_is_one_shared_record_across_groups(swimmer, group_a, group_b):
-    GroupMembership.objects.create(swimmer=swimmer, group=group_a, group_swimmer_id="A-1")
-    GroupMembership.objects.create(swimmer=swimmer, group=group_b, group_swimmer_id="B-7")
+    GroupMembership.objects.create(swimmer=swimmer, group=group_a)
+    GroupMembership.objects.create(swimmer=swimmer, group=group_b)
 
     assert Swimmer.objects.count() == 1
     assert set(swimmer.groups.all()) == {group_a, group_b}
@@ -65,29 +65,6 @@ def test_swimmer_can_join_a_group_only_once(swimmer, group_a):
     GroupMembership.objects.create(swimmer=swimmer, group=group_a)
     with pytest.raises(IntegrityError), transaction.atomic():
         GroupMembership.objects.create(swimmer=swimmer, group=group_a)
-
-
-def test_group_swimmer_id_is_unique_within_group_but_may_be_blank(swimmer, group_a):
-    other = Swimmer.objects.create(
-        first_name="Other",
-        last_name="Swimmer",
-        email="other.swimmer@example.com",
-        emergency_contact_name="Test Contact",
-        emergency_contact_phone="000 000 0456",
-    )
-    third = Swimmer.objects.create(
-        first_name="Third",
-        last_name="Swimmer",
-        email="third.swimmer@example.com",
-        emergency_contact_name="Test Contact",
-        emergency_contact_phone="000 000 0789",
-    )
-    GroupMembership.objects.create(swimmer=swimmer, group=group_a, group_swimmer_id="")
-    GroupMembership.objects.create(swimmer=other, group=group_a, group_swimmer_id="")  # ok
-
-    GroupMembership.objects.create(swimmer=third, group=group_a, group_swimmer_id="A-1")
-    with pytest.raises(IntegrityError), transaction.atomic():
-        GroupMembership.objects.filter(swimmer=other).update(group_swimmer_id="A-1")
 
 
 def test_req_prv_01_birth_month_requires_birth_year(swimmer):

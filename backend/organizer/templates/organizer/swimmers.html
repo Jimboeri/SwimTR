@@ -8,25 +8,24 @@
   <span class="muted">{{ total }} swimmer{{ total|pluralize }} in {{ group.name }}</span>
 </p>
 <form method="get" class="row-actions">
-  <input type="search" name="q" value="{{ query }}" placeholder="Name or group ID" aria-label="Filter swimmers">
+  <input type="search" name="q" value="{{ query }}" placeholder="Name" aria-label="Filter swimmers">
   <button type="submit">Filter</button>
   {% if query %}<a href="{% url 'organizer:group_swimmers' group.id %}">Clear</a>{% endif %}
 </form>
 <table class="table">
   <thead>
-    <tr><th>Name</th><th>Group ID</th><th>Email</th><th>Emergency contact</th><th>Born</th></tr>
+    <tr><th>Name</th><th>Email</th><th>Emergency contact</th><th>Born</th></tr>
   </thead>
   <tbody>
     {% for m in memberships %}
       <tr>
         <td><a href="{% url 'organizer:swimmer' group.id m.swimmer.id %}">{{ m.swimmer.last_name }}, {{ m.swimmer.first_name }}</a>{% if m.swimmer.only_my_groups %} <span class="muted" title="Hidden from other groups">(only my groups)</span>{% endif %}</td>
-        <td>{{ m.group_swimmer_id }}</td>
         <td>{{ m.swimmer.email }}</td>
         <td>{{ m.swimmer.emergency_contact_name }} · {{ m.swimmer.emergency_contact_phone }}</td>
         <td>{% if m.swimmer.birth_year %}{% if m.swimmer.birth_month %}{{ m.swimmer.birth_month }}/{% endif %}{{ m.swimmer.birth_year }}{% endif %}</td>
       </tr>
     {% empty %}
-      <tr><td colspan="5" class="muted">{% if query %}No swimmers match "{{ query }}".{% else %}No swimmers yet.{% endif %}</td></tr>
+      <tr><td colspan="4" class="muted">{% if query %}No swimmers match "{{ query }}".{% else %}No swimmers yet.{% endif %}</td></tr>
     {% endfor %}
   </tbody>
 </table>

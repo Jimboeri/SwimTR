@@ -32,7 +32,6 @@ def _form(**overrides):
         "emergency_contact_phone": "000 000 0456",
         "birth_month": "",
         "birth_year": "",
-        "group_swimmer_id": "",
         "notes": "",
     }
     data.update(overrides)
@@ -44,7 +43,7 @@ def _form(**overrides):
 
 def test_list_shows_the_groups_swimmers_only(client, org, group_a, group_b, make_swimmer, join):
     mine = make_swimmer("Alice", "Mine")
-    join(mine, group_a, group_swimmer_id="A7")
+    join(mine, group_a)
     theirs = make_swimmer("Bob", "Theirs")
     join(theirs, group_b)
     client.force_login(org)
@@ -53,21 +52,18 @@ def test_list_shows_the_groups_swimmers_only(client, org, group_a, group_b, make
 
     text = response.content.decode()
     assert "Mine, Alice" in text
-    assert "A7" in text
     assert "Theirs" not in text
     assert response.context["total"] == 1
 
 
-def test_list_filter_by_name_or_group_id(client, org, group_a, make_swimmer, join):
-    join(make_swimmer("Alice", "Mine"), group_a, group_swimmer_id="A7")
+def test_list_filter_by_name(client, org, group_a, make_swimmer, join):
+    join(make_swimmer("Alice", "Mine"), group_a)
     join(make_swimmer("Carol", "Other"), group_a)
     client.force_login(org)
 
-    by_name = client.get(_url("group_swimmers", group_a, q="ali"))
-    by_id = client.get(_url("group_swimmers", group_a, q="a7"))
+    response = client.get(_url("group_swimmers", group_a, q="ali"))
 
-    assert [m.swimmer.first_name for m in by_name.context["memberships"]] == ["Alice"]
-    assert [m.swimmer.first_name for m in by_id.context["memberships"]] == ["Alice"]
+    assert [m.swimmer.first_name for m in response.context["memberships"]] == ["Alice"]
 
 
 def test_req_sec_02_other_groups_swimmer_pages_not_found(client, make_organizer, group_a, group_b):
@@ -103,8 +99,7 @@ def test_add_with_optional_fields(client, org, group_a):
         _form(
             birth_month="3",
             birth_year="1990",
-            group_swimmer_id=" A12 ",
-            notes="Prefers the short course.",
+            notes=" Prefers the short course. ",
             only_my_groups="on",
         ),
     )
@@ -112,7 +107,7 @@ def test_add_with_optional_fields(client, org, group_a):
     swimmer = Swimmer.objects.get()
     assert (swimmer.birth_month, swimmer.birth_year, swimmer.only_my_groups) == (3, 1990, True)
     membership = GroupMembership.objects.get()
-    assert (membership.group_swimmer_id, membership.notes) == ("A12", "Prefers the short course.")
+    assert membership.notes == "Prefers the short course."
 
 
 @pytest.mark.parametrize(
@@ -136,16 +131,6 @@ def test_birth_month_needs_a_year(client, org, group_a):
     assert response.status_code == 200
     assert response.context["form"].errors
     assert not Swimmer.objects.exists()
-
-
-def test_group_swimmer_id_must_be_unique_in_the_group(client, org, group_a, make_swimmer, join):
-    join(make_swimmer("Alice", "Mine"), group_a, group_swimmer_id="A7")
-    client.force_login(org)
-
-    response = client.post(_url("swimmer_add", group_a), _form(group_swimmer_id="A7"))
-
-    assert response.context["form"].errors["group_swimmer_id"]
-    assert Swimmer.objects.count() == 1
 
 
 # --- Match check (REQ-REG-13) -----------------------------------------------------
@@ -193,18 +178,14 @@ def test_req_reg_13_use_existing_adds_membership(client, org, group_a, existing)
 
     response = client.post(
         _url("swimmer_add_existing", group_a),
-        {**_form(group_swimmer_id="A9", notes="Joined from match"), "swimmer_id": existing.pk},
+        {**_form(notes="Joined from match"), "swimmer_id": existing.pk},
     )
 
     assert response.url == _url("group_swimmers", group_a)
     assert Swimmer.objects.count() == 1
     membership = GroupMembership.objects.get(group=group_a)
     assert membership.swimmer == existing
-    assert (membership.group_swimmer_id, membership.notes, membership.added_by) == (
-        "A9",
-        "Joined from match",
-        org,
-    )
+    assert (membership.notes, membership.added_by) == ("Joined from match", org)
 
 
 def test_req_reg_13_create_new_anyway(client, org, group_a, existing):
@@ -227,17 +208,17 @@ def test_match_already_in_group_is_marked(client, org, group_a, existing, join):
 
 
 def test_using_a_swimmer_already_in_the_group_changes_nothing(client, org, group_a, existing, join):
-    join(existing, group_a, group_swimmer_id="A1")
+    join(existing, group_a, notes="Old note")
     client.force_login(org)
 
     response = client.post(
         _url("swimmer_add_existing", group_a),
-        {**_form(group_swimmer_id="A2"), "swimmer_id": existing.pk},
+        {**_form(notes="New note"), "swimmer_id": existing.pk},
         follow=True,
     )
 
     assert "already in" in response.content.decode()
-    assert GroupMembership.objects.get(group=group_a).group_swimmer_id == "A1"
+    assert GroupMembership.objects.get(group=group_a).notes == "Old note"
 
 
 # --- Only my groups (REQ-REG-17) --------------------------------------------------
