@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}{{ swimmer.full_name }} · {{ group.name }}{% endblock %}
+{% block content %}
+<p><a href="{% url 'organizer:group_swimmers' group.id %}">← Swimmers</a></p>
+<h1>{{ swimmer.full_name }}</h1>
+<p class="row-actions">
+  <a class="button" href="{% url 'organizer:swimmer_edit' group.id swimmer.id %}">Edit</a>
+  <span class="muted">SwimTR ID {{ swimmer.id }}</span>
+</p>
+
+<section class="card">
+  <h2>Shared details</h2>
+  <p class="muted">Shared with every group this swimmer swims with.</p>
+  <table class="table">
+    <tr><th>Email</th><td>{{ swimmer.email }}</td></tr>
+    <tr><th>Emergency contact</th><td>{{ swimmer.emergency_contact_name }} · {{ swimmer.emergency_contact_phone }}</td></tr>
+    <tr><th>Born</th><td>{% if swimmer.birth_year %}{% if swimmer.birth_month %}{{ swimmer.birth_month }}/{% endif %}{{ swimmer.birth_year }}{% else %}<span class="muted">Not recorded</span>{% endif %}</td></tr>
+    <tr><th>Only my groups</th><td>{% if swimmer.only_my_groups %}Yes, hidden from other groups' search{% else %}No{% endif %}</td></tr>
+  </table>
+</section>
+
+<section class="card">
+  <h2>{{ group.name }}</h2>
+  <table class="table">
+    <tr><th>Group swimmer ID</th><td>{{ membership.group_swimmer_id|default:"—" }}</td></tr>
+    <tr><th>Notes</th><td>{{ membership.notes|linebreaksbr|default:"—" }}</td></tr>
+  </table>
+</section>
+
+<section class="card">
+  <h2>Personal bands</h2>
+  {% if bands %}
+    <table class="table">
+      <thead><tr><th>Label</th><th>Issued by</th><th>Status</th></tr></thead>
+      <tbody>
+        {% for band in bands %}
+          <tr><td>{{ band }}</td><td>{{ band.issuing_group.name }}</td><td>{{ band.get_status_display }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p class="muted">No personal bands.</p>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>Change history</h2>
+  {% if changes %}
+    <table class="table">
+      <thead><tr><th>When</th><th>Field</th><th>From</th><th>To</th><th>By</th></tr></thead>
+      <tbody>
+        {% for row in changes %}
+          <tr>
+            <td>{{ row.change.changed_at|date:"j M Y H:i" }}</td>
+            <td>{{ row.label }}</td>
+            <td>{{ row.change.old_value|default:"—" }}</td>
+            <td>{{ row.change.new_value|default:"—" }}</td>
+            <td>{{ row.change.changed_by|default:"—" }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p class="muted">No changes since the swimmer was added.</p>
+  {% endif %}
+</section>
+{% endblock %}
