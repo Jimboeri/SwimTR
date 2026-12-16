@@ -2,6 +2,7 @@ from django import forms
 from django.contrib.auth import get_user_model
 from django.contrib.auth.forms import PasswordResetForm, UserCreationForm
 
+from events.models import Event
 from notifications.email import send_email
 from registry.models import AccessRequest, GroupMembership, Swimmer
 from registry.services import SHARED_FIELDS
@@ -174,3 +175,40 @@ class GroupFieldsForm(forms.ModelForm):
 
     def clean_notes(self):
         return self.cleaned_data["notes"].strip()
+
+
+class EventForm(forms.ModelForm):
+    """Set up a Draft event (spec §6.1): name, date, location (site) and mode."""
+
+    # Each mode with what it means; no blank option. Tag-in required is the default
+    # because it never counts anyone as in the water who hasn't tagged in.
+    MODE_CHOICES = [
+        (
+            Event.Mode.SINGLE_TAG_IN,
+            "Single-leg, tag-in required: swimmers count as in the water once they tag in.",
+        ),
+        (
+            Event.Mode.SINGLE_AUTO,
+            "Single-leg, mass start: the swim starts when staff press Start on the phone "
+            "app or an organizer clicks Start on the event page. Every active swimmer is "
+            "then in the water.",
+        ),
+        (
+            Event.Mode.MULTI_LEG,
+            "Multi-leg: several phases; swimmers tag in and out for each one they swim.",
+        ),
+    ]
+
+    mode = forms.ChoiceField(
+        choices=MODE_CHOICES, initial=Event.Mode.SINGLE_TAG_IN, widget=forms.RadioSelect
+    )
+
+    class Meta:
+        model = Event
+        fields = ["name", "date", "site", "mode"]
+        widgets = {
+            "date": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+        }
+        help_texts = {
+            "site": "Where the swim is. Starts as your group's usual location.",
+        }

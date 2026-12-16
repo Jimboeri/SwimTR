@@ -15,6 +15,7 @@ from django.urls import reverse
 from django.views.decorators.http import require_http_methods, require_POST
 
 from events.models import Event
+from events.services import InvalidTransition, open_event, start_event, start_next_phase
 from events.visibility import events_for_user
 from registry.access_requests import notify_access_request
 from registry.invites import InviteNotUsable, accept_invite, cancel_invite, find_invite
@@ -36,6 +37,7 @@ from .forms import (
     AccessRequestForm,
     AddEmailForm,
     CoOrganizerInviteForm,
+    EventForm,
     GroupFieldsForm,
     NewSwimmerForm,
     OrganizerSignupForm,
@@ -383,3 +385,91 @@ def swimmer_edit(request, group_id: int, swimmer_id: int):
         "group_form": group_form,
     }
     return render(request, "organizer/swimmer_edit.html", context)
+
+
+# --- Event setup (P4-04) --------------------------------------------------------
+
+
+def _my_event(request, event_id: int) -> Event:
+    """The event, if it belongs to one of the user's groups; otherwise 404."""
+    return get_object_or_404(events_for_user(request.user).select_related("group"), pk=event_id)
+
+
+@login_required
+@require_http_methods(["GET", "POST"])
+def event_add(request, group_id: int):
+    """Create a Draft event (spec §6.1). The site starts as the group's usual site."""
+    group = _my_group(request, group_id)
+    form = EventForm(request.POST or None, initial={"site": group.default_site})
+    if request.method == "POST" and form.is_valid():
+        event = form.save(commit=False)
+        event.group = group
+        event.created_by = request.user
+        event.save()
+        messages.success(request, f"{event.name} created as a draft.")
+        return redirect("organizer:event", event_id=event.pk)
+    return render(request, "organizer/event_form.html", {"group": group, "form": form})
+
+
+@login_required
+@require_http_methods(["GET", "POST"])
+def event_edit(request, event_id: int):
+    """Edit an event's setup, only while it is a Draft (REQ-EVT-04)."""
+    event = _my_event(request, event_id)
+    if event.state != Event.State.DRAFT:
+        messages.error(request, "Only a draft event can be edited.")
+        return redirect("organizer:event", event_id=event.pk)
+    form = EventForm(request.POST or None, instance=event)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        messages.success(request, f"{event.name} saved.")
+        return redirect("organizer:event", event_id=event.pk)
+    context = {"group": event.group, "event": event, "form": form}
+    return render(request, "organizer/event_form.html", context)
+
+
+def _transition(request, event_id: int, action, done: str):
+    event = _my_event(request, event_id)
+    try:
+        action(event)
+    except InvalidTransition as exc:
+        messages.error(request, exc.messages[0])
+    else:
+        messages.success(request, done)
+    return redirect("organizer:event", event_id=event.pk)
+
+
+@login_required
+@require_POST
+def event_open(request, event_id: int):
+    """Draft → Open: devices can pair (REQ-EVT-05). One live event per group (REQ-EVT-07)."""
+    return _transition(
+        request,
+        event_id,
+        lambda e: open_event(e, request.user),
+        "Event opened. Phones can now pair.",
+    )
+
+
+@login_required
+@require_POST
+def event_start(request, event_id: int):
+    """Open → Running (REQ-EVT-06)."""
+    return _transition(request, event_id, lambda e: start_event(e, request.user), "Event started.")
+
+
+@login_required
+@require_POST
+def event_next_phase(request, event_id: int):
+    """Start the next phase of a multi-leg event (REQ-EVT-06). The phase number shown
+    on the page is sent, so a double press or another phone can't skip a phase."""
+    try:
+        expected = int(request.POST.get("expected_phase", ""))
+    except ValueError:
+        expected = None
+    return _transition(
+        request,
+        event_id,
+        lambda e: start_next_phase(e, request.user, expected_phase=expected),
+        "Next phase started.",
+    )

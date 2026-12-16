@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}{% if event %}Edit {{ event.name }}{% else %}New event · {{ group.name }}{% endif %}{% endblock %}
+{% block content %}
+{% if event %}
+  <p><a href="{% url 'organizer:event' event.id %}">← {{ event.name }}</a></p>
+  <h1>Edit {{ event.name }}</h1>
+{% else %}
+  <p><a href="{% url 'organizer:group' group.id %}">← {{ group.name }}</a></p>
+  <h1>New event for {{ group.name }}</h1>
+  <p class="muted">The event starts as a draft. You can change it until you open it.</p>
+{% endif %}
+<form method="post" class="stack">
+  {% csrf_token %}
+  {% for field in form %}
+    {% if field.name == "mode" %}
+      <fieldset>
+        <legend>{{ field.label }} *</legend>
+        {{ field }}
+        {% if field.help_text %}<span class="muted help">{{ field.help_text }}</span>{% endif %}
+        {% for error in field.errors %}<span class="error">{{ error }}</span>{% endfor %}
+      </fieldset>
+    {% else %}
+      <label>{{ field.label }}{% if field.field.required %} *{% endif %} {{ field }}
+        {% if field.help_text %}<span class="muted help">{{ field.help_text }}</span>{% endif %}
+        {% for error in field.errors %}<span class="error">{{ error }}</span>{% endfor %}
+      </label>
+    {% endif %}
+  {% endfor %}
+  <button type="submit">{% if event %}Save{% else %}Create event{% endif %}</button>
+</form>
+{% endblock %}

@@ -1,4 +1,4 @@
-"""Status engine part 2 (spec §8.2, §8.4): duplicates, auto-start, collection,
+"""Status engine part 2 (spec §8.2, §8.4): duplicates, mass start, collection,
 skipped phases. Pure function tests, no database."""
 
 import datetime
@@ -97,7 +97,7 @@ def test_req_sta_11_duplicates_are_reported_not_discarded():
     assert [f.scan_id for f in result.flags] == [1]  # the anomaly itself still flagged
 
 
-# --- REQ-STA-08 auto-start --------------------------------------------------------
+# --- REQ-STA-08 mass start ------------------------------------------------------
 
 
 def test_req_sta_08_auto_start_puts_not_expected_swimmer_in_the_water():
@@ -117,7 +117,7 @@ def test_req_sta_08_tag_in_before_auto_start_is_not_doubled():
 
 
 def test_req_sta_08_optional_tag_in_after_auto_start_is_not_an_anomaly():
-    # REQ-EVT-02: tag-in is optional in auto-start mode.
+    # REQ-EVT-02: tag-in is optional in mass start mode.
     result = compute_status([Scan(1, "in", at(60))], auto_start_at=at(0))
     assert (result.status, result.needs_review) == (IN_WATER, False)
 

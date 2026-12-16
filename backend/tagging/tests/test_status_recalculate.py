@@ -130,7 +130,7 @@ def test_status_is_reproducible_from_history(setup):
     assert recalculate_entry(entry) == first
 
 
-# --- P2-07: auto-start and duplicate window through the database ------------------
+# --- P2-07: mass start and duplicate window through the database ------------------
 
 
 def test_req_sta_08_starting_an_auto_start_event_puts_active_entries_in_water(

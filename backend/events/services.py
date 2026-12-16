@@ -57,7 +57,7 @@ def open_event(event: Event, user) -> Event:
 @transaction.atomic
 def start_event(event: Event, user, device=None) -> Event:
     """Open → Running (REQ-EVT-06). A multi-leg event starts phase 1.
-    An auto-start event puts every active entry in the water (REQ-STA-08).
+    A mass start event puts every active entry in the water (REQ-STA-08).
     From a phone, user is None and device records who did it (REQ-ROL-04).
     """
     event = _lock(event)
