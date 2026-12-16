@@ -38,6 +38,22 @@ urlpatterns = [
     path("groups/<int:group_id>/events/add/", views.event_add, name="event_add"),
     path("events/<int:event_id>/", views.event_detail, name="event"),
     path("events/<int:event_id>/edit/", views.event_edit, name="event_edit"),
+    path("events/<int:event_id>/swimmers/", views.event_swimmers, name="event_swimmers"),
+    path(
+        "events/<int:event_id>/swimmers/add/",
+        views.event_swimmers_add,
+        name="event_swimmers_add",
+    ),
+    path(
+        "events/<int:event_id>/swimmers/copy/",
+        views.event_swimmers_copy,
+        name="event_swimmers_copy",
+    ),
+    path(
+        "events/<int:event_id>/entries/<int:entry_id>/active/",
+        views.event_entry_active,
+        name="event_entry_active",
+    ),
     path("events/<int:event_id>/open/", views.event_open, name="event_open"),
     path("events/<int:event_id>/start/", views.event_start, name="event_start"),
     path("events/<int:event_id>/next-phase/", views.event_next_phase, name="event_next_phase"),

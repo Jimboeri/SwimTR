@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}Swimmers · {{ event.name }}{% endblock %}
+{% block content %}
+<p><a href="{% url 'organizer:event' event.id %}">← {{ event.name }}</a></p>
+<h1>Swimmers in {{ event.name }}</h1>
+<p class="muted">
+  {{ entries|length }} entered ·
+  <span class="state state-{{ event.state }}">{{ event.get_state_display }}</span>
+  {% if event.state == State.RUNNING %}· Swimmers added now go on the phones at their next sync.{% endif %}
+</p>
+{% if not can_change %}<p class="muted">The event is closed: its swimmers can't change.</p>{% endif %}
+
+<table class="table">
+  <thead><tr><th>Name</th><th>Status</th><th>Started?</th></tr></thead>
+  <tbody>
+    {% for entry in entries %}
+      <tr>
+        <td>{{ entry.swimmer.last_name }}, {{ entry.swimmer.first_name }}</td>
+        <td>{{ entry.get_status_display }}{% if entry.needs_review %} · <strong>needs review</strong>{% endif %}</td>
+        <td>
+          {% if entry.active %}Active{% else %}<span class="muted">Did not start</span>{% endif %}
+          {% if can_change %}
+            <form method="post" action="{% url 'organizer:event_entry_active' event.id entry.id %}" class="inline">
+              {% csrf_token %}
+              {% if entry.active %}
+                <input type="hidden" name="active" value="0">
+                <button type="submit" class="link"{% if event.state == State.RUNNING %} onclick="return confirm('Mark {{ entry.swimmer.full_name|escapejs }} as did not start? Only do this if you are sure they are not in the water.')"{% endif %}>Mark did not start</button>
+              {% else %}
+                <input type="hidden" name="active" value="1">
+                <button type="submit" class="link">Mark active</button>
+              {% endif %}
+            </form>
+          {% endif %}
+        </td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="3" class="muted">No swimmers entered yet.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+{% if can_change %}
+  {% if previous %}
+    <section class="card">
+      <h2>Copy from a previous event</h2>
+      <form method="post" action="{% url 'organizer:event_swimmers_copy' event.id %}" class="row-actions">
+        {% csrf_token %}
+        <select name="source" aria-label="Previous event">
+          {% for p in previous %}<option value="{{ p.id }}">{{ p.name }} ({{ p.date }})</option>{% endfor %}
+        </select>
+        <button type="submit">Copy swimmers</button>
+      </form>
+      <p class="muted">Adds everyone from that event who is still in {{ event.group.name }}. Swimmers already entered are skipped.</p>
+    </section>
+  {% endif %}
+
+  <section class="card">
+    <h2>Add {{ event.group.name }} swimmers</h2>
+    {% if not_entered %}
+      <form method="post" action="{% url 'organizer:event_swimmers_add' event.id %}" class="stack">
+        {% csrf_token %}
+        {% for swimmer in not_entered %}
+          <label class="check"><input type="checkbox" name="swimmer" value="{{ swimmer.id }}"> {{ swimmer.last_name }}, {{ swimmer.first_name }}</label>
+        {% endfor %}
+        <button type="submit">Add ticked swimmers</button>
+      </form>
+    {% else %}
+      <p class="muted">Every swimmer in {{ event.group.name }} is entered. <a href="{% url 'organizer:swimmer_add' event.group.id %}">Add a new swimmer to the group</a> first.</p>
+    {% endif %}
+  </section>
+{% endif %}
+{% endblock %}

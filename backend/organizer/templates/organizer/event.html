@@ -34,5 +34,6 @@
     {% endwith %}
   {% endif %}
 </div>
-<p class="muted">Swimmers, bands and the live dashboard come in later cards.</p>
+<p><a class="button" href="{% url 'organizer:event_swimmers' event.id %}">Swimmers ({{ event.entries.count }})</a></p>
+<p class="muted">Bands and the live dashboard come in later cards.</p>
 {% endblock %}

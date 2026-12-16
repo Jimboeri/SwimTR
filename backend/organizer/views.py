@@ -14,6 +14,13 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_http_methods, require_POST
 
+from events.entries import (
+    EntryChangeRefused,
+    add_swimmers,
+    copy_from_event,
+    previous_events,
+    set_active,
+)
 from events.models import Event
 from events.services import InvalidTransition, open_event, start_event, start_next_phase
 from events.visibility import events_for_user
@@ -473,3 +480,92 @@ def event_next_phase(request, event_id: int):
         lambda e: start_next_phase(e, request.user, expected_phase=expected),
         "Next phase started.",
     )
+
+
+# --- Event swimmers (P4-05) -----------------------------------------------------
+
+
+@login_required
+def event_swimmers(request, event_id: int):
+    """Who is entered in the event, the group's swimmers not yet entered, and copying
+    from a previous event (REQ-REG-03/08/09)."""
+    event = _my_event(request, event_id)
+    entries = event.entries.select_related("swimmer").order_by(
+        "swimmer__last_name", "swimmer__first_name", "swimmer_id"
+    )
+    not_entered = event.group.swimmers.exclude(entries__event=event).order_by(
+        "last_name", "first_name", "id"
+    )
+    context = {
+        "event": event,
+        "State": Event.State,
+        "entries": entries,
+        "not_entered": not_entered,
+        "previous": previous_events(event),
+        "can_change": event.state != Event.State.CLOSED,
+    }
+    return render(request, "organizer/event_swimmers.html", context)
+
+
+def _entries_changed(request, event, change) -> None:
+    try:
+        change()
+    except EntryChangeRefused as exc:
+        messages.error(request, exc.messages[0])
+
+
+def _added_message(request, entries) -> None:
+    n = len(entries)
+    if n:
+        messages.success(request, f"{n} swimmer{'s' if n != 1 else ''} added.")
+    else:
+        messages.info(request, "No swimmers added: they were already entered.")
+
+
+@login_required
+@require_POST
+def event_swimmers_add(request, event_id: int):
+    """Enter the ticked swimmers (REQ-REG-09: allowed while running)."""
+    event = _my_event(request, event_id)
+    ids = [i for i in request.POST.getlist("swimmer") if i.isdigit()]
+    if not ids:
+        messages.error(request, "Tick at least one swimmer to add.")
+    else:
+        swimmers = Swimmer.objects.filter(pk__in=ids)
+        _entries_changed(
+            request,
+            event,
+            lambda: _added_message(request, add_swimmers(request.user, event, swimmers)),
+        )
+    return redirect("organizer:event_swimmers", event_id=event.pk)
+
+
+@login_required
+@require_POST
+def event_swimmers_copy(request, event_id: int):
+    """Copy everyone from a previous event, only on this explicit request (REQ-REG-03)."""
+    event = _my_event(request, event_id)
+    source = get_object_or_404(previous_events(event), pk=request.POST.get("source") or 0)
+    _entries_changed(
+        request,
+        event,
+        lambda: _added_message(request, copy_from_event(request.user, event, source)),
+    )
+    return redirect("organizer:event_swimmers", event_id=event.pk)
+
+
+@login_required
+@require_POST
+def event_entry_active(request, event_id: int, entry_id: int):
+    """Mark an entry active or inactive (did not start, REQ-REG-08)."""
+    event = _my_event(request, event_id)
+    entry = get_object_or_404(event.entries.select_related("swimmer"), pk=entry_id)
+    active = request.POST.get("active") == "1"
+
+    def change():
+        set_active(request.user, entry, active)
+        state = "active" if active else "inactive (did not start)"
+        messages.success(request, f"{entry.swimmer.full_name} marked {state}.")
+
+    _entries_changed(request, event, change)
+    return redirect("organizer:event_swimmers", event_id=event.pk)

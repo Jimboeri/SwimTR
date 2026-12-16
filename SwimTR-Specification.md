@@ -235,7 +235,7 @@ Each entry has a **status** and a separate **needs-review flag**:
 
 | Status | Meaning |
 |---|---|
-| Not expected | Registered, not currently expected in the water |
+| Waiting to start | Registered, not currently expected in the water |
 | In the water | Tagged in, or in the water from a mass start and not yet tagged out |
 | Out | Tagged out |
 
@@ -247,22 +247,22 @@ A *duplicate read* is a scan for the same swimmer (by any of their bands) whose 
 
 | Current status | Scan | New status | Review flag? | Rule |
 |---|---|---|---|---|
-| Not expected | Tag-in | In the water | — | REQ-STA-01 |
-| Not expected | Tag-out | Out | **Yes** — tag-out without tag-in | REQ-STA-02 |
+| Waiting to start | Tag-in | In the water | — | REQ-STA-01 |
+| Waiting to start | Tag-out | Out | **Yes** — tag-out without tag-in | REQ-STA-02 |
 | In the water | Tag-in | In the water | **Yes** — repeated tag-in | REQ-STA-03 |
 | In the water | Tag-out | Out | — | REQ-STA-04 |
 | Out | Tag-out | Out | **Yes** — repeated tag-out (possible missed tag-in) | REQ-STA-05 |
 | Out | Tag-in (multi-leg) | In the water | — normal next phase | REQ-STA-06 |
 | Out | Tag-in (single-leg) | In the water | **Yes** — re-entry after finishing | REQ-STA-07 |
 
-- **REQ-STA-08** On event start in mass start mode, all active *Not expected* entries become *In the water*.
+- **REQ-STA-08** On event start in mass start mode, all active *Waiting to start* entries become *In the water*.
 - **REQ-STA-09** A swimmer who doesn't tag in for a multi-leg phase stays *Out* (they skipped it) and is shown as "not swimming this phase".
 - **REQ-STA-10** When scans from several devices arrive out of order, status is recalculated from the full TagEvent history in device-time order. The status shown is always reproducible from the history.
 - **REQ-STA-11** All anomalies, including the scenario "forgot to tag in, then tagged out twice", keep every scan; nothing is discarded.
 
 ### 8.3 Confirmed safe
 
-An entry is **confirmed safe** only when its status is *Out* or *Not expected* **and** it has no review flag.
+An entry is **confirmed safe** only when its status is *Out* or *Waiting to start* **and** it has no review flag.
 Everything else — *In the water*, or any flagged entry — is **not confirmed safe**.
 This is the number the dashboard leads with and the number checked at close.
 
@@ -282,7 +282,7 @@ This is the number the dashboard leads with and the number checked at close.
 
 ## 10. Live dashboard
 
-- **REQ-MON-01** The dashboard leads with **Not confirmed safe: N**, large and colour-coded, then: registered, in the water, out, not expected, flagged, unknown-band scans.
+- **REQ-MON-01** The dashboard leads with **Not confirmed safe: N**, large and colour-coded, then: registered, in the water, out, waiting to start, flagged, unknown-band scans.
 - **REQ-MON-02** It lists not-confirmed-safe swimmers first, with name, swimmer ID, wristband label, time in the water, and emergency contact (organizer only).
 - **REQ-MON-03** The dashboard refreshes at least every 10 seconds without a manual reload.
 - **REQ-MON-04** For multi-leg events it shows the current phase and who has not tagged in for it.
