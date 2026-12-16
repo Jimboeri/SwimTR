@@ -118,7 +118,28 @@ class CoOrganizerInviteForm(forms.Form):
     )
 
 
-class NewSwimmerForm(forms.ModelForm):
+class SwimmerSectionsMixin:
+    """Show swimmer fields under headings, so the emergency contact's details can't be
+    mistaken for the swimmer's (P4-02d)."""
+
+    SECTIONS = [
+        ("Swimmer", ["first_name", "last_name", "email", "birth_month", "birth_year"]),
+        ("Emergency contact", ["emergency_contact_name", "emergency_contact_phone"]),
+        ("Privacy", ["only_my_groups"]),
+        ("Your group only", ["notes"]),
+    ]
+
+    def sections(self) -> list[tuple[str, list]]:
+        """(heading, bound fields) for the sections this form has fields in."""
+        result = []
+        for heading, names in self.SECTIONS:
+            fields = [self[name] for name in names if name in self.fields]
+            if fields:
+                result.append((heading, fields))
+        return result
+
+
+class NewSwimmerForm(SwimmerSectionsMixin, forms.ModelForm):
     """Add a swimmer to a group (REQ-REG-01): name, email and emergency contact
     required; the rest optional. The group's notes aren't shared."""
 
@@ -138,8 +159,8 @@ class NewSwimmerForm(forms.ModelForm):
         }
         help_texts = {
             "only_my_groups": "Tick if the swimmer asks not to be found by other groups.",
-            "birth_month": "Optional, 1 to 12. Needs the year too.",
-            "birth_year": "Optional.",
+            "birth_month": "The swimmer's. Optional, 1 to 12. Needs the year too.",
+            "birth_year": "The swimmer's. Optional.",
         }
 
     def __init__(self, *args, group, **kwargs):
@@ -150,7 +171,7 @@ class NewSwimmerForm(forms.ModelForm):
         return {field: self.cleaned_data[field] for field in SHARED_FIELDS}
 
 
-class SwimmerDetailsForm(forms.ModelForm):
+class SwimmerDetailsForm(SwimmerSectionsMixin, forms.ModelForm):
     """The shared details any of the swimmer's groups may edit (REQ-REG-14/17).
     Saved through registry.services.update_swimmer_details, which records each change."""
 

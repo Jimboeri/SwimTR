@@ -1,13 +1,11 @@
-{% for field in form %}
-  {% if field.name == "only_my_groups" %}
-    <label class="check">{{ field }} {{ field.label }}
-      <span class="muted help">{{ field.help_text }}</span>
-    </label>
-  {% else %}
-    <label>{{ field.label }}{% if field.field.required %} *{% endif %} {{ field }}
-      {% if field.help_text %}<span class="muted help">{{ field.help_text }}</span>{% endif %}
-      {% for error in field.errors %}<span class="error">{{ error }}</span>{% endfor %}
-    </label>
-  {% endif %}
-{% endfor %}
 {% for error in form.non_field_errors %}<p class="error">{{ error }}</p>{% endfor %}
+{% if form.sections %}
+  {% for heading, fields in form.sections %}
+    <fieldset class="stack section">
+      <legend>{{ heading }}</legend>
+      {% for field in fields %}{% include "organizer/_field.html" %}{% endfor %}
+    </fieldset>
+  {% endfor %}
+{% else %}
+  {% for field in form %}{% include "organizer/_field.html" %}{% endfor %}
+{% endif %}
