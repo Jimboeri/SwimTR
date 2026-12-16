@@ -120,12 +120,12 @@ class Phase(models.Model):
 class EventEntry(models.Model):
     """A swimmer entered in one event."""
 
-    # §8.3: confirmed safe only when Out or Not expected AND not flagged. Everything
+    # §8.3: confirmed safe only when Out or Waiting to start AND not flagged. Everything
     # else (in the water, or any flag) is not confirmed safe. Use in queries.
     CONFIRMED_SAFE = Q(status__in=["out", "not_expected"], needs_review=False)
 
     class Status(models.TextChoices):
-        NOT_EXPECTED = "not_expected", "Not expected"
+        NOT_EXPECTED = "not_expected", "Waiting to start"
         IN_WATER = "in_water", "In the water"
         OUT = "out", "Out"
 

@@ -1,0 +1,81 @@
+"""Entering swimmers in an event (REQ-REG-03/08/09).
+
+Every change recalculates the entry's status, so a late arrival in a running mass
+start event is shown in the water straight away (REQ-STA-08, REQ-REG-09).
+"""
+
+from collections.abc import Iterable
+
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import transaction
+
+from registry.models import Swimmer
+from registry.visibility import can_manage_group
+
+from .models import Event, EventEntry
+
+
+class EntryChangeRefused(ValidationError):
+    pass
+
+
+def _check(user, event: Event) -> None:
+    if not can_manage_group(user, event.group):
+        raise PermissionDenied("Only organizers of this event's group can change its swimmers.")
+    if event.state == Event.State.CLOSED:
+        raise EntryChangeRefused("The event is closed: its swimmers can't change.", code="closed")
+
+
+def _recalculate(entry: EventEntry) -> None:
+    from tagging.status import recalculate_entry  # tagging depends on events
+
+    recalculate_entry(entry)
+
+
+@transaction.atomic
+def add_swimmers(user, event: Event, swimmers: Iterable[Swimmer]) -> list[EventEntry]:
+    """Enter swimmers of the event's group. Swimmers already entered, or not in the
+    group, are skipped. Returns the new entries."""
+    _check(user, event)
+    ids = {s.pk for s in swimmers}
+    members = event.group.swimmers.filter(pk__in=ids).exclude(entries__event=event)
+    created = []
+    for swimmer in members.order_by("last_name", "first_name", "id"):
+        entry = EventEntry.objects.create(event=event, swimmer=swimmer, added_by=user)
+        _recalculate(entry)
+        created.append(entry)
+    return created
+
+
+def previous_events(event: Event):
+    """Events of the same group that swimmers can be copied from (REQ-REG-03)."""
+    return (
+        Event.objects.filter(group=event.group, entries__isnull=False)
+        .exclude(pk=event.pk)
+        .distinct()
+        .order_by("-date", "-id")
+    )
+
+
+@transaction.atomic
+def copy_from_event(user, event: Event, source: Event) -> list[EventEntry]:
+    """Enter everyone from a previous event of the same group (REQ-REG-03). Only ever
+    run on the organizer's explicit request. Swimmers who have since left the group
+    are skipped."""
+    if source.group_id != event.group_id or source.pk == event.pk:
+        raise EntryChangeRefused("Copy from another event of the same group.", code="wrong_source")
+    swimmers = Swimmer.objects.filter(entries__event=source)
+    return add_swimmers(user, event, swimmers)
+
+
+@transaction.atomic
+def set_active(user, entry: EventEntry, active: bool) -> EventEntry:
+    """Mark an entry active or inactive (did not start, REQ-REG-08). An inactive entry
+    is left out of a mass start, but anyone tagged in stays not confirmed safe."""
+    _check(user, entry.event)
+    entry = EventEntry.objects.select_for_update().select_related("event__group").get(pk=entry.pk)
+    if entry.active != active:
+        entry.active = active
+        entry.save(update_fields=["active"])
+        _recalculate(entry)
+    return entry
