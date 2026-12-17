@@ -712,6 +712,12 @@ def band_detail(request, group_id: int, band_id: int):
         "Status": Wristband.Status,
         "swimmers": group.swimmers.order_by("last_name", "first_name", "id"),
         "changes": band.changes.select_related("old_swimmer", "new_swimmer", "changed_by"),
+        # REQ-WRB-10: the swimmer's other bands, to mark an old one lost; never blocking.
+        "other_bands": (
+            visible_personal_bands(request.user, band.allocated_swimmer).exclude(pk=band.pk)
+            if band.status == Wristband.Status.ALLOCATED
+            else []
+        ),
     }
     return render(request, "organizer/band.html", context)
 
@@ -743,3 +749,27 @@ def band_change(request, group_id: int, band_id: int):
     else:
         messages.success(request, done)
     return redirect("organizer:band", group_id=group.pk, band_id=band.pk)
+
+
+@login_required
+@require_POST
+def swimmer_band_lost(request, group_id: int, swimmer_id: int, band_id: int):
+    """Mark one of a swimmer's personal bands lost. Any of the swimmer's groups may,
+    whichever group issued it (REQ-WRB-12). Returns to the band page it came from, or
+    the swimmer page."""
+    membership = _my_membership(request, group_id, swimmer_id)
+    band = get_object_or_404(
+        membership.swimmer.personal_bands.select_related("issuing_group"), pk=band_id
+    )
+    try:
+        band_changes.mark_lost(request.user, band)
+    except PermissionDenied:
+        raise Http404 from None
+    except band_changes.BandChangeRefused as exc:
+        messages.error(request, exc.messages[0])
+    else:
+        messages.success(request, f"Band {band} ({band.issuing_group.name}) marked lost.")
+    back_band = request.POST.get("back_band", "")
+    if back_band.isdigit():
+        return redirect("organizer:band", group_id=group_id, band_id=int(back_band))
+    return redirect("organizer:swimmer", group_id=group_id, swimmer_id=swimmer_id)
