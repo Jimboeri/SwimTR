@@ -82,30 +82,50 @@ erDiagram
     SwimGroup }o--|{ Organizer : "has one or more"
     SwimGroup ||--o{ GroupMembership : has
     Swimmer ||--o{ GroupMembership : "swims with"
-    SwimGroup ||--o{ Wristband : owns
+    SwimGroup ||--o{ Wristband : issues
+    Swimmer |o--o{ Wristband : "personal band allocated to"
     SwimGroup ||--o{ Event : runs
     Event ||--o{ Phase : "has (multi-leg)"
     Event ||--o{ EventEntry : registers
     Swimmer ||--o{ EventEntry : "entered in"
-    Wristband ||--o{ EventEntry : "worn in"
+    Wristband |o--o{ EventEntry : "pool band handed out for"
     Event ||--o{ Device : "paired"
     Device ||--o{ TagEvent : records
     EventEntry ||--o{ TagEvent : "about"
     EventEntry ||--o{ Review : "resolved by"
+    EventEntry ||--o{ EntryActiveChange : "history"
+    Swimmer ||--o{ SwimmerChange : "history"
+    Wristband ||--o{ BandChange : "history"
+    SwimGroup ||--o{ OrganizerInvite : "invites"
+    SwimGroup ||--o{ OrganizerRemoval : "history"
 ```
+
+How a band identifies a swimmer at an event (§5.3):
+
+- **Personal band:** allocated to one swimmer (Wristband → Swimmer). It identifies them at every event they are entered in, with no per-event step (REQ-REG-06).
+- **Pool band:** handed out for one event, on that swimmer's entry (EventEntry → Wristband), until it is collected (REQ-WRB-03, REQ-REG-05).
+
+When a tag is scanned, SwimTR looks up both and resolves the tag UID to one entry; the TagEvent keeps the raw tag UID and that entry (REQ-REG-07).
 
 | Entity | Key fields | Notes |
 |---|---|---|
-| SwimGroup | name, default site | One club or organization |
+| SwimGroup | name, default location | One club or organization |
 | Organizer | user account, groups (many-to-many) | A group has one or more organizers (REQ-ROL-01) |
 | Swimmer | SwimTR swimmer ID, name, email, emergency contact name + phone, birth month/year (optional), "only my groups" flag (REQ-REG-17), personal bands (none, one or several — REQ-WRB-10) | **One shared record per person across all groups** (§5.1). Full date of birth is **not** collected |
 | GroupMembership | swimmer, group, group notes (optional), date added | Links a swimmer to each group they swim with. Notes are visible only to that group |
-| Wristband | issuing group, tag UID (unique), label printed on band, kind (personal / pool), allocated swimmer (personal only), status (REQ-WRB-08) | §5.3 |
-| Event | name, date, site, mode (single-leg tag-in required / single-leg mass start / multi-leg), state, created by, closed by | One QR code per event |
+| Wristband | issuing group, tag UID (unique), label printed on band (unique in the group), kind (personal / pool), allocated swimmer (personal only), status (REQ-WRB-08) | §5.3. A personal band is allocated to a swimmer here; a pool band is never allocated to a swimmer, only handed out on an EventEntry |
+| Event | name, date, location, mode (single-leg tag-in required / single-leg mass start / multi-leg), state, created by, closed by | One QR code per event |
 | Phase | number, start time, end time | Multi-leg only. Lightweight: no per-leg live tracking |
-| EventEntry | event, swimmer, pool band handed out (if any), band collected (time, by whom — pool bands), active flag, current status, needs-review flag | The swimmer *in this event* |
+| EventEntry | event, swimmer, pool band handed out (if any), band collected (time, by whom — pool bands), active flag, current status, needs-review flag, added by | The swimmer *in this event*. An uncollected pool band is on one entry only, across all events (REQ-WRB-04, enforced in the database) |
+| EntryActiveChange | entry, active (yes / did not start), previous status, reason, changed by, time | Append-only (also enforced in the database), REQ-REG-08 |
 | Device | event, device label, token (stored hashed), last sync time, clock offset, revoked | One per paired phone per event |
 | TagEvent | scan UUID, device, tag UID, resolved entry (nullable), action (in / out / collect), device time, server time, phase, outcome | Append-only (also enforced in the database). *Outcome* is how the tag resolved on arrival: matched, unknown band, or lost/retired band. Whether a scan was a duplicate or an anomaly depends on the order of all scans, so the status engine calculates it (§8) — it is not stored |
+| SwimmerChange | swimmer, field, old value, new value, changed by, time | Append-only history of shared details (REQ-REG-14) |
+| BandChange | band, change (added / allocated / taken back / kind / status / handed out / hand-out undone), old and new swimmer, old and new value, changed by, time | Append-only (also enforced in the database), REQ-WRB-12. For a pool band the swimmer is who it was handed to |
+| OrganizerInvite | group, one-time token (stored hashed), email (optional), created by, expires, accepted by / at, cancelled by / at | REQ-ROL-05/06 |
+| OrganizerRemoval | group, user, removed by, time | Someone stopped being an organizer (REQ-ROL-07) |
+| AccessRequest | name, email, phone (optional), group name and kind, message, status | Someone asking to become an organizer (REQ-ROL-10); not linked to a group until approved |
+| SentEmail | kind, recipients, subject, status, error type, sent by, time | What SwimTR emailed and whether it went; no message body is kept |
 | Review | entry, reviewer, previous status and review flag, new status, reason (required), time, post-close flag | Append-only correction record (also enforced in the database) |
 
 ## 5. Swimmers, wristbands and registration
@@ -146,7 +166,7 @@ Every wristband is owned by a group and is one of two kinds. A group can have bo
 - **REQ-WRB-02** A personal band is allocated to one swimmer. It stays allocated between events and works at the events of **any** group (REQ-REG-06).
 - **REQ-WRB-10** A swimmer can have any number of personal bands, issued by one or more groups. When a new one is issued, SwimTR lists the swimmer's existing bands (label and issuing group) so the organizer can mark an old one lost if it is a replacement, but it never blocks issuing another.
 - **REQ-WRB-11** A band always stays associated with the group that issued it, wherever it is used. Organizers of other groups the swimmer belongs to see the band's label and issuing group.
-- **REQ-WRB-12** Only the issuing group's organizers can reallocate a personal band, change its kind or retire it. Organizers of any group the swimmer belongs to can mark it lost (e.g. lost at their event). Every change to a band (added, allocated, taken back, kind, status) is recorded with who made it and when, and is never edited or deleted.
+- **REQ-WRB-12** Only the issuing group's organizers can reallocate a personal band, change its kind or retire it. Organizers of any group the swimmer belongs to can mark it lost (e.g. lost at their event). Every change to a band (added, allocated, taken back, kind, status, handed out, hand-out undone) is recorded with who made it and when, and is never edited or deleted.
 - **REQ-WRB-03** A pool band is assigned to a swimmer for one event only. The assignment ends when the band is collected or the event closes.
 - **REQ-WRB-04** A pool band handed out but not yet collected can't be assigned in another event.
 - **REQ-WRB-05** Bands collected after the swim are recorded by scanning them in the app's **Collect bands** mode (§7.2) or by ticking them off on the dashboard. A collected band goes back to *available*.
@@ -155,8 +175,8 @@ Every wristband is owned by a group and is one of two kinds. A group can have bo
 - **REQ-WRB-08** Band status is one of: *available*, *allocated* (personal), *handed out* (pool, in an event), *lost*, *retired*. A scan of a lost or retired band is treated as an unknown band (REQ-TAG-04) and shows its status to the organizer.
 - **REQ-WRB-13** The uncollected pool band list (REQ-WRB-07) shows each swimmer's email, with a link that opens a pre-filled message in the organizer's own email app and a way to copy all the addresses. SwimTR does not send email itself in the MVP (Q9).
 - **REQ-WRB-09** At close, uncollected pool bands are shown as a warning but don't block closing (they are an asset issue, not a safety issue).
-- **REQ-REG-05** A pool band is assigned to a swimmer for an event by scanning it or typing its label. A tag UID can identify only one entry per event. Handing out a pool band on the day is one scan on the registration screen.
-- **REQ-REG-06** **All** of a swimmer's personal bands (that aren't lost or retired) identify them in any event they are entered in, whichever group runs it — no per-event assignment is needed. A tap with any of them counts as that swimmer. The band stays owned by the group that issued it. If the swimmer is also given a pool band, that works too.
+- **REQ-REG-05** A pool band is assigned to a swimmer for an event by choosing it from a list of the group's available pool bands, or by scanning it or typing its label or tag UID. Bands must be registered to the group first (REQ-WRB-01). A tag UID can identify only one entry per event, and an entry holds at most one uncollected pool band. Handing out a pool band on the day is one scan on the registration screen. Only the event group's available pool bands can be handed out. A hand-out made by mistake can be undone until the band is first scanned in the event; after that the band must be collected (REQ-REG-07).
+- **REQ-REG-06** **All** of a swimmer's personal bands (that aren't lost or retired) identify them in any event they are entered in, whichever group runs it — no per-event assignment is needed. A tap with any of them counts as that swimmer. The band stays owned by the group that issued it. A swimmer with a personal band needs no pool band; one can still be handed out if they forgot their own, and then both work. The event's swimmer list shows swimmers who need a pool band first and those with their own band last.
 - **REQ-REG-07** Reassigning a band never changes historical TagEvents: each TagEvent stores both the raw tag UID and the entry it resolved to at scan time.
 
 ## 6. Event modes and lifecycle

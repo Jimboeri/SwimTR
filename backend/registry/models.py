@@ -242,6 +242,9 @@ class BandChange(models.Model):
         TAKEN_BACK = "taken_back", "Taken back"
         KIND = "kind", "Kind changed"
         STATUS = "status", "Status changed"
+        # Pool bands in an event (P4-06a); new_swimmer / old_swimmer is who had it.
+        HANDED_OUT = "handed_out", "Handed out"
+        HANDED_BACK = "handed_back", "Hand-out undone"
 
     band = models.ForeignKey(Wristband, on_delete=models.PROTECT, related_name="changes")
     change = models.CharField(max_length=12, choices=Change.choices)
