@@ -77,6 +77,7 @@ urlpatterns = [
         views.event_entry_did_not_start,
         name="event_entry_did_not_start",
     ),
+    path("events/<int:event_id>/register/", views.event_register, name="event_register"),
     path("events/<int:event_id>/pool-bands/", views.event_pool_bands, name="event_pool_bands"),
     path(
         "events/<int:event_id>/entries/<int:entry_id>/band/return/",

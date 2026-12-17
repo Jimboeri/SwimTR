@@ -26,6 +26,7 @@ from events.entries import (
     set_active,
 )
 from events.models import Event, EventEntry
+from events.onsite import register_on_site
 from events.pool_bands import (
     available_pool_bands,
     can_undo_hand_out,
@@ -703,6 +704,74 @@ def event_band_return(request, event_id: int, entry_id: int):
     except EntryChangeRefused as exc:
         messages.error(request, exc.messages[0])
     return redirect("organizer:event_pool_bands", event_id=event.pk)
+
+
+@login_required
+@require_http_methods(["GET", "POST"])
+def event_register(request, event_id: int):
+    """On-site registration: new or matched swimmer, entered in the event, with a pool
+    band, on one screen (REQ-REG-04). Matches show above the form (REQ-REG-13)."""
+    event = _my_event(request, event_id)
+    form = NewSwimmerForm(request.POST or None, group=event.group)
+    band_code = request.POST.get("band", "").strip()
+    band_id = request.POST.get("band_id", "")
+    band_id = int(band_id) if band_id.isdigit() else None
+    matches, members, error = [], set(), ""
+    can_register = event.state != Event.State.CLOSED
+
+    if request.method == "POST" and can_register:
+        swimmer = None
+        if request.POST.get("swimmer_id"):  # picked from the matches
+            swimmer = get_object_or_404(Swimmer, pk=request.POST["swimmer_id"])
+            form.is_valid()  # only to carry this group's notes over
+            ready = True
+        elif form.is_valid():
+            data = form.cleaned_data
+            if not request.POST.get("confirm_new"):
+                matches = possible_matches(
+                    request.user, data["first_name"], data["last_name"], data["email"]
+                )
+                members = set(
+                    event.entries.filter(
+                        swimmer_id__in=[m.swimmer_id for m in matches]
+                    ).values_list("swimmer_id", flat=True)
+                )
+            ready = not matches
+        else:
+            ready = False
+        if ready:
+            try:
+                entry, band = register_on_site(
+                    request.user,
+                    event,
+                    swimmer=swimmer,
+                    details=None if swimmer else form.details(),
+                    notes=(form.cleaned_data or {}).get("notes", ""),
+                    band_code=band_code,
+                    band_id=band_id,
+                )
+            except EntryChangeRefused as exc:
+                error = exc.messages[0]
+            except PermissionDenied:
+                raise Http404 from None
+            else:
+                done = f"{entry.swimmer.full_name} registered for {event.name}"
+                done += f" with pool band {band}." if band else ". No pool band handed out."
+                messages.success(request, done)
+                return redirect("organizer:event_register", event_id=event.pk)
+
+    context = {
+        "event": event,
+        "form": form,
+        "matches": matches,
+        "entered_ids": members,
+        "pool_bands": available_pool_bands(event.group),
+        "band_code": band_code,
+        "band_id": band_id,
+        "error": error,
+        "can_register": can_register,
+    }
+    return render(request, "organizer/event_register.html", context)
 
 
 @login_required

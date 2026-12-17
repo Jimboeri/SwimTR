@@ -9,6 +9,7 @@
   {% if event.state == State.RUNNING %}· Swimmers added now go on the phones at their next sync.{% endif %}
 </p>
 {% if not can_change %}<p class="muted">The event is closed: its swimmers can't change.</p>{% endif %}
+{% if can_change %}<p><a class="button" href="{% url 'organizer:event_register' event.id %}">Register on site</a></p>{% endif %}
 {% if can_change %}
   <p class="muted">
     Pool bands: {{ pool_bands|length }} available.
