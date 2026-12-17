@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}Pool bands · {{ event.name }}{% endblock %}
+{% block content %}
+<p><a href="{% url 'organizer:event' event.id %}">← {{ event.name }}</a></p>
+<h1>Pool bands not collected</h1>
+<p class="muted">
+  Bands handed out at {{ event.name }} that haven't come back. Collect them with the phone's Collect bands mode, or tick them off here.
+  You can do this after the event has closed too.
+</p>
+
+{% if entries %}
+  <table class="table">
+    <thead><tr><th>Band</th><th>Swimmer</th><th>Status</th><th>Email</th><th>Returned?</th></tr></thead>
+    <tbody>
+      {% for entry in entries %}
+        <tr>
+          <td><a href="{% url 'organizer:band' event.group_id entry.pool_band_id %}">{{ entry.pool_band.label|default:entry.pool_band.tag_uid }}</a></td>
+          <td>{{ entry.swimmer.last_name }}, {{ entry.swimmer.first_name }}</td>
+          <td>{{ entry.get_status_display }}{% if entry.needs_review %} · <strong>needs review</strong>{% endif %}</td>
+          <td><a href="{{ entry.mailto }}">{{ entry.swimmer.email }}</a></td>
+          <td class="row-actions">
+            {% if entry.is_confirmed_safe %}
+              <form method="post" action="{% url 'organizer:event_band_return' event.id entry.id %}" class="inline">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="collect">
+                <button type="submit">Collected</button>
+              </form>
+            {% else %}
+              <span class="muted">Resolve their status before ticking off.</span>
+            {% endif %}
+            <form method="post" action="{% url 'organizer:event_band_return' event.id entry.id %}" class="inline">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="lost">
+              <button type="submit" class="secondary" onclick="return confirm('Mark band {{ entry.pool_band.label|default:entry.pool_band.tag_uid|escapejs }} lost?')">Lost</button>
+            </form>
+          </td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <section class="card">
+    <h2>Email everyone</h2>
+    <p class="muted">Each email link opens a pre-filled message in your own email app. SwimTR doesn't send these itself. To write to everyone at once, copy the addresses into your email app.</p>
+    <textarea id="band-emails" rows="3" readonly aria-label="Email addresses">{{ emails }}</textarea>
+    <p><button type="button" id="copy-emails">Copy all addresses</button> <span id="copied" class="muted" hidden>Copied.</span></p>
+    <script>
+      document.getElementById("copy-emails").addEventListener("click", function () {
+        var box = document.getElementById("band-emails");
+        box.select();
+        var done = function () { document.getElementById("copied").hidden = false; };
+        if (navigator.clipboard) { navigator.clipboard.writeText(box.value).then(done); }
+        else { document.execCommand("copy"); done(); }
+      });
+    </script>
+  </section>
+{% else %}
+  <p>Every pool band handed out at {{ event.name }} has been collected or marked lost.</p>
+{% endif %}
+{% endblock %}

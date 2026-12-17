@@ -36,7 +36,7 @@ def band_owners(event: Event) -> dict[str, tuple[EventEntry, Wristband]]:
         if (
             band is not None
             and band.kind == Wristband.Kind.POOL
-            and entry.band_collected_at is None
+            and entry.holds_pool_band
             and band.status not in INACTIVE_BAND_STATUSES
         ):
             owners[band.tag_uid] = (entry, band)

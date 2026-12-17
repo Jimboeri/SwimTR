@@ -23,6 +23,8 @@ Requirements are in [SwimTR-Specification.md](SwimTR-Specification.md); day-to-d
 | 4 | Organizer web app | In progress (started early, 2026-12-15) — login, invites, email foundation, sent mail list, access requests, approval, emailed invites, group organizers page, password reset and swimmer list done (P4-01, 01a, 01c, 01g, 01d, 01e, 01h, 01b, 01f, 02) |
 | 5 | Rehearsal and deployment (MVP acceptance) | Not started |
 | 6 | First live event and review | Not started |
+| 7 | Look and feel, branding | Not started |
+| 8 | Organizer and sysadmin documentation | Not started |
 
 ## Decisions log
 
@@ -49,6 +51,7 @@ Requirements are in [SwimTR-Specification.md](SwimTR-Specification.md); day-to-d
 | 2026-12-16 | Event mode "auto-start" is renamed **mass start**: the swim starts when staff press Start on the phone app or an organizer clicks Start on the event page (REQ-EVT-02). Status "Not expected" is shown as **Waiting to start** (§8). Labels only; stored values unchanged. |
 | 2026-12-16 | Every change of an entry to "did not start" or back is recorded (who, when) and never edited; a swimmer shown in the water needs a written reason (REQ-REG-08, P4-05a). |
 | 2026-12-16 | Organizers can mark a swimmer in the water as out by hand from the event Swimmers page, with a reason; this is a Review (REQ-REV-03, P4-12a), reused by the review screen (P4-12). |
+| 2026-12-17 | Two phases added at Jim's request: Phase 7 look and feel / branding, Phase 8 organizer and sysadmin documentation. |
 | 2026-12-17 | Organizers add bands by tapping them on a USB NFC reader that types the tag UID into the band form (keyboard emulation), or by typing it. No app mode or import for registering bands, to keep it simple (REQ-WRB-01). Reader to be bought and tested (P1-06). |
 
 ---
@@ -233,6 +236,46 @@ Working order on Deck: P4-01, 01a, 01c, 01g, 01d, 01e, 01h, 01b, 01f, 02, 02b, 0
 **Exit criteria**
 
 - SwimTR's summary matches the paper list, or every difference is explained.
+
+## Phase 7 — Look and feel, branding
+
+**Goal:** SwimTR looks consistent and recognisable, and stays clear on a tablet in bright sunlight.
+Uses the existing Django templates and CSS: no new front-end framework without a Deck card recording the decision.
+
+**Cards (draft, to be split to one hour or less)**
+
+- P7-01 Decide the brand: name styling, logo, colours and fonts. Jim's decision; record it in the decisions log.
+- P7-02 Style guide page: colours, type, buttons, tables, messages, status badges (*In the water*, *needs review*, *Out*).
+- P7-03 Apply the brand to the base template, header, login and welcome pages.
+- P7-04 Apply it to the organizer pages (groups, swimmers, bands, events).
+- P7-05 Apply it to the live dashboard and print views; check the safety counts stay the most prominent thing on screen.
+- P7-06 Tablet and outdoor check: touch targets, contrast (WCAG AA), readable in sunlight.
+- P7-07 Android app: launcher icon, colours and splash screen to match.
+
+**Exit criteria**
+
+- Every organizer page and the app use the agreed brand.
+- Contrast and tablet checks recorded on the Deck cards.
+
+## Phase 8 — Organizer and sysadmin documentation
+
+**Goal:** a new organizer can run an event, and an administrator can install, run and recover SwimTR, from the docs alone.
+The one-page staff guide for the phone app is P5-06.
+
+**Cards (draft, to be split to one hour or less)**
+
+- P8-01 Organizer guide: getting access, setting up a group, adding swimmers and bands.
+- P8-02 Organizer guide: setting up and running an event, including mass start and multi-leg.
+- P8-03 Organizer guide: reviews, closing an event, uncollected bands, summaries and exports.
+- P8-04 Organizer quick reference card for event day (printable).
+- P8-05 Sysadmin guide: install with Docker Compose, `.env` settings, email, HTTPS.
+- P8-06 Sysadmin guide: super-user tasks (groups, access requests, merging and anonymising swimmers).
+- P8-07 Sysadmin guide: backups and restore, upgrades and migrations, scheduled purges, logs.
+- P8-08 Walk an organizer and an administrator through the guides; raise fixes as cards.
+
+**Exit criteria**
+
+- Someone who hasn't used SwimTR sets up and runs a practice event, and restores a backup, using only the docs.
 
 ## Later (not in MVP)
 
