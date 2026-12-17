@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Dashboard · {{ event.name }}{% endblock %}
+{% block content %}
+<p><a href="{% url 'organizer:event' event.id %}">← {{ event.name }}</a></p>
+<h1>{{ event.name }}</h1>
+<p>
+  <span class="state state-{{ event.state }}">{{ event.get_state_display }}</span>
+  {% if event.is_multi_leg and event.state == State.RUNNING %}{% with phase=event.current_phase %}{% if phase %} · Phase {{ phase.number }}{% endif %}{% endwith %}{% endif %}
+  · <span class="muted">Updated {% now "H:i:s" %}. Reload the page to update.</span>
+</p>
+{% include "organizer/_dashboard_counts.html" %}
+<p class="row-actions">
+  <a class="button" href="{% url 'organizer:event_swimmers' event.id %}">Swimmers</a>
+  {% if event.state != State.CLOSED %}<a class="button secondary" href="{% url 'organizer:event_register' event.id %}">Register on site</a>{% endif %}
+</p>
+{% endblock %}

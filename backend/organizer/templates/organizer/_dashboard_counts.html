@@ -1,0 +1,19 @@
+{# Event counts (REQ-MON-01). A partial so the dashboard can refresh it (P4-10). #}
+<div id="dashboard-counts">
+  {% if counts.not_confirmed_safe %}
+    <p class="headline headline-danger" role="status"><span class="headline-label">Not confirmed safe</span> <span class="headline-number">{{ counts.not_confirmed_safe }}</span></p>
+  {% elif counts.registered %}
+    <p class="headline headline-ok" role="status"><span class="headline-label">Not confirmed safe</span> <span class="headline-number">0</span> <span class="headline-note">Everyone is confirmed safe.</span></p>
+  {% else %}
+    <p class="headline" role="status"><span class="headline-label">Not confirmed safe</span> <span class="headline-number">0</span> <span class="headline-note">No swimmers entered yet.</span></p>
+  {% endif %}
+  <dl class="counts">
+    <div><dt>Registered</dt><dd>{{ counts.registered }}</dd></div>
+    <div{% if counts.in_water %} class="count-danger"{% endif %}><dt>In the water</dt><dd>{{ counts.in_water }}</dd></div>
+    <div><dt>Out</dt><dd>{{ counts.out }}</dd></div>
+    <div><dt>Waiting to start</dt><dd>{{ counts.not_expected }}</dd></div>
+    <div{% if counts.flagged %} class="count-danger"{% endif %}><dt>Needs review</dt><dd>{{ counts.flagged }}</dd></div>
+    <div{% if counts.unknown_band_scans %} class="count-warn"{% endif %}><dt>Unknown band scans</dt><dd>{{ counts.unknown_band_scans }}</dd></div>
+    <div{% if uncollected %} class="count-warn"{% endif %}><dt><a href="{% url 'organizer:event_pool_bands' event.id %}">Pool bands not collected</a></dt><dd>{{ uncollected }}</dd></div>
+  </dl>
+</div>

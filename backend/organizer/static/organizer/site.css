@@ -70,3 +70,18 @@ input[type="search"] { min-height: 2.6rem; font: inherit; padding: 0 0.5rem; }
   .topbar, .no-print, .messages { display: none !important; }
   .qr svg { width: 12cm; }
 }
+
+/* Live dashboard (P4-09, REQ-MON-01/06): the safety number first, readable at a glance. */
+.headline { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.5rem 1rem; padding: 1rem 1.2rem; border: 4px solid var(--ink); border-radius: 10px; margin: 0 0 1rem; }
+.headline-label { font-size: 1.6rem; font-weight: 700; }
+.headline-number { font-size: 4rem; font-weight: 800; line-height: 1; }
+.headline-note { flex-basis: 100%; font-weight: 600; }
+.headline-danger { background: var(--danger); border-color: var(--danger); color: var(--paper); }
+.headline-ok { background: var(--ok); border-color: var(--ok); color: var(--paper); }
+.counts { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 0.6rem; margin: 0 0 1rem; }
+.counts > div { border: 2px solid var(--line); border-radius: 8px; padding: 0.5rem 0.8rem; }
+.counts dt { font-weight: 600; }
+.counts dd { margin: 0; font-size: 2rem; font-weight: 800; }
+.counts .count-danger { border-color: var(--danger); color: var(--danger); }
+.counts .count-warn { border-color: var(--warn); color: var(--warn); }
+.counts .count-danger a, .counts .count-warn a { color: inherit; }
