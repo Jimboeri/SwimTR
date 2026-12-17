@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Pairing QR · {{ event.name }}{% endblock %}
+{% block content %}
+<p class="no-print"><a href="{% url 'organizer:event' event.id %}">← {{ event.name }}</a></p>
+<h1>Pair a phone with {{ event.name }}</h1>
+<p>{{ event.date }}{% if event.site %} · {{ event.site }}{% endif %}</p>
+
+{% if qr %}
+  <div class="qr">{{ qr|safe }}</div>
+  <p>Open the SwimTR app, choose <strong>Pair with an event</strong> and scan this code. Each phone then asks for its label, e.g. "Exit 1".</p>
+  <p class="muted">Only for staff at this event. The code stops working when the event closes.</p>
+  <div class="row-actions no-print">
+    <button type="button" onclick="window.print()">Print</button>
+    <form method="post" action="{% url 'organizer:event_qr_regenerate' event.id %}" class="inline">
+      {% csrf_token %}
+      <button type="submit" class="secondary" onclick="return confirm('Make a new QR code? The old one (including printouts) will stop pairing phones. Phones already paired keep working.')">Make a new code</button>
+    </form>
+  </div>
+  <p class="muted no-print">Make a new code if a photo of this one was shared outside the event.</p>
+{% elif event.state == State.DRAFT %}
+  <p>Open the event first: phones can pair only once it is open.</p>
+{% else %}
+  <p>The event is closed, so its QR code no longer pairs phones.</p>
+{% endif %}
+{% endblock %}
