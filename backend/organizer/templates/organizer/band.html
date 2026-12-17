@@ -12,6 +12,34 @@
   {% endif %}
 </table>
 
+{% if other_bands %}
+  <section class="card">
+    <h2>{{ band.allocated_swimmer.full_name }}'s other personal bands</h2>
+    <p class="muted">If this band replaces one of these, mark the old one lost.</p>
+    <table class="table">
+      <thead><tr><th>Label</th><th>Issued by</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+        {% for other in other_bands %}
+          <tr>
+            <td>{{ other }}</td>
+            <td>{{ other.issuing_group.name }}</td>
+            <td>{{ other.get_status_display }}</td>
+            <td>
+              {% if other.status == "allocated" %}
+                <form method="post" action="{% url 'organizer:swimmer_band_lost' group.id band.allocated_swimmer_id other.id %}">
+                  {% csrf_token %}
+                  <input type="hidden" name="back_band" value="{{ band.id }}">
+                  <button type="submit" class="secondary">Mark lost</button>
+                </form>
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+{% endif %}
+
 {% if band.status == Status.HANDED_OUT %}
   <p class="muted">This pool band is handed out in an event. Collect it, or mark it lost, from that event.</p>
 {% else %}

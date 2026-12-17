@@ -30,10 +30,22 @@
   <h2>Personal bands</h2>
   {% if bands %}
     <table class="table">
-      <thead><tr><th>Label</th><th>Issued by</th><th>Status</th></tr></thead>
+      <thead><tr><th>Label</th><th>Issued by</th><th>Status</th><th></th></tr></thead>
       <tbody>
         {% for band in bands %}
-          <tr><td>{{ band }}</td><td>{{ band.issuing_group.name }}</td><td>{{ band.get_status_display }}</td></tr>
+          <tr>
+            <td>{% if band.issuing_group_id == group.id %}<a href="{% url 'organizer:band' group.id band.id %}">{{ band }}</a>{% else %}{{ band }}{% endif %}</td>
+            <td>{{ band.issuing_group.name }}</td>
+            <td>{{ band.get_status_display }}</td>
+            <td>
+              {% if band.status == "allocated" %}
+                <form method="post" action="{% url 'organizer:swimmer_band_lost' group.id swimmer.id band.id %}">
+                  {% csrf_token %}
+                  <button type="submit" class="secondary" onclick="return confirm('Mark band {{ band|escapejs }} as lost? It will no longer identify {{ swimmer.full_name|escapejs }}.')">Mark lost</button>
+                </form>
+              {% endif %}
+            </td>
+          </tr>
         {% endfor %}
       </tbody>
     </table>

@@ -24,6 +24,11 @@ urlpatterns = [
         name="swimmer",
     ),
     path(
+        "groups/<int:group_id>/swimmers/<int:swimmer_id>/bands/<int:band_id>/lost/",
+        views.swimmer_band_lost,
+        name="swimmer_band_lost",
+    ),
+    path(
         "groups/<int:group_id>/swimmers/<int:swimmer_id>/edit/",
         views.swimmer_edit,
         name="swimmer_edit",

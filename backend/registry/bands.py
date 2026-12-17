@@ -10,7 +10,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 
 from .models import BandChange, SwimGroup, Swimmer, Wristband
-from .visibility import can_manage_group
+from .visibility import can_manage_group, groups_for_user
 
 Kind = Wristband.Kind
 Status = Wristband.Status
@@ -149,5 +149,41 @@ def set_status(user, band: Wristband, status: str) -> Wristband:
         old_swimmer=old_swimmer,
         old_value=old_status,
         new_value=status,
+    )
+    return band
+
+
+def can_mark_lost(user, band: Wristband) -> bool:
+    """The issuing group, or an organizer of any group the band's swimmer belongs to,
+    e.g. a band lost at their event (REQ-WRB-12)."""
+    if can_manage_group(user, band.issuing_group):
+        return True
+    swimmer = band.allocated_swimmer
+    return (
+        swimmer is not None and swimmer.memberships.filter(group__in=groups_for_user(user)).exists()
+    )
+
+
+@transaction.atomic
+def mark_lost(user, band: Wristband) -> Wristband:
+    """Mark a swimmer's allocated personal band lost, e.g. when a replacement is issued
+    (REQ-WRB-10/12). It then no longer identifies them (REQ-WRB-08)."""
+    if not can_mark_lost(user, band):
+        raise PermissionDenied("Only the swimmer's groups can mark this band lost.")
+    band = Wristband.objects.select_for_update().select_related("issuing_group").get(pk=band.pk)
+    if band.status != Status.ALLOCATED:
+        raise BandChangeRefused(
+            f"Band {band} is {band.get_status_display().lower()}, not allocated.",
+            code="not_allocated",
+        )
+    band.status = Status.LOST
+    band.save(update_fields=["status", "updated_at"])
+    _record(
+        user,
+        band,
+        BandChange.Change.STATUS,
+        old_swimmer=band.allocated_swimmer,
+        old_value=Status.ALLOCATED,
+        new_value=Status.LOST,
     )
     return band
