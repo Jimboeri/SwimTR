@@ -63,3 +63,10 @@ textarea { font: inherit; }
 .stack label.check { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
 .stack label.check .help { flex-basis: 100%; }
 input[type="search"] { min-height: 2.6rem; font: inherit; padding: 0 0.5rem; }
+
+/* Event QR page (P4-08): big enough to scan from a table; print shows only the QR. */
+.qr svg { width: min(80vw, 22rem); height: auto; }
+@media print {
+  .topbar, .no-print, .messages { display: none !important; }
+  .qr svg { width: 12cm; }
+}

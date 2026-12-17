@@ -27,6 +27,8 @@ from events.entries import (
 )
 from events.models import Event, EventEntry
 from events.onsite import register_on_site
+from events.pairing import pairing_uri, qr_svg
+from events.pairing import regenerate as regenerate_pairing
 from events.pool_bands import (
     available_pool_bands,
     can_undo_hand_out,
@@ -704,6 +706,34 @@ def event_band_return(request, event_id: int, entry_id: int):
     except EntryChangeRefused as exc:
         messages.error(request, exc.messages[0])
     return redirect("organizer:event_pool_bands", event_id=event.pk)
+
+
+@login_required
+def event_qr(request, event_id: int):
+    """The event's pairing QR, printable (REQ-DEV-01/02). Shown only while phones can
+    pair: Open or Running (REQ-SEC-05)."""
+    event = _my_event(request, event_id)
+    context = {"event": event, "State": Event.State, "qr": None}
+    if event.accepts_devices:
+        context["qr"] = qr_svg(pairing_uri(event, request.build_absolute_uri("/")))
+    return render(request, "organizer/event_qr.html", context)
+
+
+@login_required
+@require_POST
+def event_qr_regenerate(request, event_id: int):
+    """New pairing secret if a photo of the QR was shared (REQ-SEC-05)."""
+    event = _my_event(request, event_id)
+    try:
+        regenerate_pairing(request.user, event)
+    except EntryChangeRefused as exc:
+        messages.error(request, exc.messages[0])
+    else:
+        messages.success(
+            request,
+            "New QR code made. The old one no longer pairs phones; paired phones keep working.",
+        )
+    return redirect("organizer:event_qr", event_id=event.pk)
 
 
 @login_required

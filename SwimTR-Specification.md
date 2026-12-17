@@ -217,7 +217,7 @@ stateDiagram-v2
 ### 7.1 Pairing
 
 - **REQ-DEV-01** Each event has its own QR code, shown on the organizer dashboard and printable.
-- **REQ-DEV-02** The QR contains the server address, the event ID and a pairing secret. Scanning it with the SwimTR app pairs the phone to that event without a personal login.
+- **REQ-DEV-02** The QR contains the server address, the event ID and a pairing secret. Scanning it with the SwimTR app pairs the phone to that event without a personal login. The QR holds the link `swimtr://pair?v=1&server=<base URL>&event=<event ID>&secret=<pairing secret>`; `v` is the format version. The QR is shown only while the event is Open or Running, and the secret is never shown as text.
 - **REQ-DEV-03** Any number of phones can be paired to an event. Each is shown on the dashboard with a label (e.g. "Exit 1") and its last sync time.
 - **REQ-DEV-04** The organizer can revoke a device; its token stops working immediately.
 - **REQ-DEV-05** The app supports Android 8 (API 26) or later on phones with NFC.
