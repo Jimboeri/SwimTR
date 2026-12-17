@@ -15,7 +15,7 @@ from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
 from events.models import Event, EventEntry
-from registry.models import Wristband
+from registry.models import BandChange, Wristband
 from registry.tag_uid import normalise_tag_uid
 
 from .models import Device, TagEvent
@@ -89,12 +89,20 @@ class _Bands:
 def _collect(entry: EventEntry, band: Wristband, when: datetime.datetime) -> bool:
     """A collect scan returns a handed-out pool band (REQ-TAG-06, REQ-WRB-05).
     Personal bands stay with the swimmer. Never changes status (REQ-WRB-06)."""
-    if band.kind != Wristband.Kind.POOL or entry.band_collected_at is not None:
+    if band.kind != Wristband.Kind.POOL or not entry.holds_pool_band:
         return False
     entry.band_collected_at = when
     entry.save(update_fields=["band_collected_at"])
+    old_status = band.status
     band.status = Wristband.Status.AVAILABLE
     band.save(update_fields=["status", "updated_at"])
+    BandChange.objects.create(  # by a phone: no organizer
+        band=band,
+        change=BandChange.Change.COLLECTED,
+        old_swimmer=entry.swimmer,
+        old_value=old_status,
+        new_value=band.status,
+    )
     return True
 
 

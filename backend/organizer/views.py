@@ -2,6 +2,8 @@
 group-scoped helpers, so an organizer can never reach another group's data: a wrong
 ID is simply "not found" (REQ-SEC-02, P2-10)."""
 
+from urllib.parse import quote
+
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import get_user_model, login
@@ -27,7 +29,10 @@ from events.models import Event, EventEntry
 from events.pool_bands import (
     available_pool_bands,
     can_undo_hand_out,
+    collect_pool_band,
     hand_out_pool_band,
+    mark_pool_band_lost,
+    uncollected,
     undo_hand_out,
 )
 from events.services import InvalidTransition, open_event, start_event, start_next_phase
@@ -174,7 +179,8 @@ def group_remove_organizer(request, group_id: int, user_id: int):
 @login_required
 def event_detail(request, event_id: int):
     event = get_object_or_404(events_for_user(request.user).select_related("group"), pk=event_id)
-    return render(request, "organizer/event.html", {"event": event, "State": Event.State})
+    context = {"event": event, "State": Event.State, "uncollected": uncollected(event).count()}
+    return render(request, "organizer/event.html", context)
 
 
 @require_http_methods(["GET", "POST"])
@@ -649,6 +655,54 @@ def event_entry_out(request, event_id: int, entry_id: int):
             return redirect("organizer:event_swimmers", event_id=event.pk)
     context = {"event": event, "entry": entry, "error": error}
     return render(request, "organizer/entry_out.html", context)
+
+
+def _band_mailto(event, entry) -> str:
+    """A pre-filled message for the organizer's own email app (REQ-WRB-13)."""
+    band = entry.pool_band
+    subject = f"Pool band {band.label or band.tag_uid} from {event.name}"
+    body = (
+        f"Hi {entry.swimmer.first_name},\n\n"
+        f"Thanks for swimming with {event.group.name} at {event.name} on "
+        f"{event.date:%-d %B %Y}. Our records show you still have pool band "
+        f"{band.label or band.tag_uid}. Please return it at our next swim.\n\n"
+        f"{event.group.name}"
+    )
+    return f"mailto:{quote(entry.swimmer.email)}?subject={quote(subject)}&body={quote(body)}"
+
+
+@login_required
+def event_pool_bands(request, event_id: int):
+    """Pool bands handed out and not yet collected (REQ-WRB-07/13)."""
+    event = _my_event(request, event_id)
+    entries = list(uncollected(event))
+    for entry in entries:
+        entry.mailto = _band_mailto(event, entry)
+    context = {
+        "event": event,
+        "entries": entries,
+        "emails": ", ".join(dict.fromkeys(e.swimmer.email for e in entries)),
+    }
+    return render(request, "organizer/event_pool_bands.html", context)
+
+
+@login_required
+@require_POST
+def event_band_return(request, event_id: int, entry_id: int):
+    """Tick an uncollected pool band off as collected or lost (REQ-WRB-07)."""
+    event = _my_event(request, event_id)
+    entry = get_object_or_404(event.entries.select_related("swimmer"), pk=entry_id)
+    name = entry.swimmer.full_name
+    try:
+        if request.POST.get("action") == "lost":
+            band = mark_pool_band_lost(request.user, entry)
+            messages.success(request, f"Band {band} from {name} marked lost.")
+        else:
+            band = collect_pool_band(request.user, entry)
+            messages.success(request, f"Band {band} collected from {name}.")
+    except EntryChangeRefused as exc:
+        messages.error(request, exc.messages[0])
+    return redirect("organizer:event_pool_bands", event_id=event.pk)
 
 
 @login_required

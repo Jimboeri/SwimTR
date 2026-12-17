@@ -34,6 +34,7 @@ input { min-height: 2.6rem; padding: 0.3rem 0.5rem; border: 2px solid var(--mute
 .list li { padding: 0.5rem 0; border-bottom: 1px solid var(--line); display: flex; gap: 1rem; align-items: baseline; flex-wrap: wrap; }
 .muted { color: var(--muted); }
 .error, .messages .error { color: var(--danger); font-weight: 600; }
+.warning { color: var(--danger); }
 .messages { list-style: none; padding: 0; }
 .messages .success { color: var(--ok); font-weight: 600; }
 .state { font-weight: 700; padding: 0.05rem 0.5rem; border-radius: 4px; border: 2px solid currentColor; font-size: 0.85rem; }

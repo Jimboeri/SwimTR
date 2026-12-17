@@ -3,19 +3,22 @@
 A pool band is found by its label or its tag UID, so a USB reader that types the UID
 and Enter hands it out in one action. Personal bands need nothing here: they identify
 their swimmer automatically (REQ-REG-06). Every change is recorded in BandChange.
-Collecting a band at the end of the event is P4-06b.
+Bands not collected after the swim are ticked off here as collected or lost, even
+after the event closes (REQ-WRB-05/07, P4-06b).
 """
 
 import re
 
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
+from django.utils import timezone
 
 from registry.models import BandChange, Wristband
 from registry.tag_uid import normalise_tag_uid
+from registry.visibility import can_manage_group
 
 from .entries import EntryChangeRefused, _check
-from .models import EventEntry
+from .models import Event, EventEntry
 
 Status = Wristband.Status
 
@@ -55,7 +58,7 @@ def _lock(entry: EventEntry) -> EventEntry:
 
 
 def _uncollected(band: Wristband):
-    return band.entries.filter(band_collected_at__isnull=True).select_related("swimmer", "event")
+    return band.entries.filter(EventEntry.HOLDS_POOL_BAND).select_related("swimmer", "event")
 
 
 @transaction.atomic
@@ -67,7 +70,7 @@ def hand_out_pool_band(
     entry = _lock(entry)
     event = entry.event
     _check(user, event)
-    if entry.pool_band_id and entry.band_collected_at is None:
+    if entry.holds_pool_band:
         raise EntryChangeRefused(
             f"{entry.swimmer.full_name} already has pool band {entry.pool_band}.",
             code="has_band",
@@ -102,7 +105,10 @@ def hand_out_pool_band(
     entry.pool_band = band
     entry.band_collected_at = None
     entry.band_collected_by = None
-    entry.save(update_fields=["pool_band", "band_collected_at", "band_collected_by"])
+    entry.band_lost_at = None
+    entry.save(
+        update_fields=["pool_band", "band_collected_at", "band_collected_by", "band_lost_at"]
+    )
     BandChange.objects.create(
         band=band,
         change=BandChange.Change.HANDED_OUT,
@@ -121,8 +127,7 @@ def can_undo_hand_out(entry: EventEntry) -> bool:
 
     band = entry.pool_band
     return (
-        band is not None
-        and entry.band_collected_at is None
+        entry.holds_pool_band
         and not TagEvent.objects.filter(event=entry.event, tag_uid=band.tag_uid).exists()
     )
 
@@ -148,6 +153,84 @@ def undo_hand_out(user, entry: EventEntry) -> Wristband:
     BandChange.objects.create(
         band=band,
         change=BandChange.Change.HANDED_BACK,
+        old_swimmer=entry.swimmer,
+        old_value=old_status,
+        new_value=band.status,
+        changed_by=user,
+    )
+    return band
+
+
+def uncollected(event: Event):
+    """Entries of the event still holding their pool band (REQ-WRB-07)."""
+    return (
+        event.entries.filter(EventEntry.HOLDS_POOL_BAND)
+        .select_related("swimmer", "pool_band")
+        .order_by("swimmer__last_name", "swimmer__first_name", "swimmer_id")
+    )
+
+
+def _check_band_owner(user, event: Event) -> None:
+    """Collecting or writing off a band is allowed after the event closes."""
+    if not can_manage_group(user, event.group):
+        raise PermissionDenied("Only organizers of this event's group can change its bands.")
+
+
+def _held(entry: EventEntry) -> tuple[EventEntry, Wristband]:
+    entry = _lock(entry)
+    if not entry.holds_pool_band:
+        raise EntryChangeRefused(
+            f"{entry.swimmer.full_name} has no pool band to return.", code="no_band"
+        )
+    return entry, Wristband.objects.select_for_update().get(pk=entry.pool_band_id)
+
+
+@transaction.atomic
+def collect_pool_band(user, entry: EventEntry) -> Wristband:
+    """Tick a pool band off as collected; it becomes available (REQ-WRB-05).
+
+    Never changes the swimmer's status (REQ-WRB-06). A phone collect scan from a
+    swimmer not confirmed safe flags them for review; this page has no scan to flag,
+    so it refuses instead until their status is resolved (§8.3 safety bias)."""
+    entry, band = _held(entry)
+    _check_band_owner(user, entry.event)
+    if not entry.is_confirmed_safe:
+        raise EntryChangeRefused(
+            f"{entry.swimmer.full_name} is not confirmed safe. Resolve their status "
+            "first, then tick the band off.",
+            code="not_safe",
+        )
+    entry.band_collected_at = timezone.now()
+    entry.band_collected_by = user
+    entry.save(update_fields=["band_collected_at", "band_collected_by"])
+    old_status = band.status
+    band.status = Status.AVAILABLE
+    band.save(update_fields=["status", "updated_at"])
+    BandChange.objects.create(
+        band=band,
+        change=BandChange.Change.COLLECTED,
+        old_swimmer=entry.swimmer,
+        old_value=old_status,
+        new_value=band.status,
+        changed_by=user,
+    )
+    return band
+
+
+@transaction.atomic
+def mark_pool_band_lost(user, entry: EventEntry) -> Wristband:
+    """The swimmer didn't return the band: it is lost and the hand-out ends
+    (REQ-WRB-07). If it turns up, the group marks it available on the band's page."""
+    entry, band = _held(entry)
+    _check_band_owner(user, entry.event)
+    entry.band_lost_at = timezone.now()
+    entry.save(update_fields=["band_lost_at"])
+    old_status = band.status
+    band.status = Status.LOST
+    band.save(update_fields=["status", "updated_at"])
+    BandChange.objects.create(
+        band=band,
+        change=BandChange.Change.STATUS,
         old_swimmer=entry.swimmer,
         old_value=old_status,
         new_value=band.status,

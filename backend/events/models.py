@@ -123,6 +123,10 @@ class EventEntry(models.Model):
     # §8.3: confirmed safe only when Out or Waiting to start AND not flagged. Everything
     # else (in the water, or any flag) is not confirmed safe. Use in queries.
     CONFIRMED_SAFE = Q(status__in=["out", "not_expected"], needs_review=False)
+    # Still holds its pool band: handed out, not collected and not marked lost.
+    HOLDS_POOL_BAND = Q(
+        pool_band__isnull=False, band_collected_at__isnull=True, band_lost_at__isnull=True
+    )
 
     class Status(models.TextChoices):
         NOT_EXPECTED = "not_expected", "Waiting to start"
@@ -138,6 +142,9 @@ class EventEntry(models.Model):
     )
     band_collected_at = models.DateTimeField(null=True, blank=True)
     band_collected_by = _who()
+    # Pool band marked lost (REQ-WRB-07): the hand-out ends, so the band can be handed
+    # out again if it is found. Who marked it is in the band's BandChange history.
+    band_lost_at = models.DateTimeField(null=True, blank=True)
     # REQ-REG-08: inactive = did not start; excluded from counts and mass start.
     active = models.BooleanField(default=True)
     # Cached result of the status engine (spec §8, cards P2-06/07); TagEvents are the truth.
@@ -154,13 +161,26 @@ class EventEntry(models.Model):
             # in this event or any other.
             models.UniqueConstraint(
                 fields=["pool_band"],
-                condition=Q(pool_band__isnull=False, band_collected_at__isnull=True),
+                condition=Q(
+                    pool_band__isnull=False,
+                    band_collected_at__isnull=True,
+                    band_lost_at__isnull=True,
+                ),
                 name="entry_pool_band_uncollected_once",
             ),
         ]
 
     def __str__(self) -> str:
         return f"{self.swimmer} in {self.event}"
+
+    @property
+    def holds_pool_band(self) -> bool:
+        """Must agree with HOLDS_POOL_BAND."""
+        return (
+            self.pool_band_id is not None
+            and self.band_collected_at is None
+            and self.band_lost_at is None
+        )
 
     @property
     def is_confirmed_safe(self) -> bool:
