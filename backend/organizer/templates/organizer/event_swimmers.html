@@ -9,13 +9,51 @@
   {% if event.state == State.RUNNING %}· Swimmers added now go on the phones at their next sync.{% endif %}
 </p>
 {% if not can_change %}<p class="muted">The event is closed: its swimmers can't change.</p>{% endif %}
+{% if can_change %}
+  <p class="muted">
+    Pool bands: {{ pool_bands|length }} available.
+    Hand one out by choosing it, or by scanning or typing its label.
+    {% if not pool_bands %}Register the group's pool bands on its <a href="{% url 'organizer:group_bands' event.group.id %}?kind=pool">Bands page</a> first.{% endif %}
+  </p>
+{% endif %}
 
 <table class="table">
-  <thead><tr><th>Name</th><th>Status</th><th>Started?</th><th>Change</th></tr></thead>
+  <thead><tr><th>Name</th><th>Bands</th><th>Status</th><th>Started?</th><th>Change</th></tr></thead>
   <tbody>
     {% for entry in entries %}
-      <tr>
+      {% ifchanged entry.has_own_band %}{% if entry.has_own_band %}
+        <tr><th colspan="5">With their own band <span class="muted">· a pool band is only needed if they forgot it</span></th></tr>
+      {% endif %}{% endifchanged %}
+      <tr id="entry-{{ entry.id }}">
         <td>{{ entry.swimmer.last_name }}, {{ entry.swimmer.first_name }}</td>
+        <td>
+          {% for band in entry.bands %}
+            <div>{{ band.label|default:band.tag_uid }} <span class="muted">{{ band.get_kind_display|lower }}</span>
+              {% if band.kind == "pool" and entry.can_undo_band and can_change %}
+                <form method="post" action="{% url 'organizer:event_entry_band' event.id entry.id %}" class="inline">
+                  {% csrf_token %}
+                  <input type="hidden" name="action" value="undo">
+                  <button type="submit" class="link">Undo</button>
+                </form>
+              {% endif %}
+            </div>
+          {% endfor %}
+          {% if can_change and not entry.has_pool_band %}
+            {% if entry.has_own_band %}<details><summary class="muted">Forgot their band? Give a pool band</summary>{% endif %}
+            <form method="post" action="{% url 'organizer:event_entry_band' event.id entry.id %}" class="row-actions">
+              {% csrf_token %}
+              {% if pool_bands %}
+                <select name="band_id" aria-label="Pool band for {{ entry.swimmer.full_name }}">
+                  <option value="">Choose…</option>
+                  {% for band in pool_bands %}<option value="{{ band.id }}">{{ band.label|default:band.tag_uid }}</option>{% endfor %}
+                </select>
+              {% endif %}
+              <input type="text" name="band" size="8" placeholder="or scan" aria-label="Scan or type a pool band label or tag UID for {{ entry.swimmer.full_name }}" autocomplete="off">
+              <button type="submit" class="secondary">Hand out</button>
+            </form>
+            {% if entry.has_own_band %}</details>{% endif %}
+          {% elif not entry.bands %}<span class="muted">None</span>{% endif %}
+        </td>
         <td>
           {{ entry.get_status_display }}{% if entry.needs_review %} · <strong>needs review</strong>{% endif %}
           {% for review in entry.reviews.all %}{% if forloop.last %}
@@ -52,7 +90,7 @@
         </td>
       </tr>
     {% empty %}
-      <tr><td colspan="4" class="muted">No swimmers entered yet.</td></tr>
+      <tr><td colspan="5" class="muted">No swimmers entered yet.</td></tr>
     {% endfor %}
   </tbody>
 </table>

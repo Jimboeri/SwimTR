@@ -131,6 +131,8 @@
               {% if c.change == "allocated" %}To {{ c.new_swimmer.full_name }}{% if c.old_swimmer %}, was {{ c.old_swimmer.full_name }}{% endif %}
               {% elif c.change == "taken_back" %}From {{ c.old_swimmer.full_name }}
               {% elif c.change == "added" %}{{ c.new_value|capfirst }} band
+              {% elif c.change == "handed_out" %}To {{ c.new_swimmer.full_name }}
+              {% elif c.change == "handed_back" %}From {{ c.old_swimmer.full_name }}
               {% else %}{{ c.old_value|capfirst }} → {{ c.new_value|capfirst }}{% if c.old_swimmer and not c.new_swimmer %} (was {{ c.old_swimmer.full_name }}){% endif %}{% endif %}
             </td>
             <td>{{ c.changed_by|default:"—" }}</td>

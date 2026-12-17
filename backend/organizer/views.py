@@ -24,6 +24,12 @@ from events.entries import (
     set_active,
 )
 from events.models import Event, EventEntry
+from events.pool_bands import (
+    available_pool_bands,
+    can_undo_hand_out,
+    hand_out_pool_band,
+    undo_hand_out,
+)
 from events.services import InvalidTransition, open_event, start_event, start_next_phase
 from events.visibility import events_for_user
 from registry import bands as band_changes
@@ -48,6 +54,7 @@ from registry.visibility import (
     visible_personal_bands,
 )
 from tagging.reviews import record_review
+from tagging.roster import band_owners
 
 from .forms import (
     AccessRequestForm,
@@ -500,11 +507,24 @@ def event_swimmers(request, event_id: int):
     """Who is entered in the event, the group's swimmers not yet entered, and copying
     from a previous event (REQ-REG-03/08/09)."""
     event = _my_event(request, event_id)
-    entries = (
-        event.entries.select_related("swimmer")
+    entries = list(
+        event.entries.select_related("swimmer", "pool_band")
         .prefetch_related("active_changes__changed_by", "reviews__reviewer")
         .order_by("swimmer__last_name", "swimmer__first_name", "swimmer_id")
     )
+    # The bands that identify each swimmer, from the same source as the phones'
+    # roster (REQ-REG-05/06), so this page shows what a scan will count as.
+    bands_by_entry: dict[int, list] = {}
+    for owner, band in band_owners(event).values():
+        bands_by_entry.setdefault(owner.pk, []).append(band)
+    for entry in entries:
+        entry.bands = sorted(bands_by_entry.get(entry.pk, []), key=lambda b: b.label)
+        entry.has_pool_band = any(b.kind == Wristband.Kind.POOL for b in entry.bands)
+        entry.can_undo_band = entry.has_pool_band and can_undo_hand_out(entry)
+        entry.has_own_band = any(b.kind == Wristband.Kind.PERSONAL for b in entry.bands)
+    # Swimmers who need a pool band first; those with their own band at the bottom,
+    # where a pool band is optional (REQ-REG-06). Stable sort keeps name order.
+    entries.sort(key=lambda e: e.has_own_band)
     not_entered = event.group.swimmers.exclude(entries__event=event).order_by(
         "last_name", "first_name", "id"
     )
@@ -520,6 +540,7 @@ def event_swimmers(request, event_id: int):
         "entered_ids": set(event.entries.values_list("swimmer_id", flat=True)),
         "previous": previous_events(event),
         "can_change": event.state != Event.State.CLOSED,
+        "pool_bands": available_pool_bands(event.group),
     }
     return render(request, "organizer/event_swimmers.html", context)
 
@@ -628,6 +649,37 @@ def event_entry_out(request, event_id: int, entry_id: int):
             return redirect("organizer:event_swimmers", event_id=event.pk)
     context = {"event": event, "entry": entry, "error": error}
     return render(request, "organizer/entry_out.html", context)
+
+
+@login_required
+@require_POST
+def event_entry_band(request, event_id: int, entry_id: int):
+    """Hand out a pool band by its label or tag UID, or undo a hand-out made by
+    mistake (REQ-REG-05, REQ-WRB-04, P4-06a)."""
+    event = _my_event(request, event_id)
+    entry = get_object_or_404(event.entries.select_related("swimmer", "event"), pk=entry_id)
+    name = entry.swimmer.full_name
+    try:
+        if request.POST.get("action") == "undo":
+            band = undo_hand_out(request.user, entry)
+            messages.success(request, f"Band {band} taken back from {name}.")
+        else:
+            # A scanned or typed band wins over the drop-down, so a USB reader's
+            # UID + Enter works whatever the drop-down shows.
+            code = request.POST.get("band", "").strip()
+            band_id = request.POST.get("band_id", "")
+            if code:
+                band = hand_out_pool_band(request.user, entry, code=code)
+            elif band_id.isdigit():
+                band = hand_out_pool_band(request.user, entry, band_id=int(band_id))
+            else:
+                band = None
+                messages.error(request, f"Choose or scan a pool band for {name}.")
+            if band:
+                messages.success(request, f"Band {band} handed out to {name}.")
+    except EntryChangeRefused as exc:
+        messages.error(request, exc.messages[0])
+    return redirect(reverse("organizer:event_swimmers", args=[event.pk]) + f"#entry-{entry.pk}")
 
 
 @login_required
