@@ -35,6 +35,7 @@
   {% endif %}
 </div>
 <p class="row-actions">
+  <a class="button" href="{% url 'organizer:event_dashboard' event.id %}">Dashboard</a>
   <a class="button" href="{% url 'organizer:event_swimmers' event.id %}">Swimmers ({{ event.entries.count }})</a>
   {% if event.state != State.CLOSED %}<a class="button" href="{% url 'organizer:event_register' event.id %}">Register on site</a>{% endif %}
   {% if event.accepts_devices %}<a class="button secondary" href="{% url 'organizer:event_qr' event.id %}">Pairing QR code</a>{% endif %}
@@ -43,5 +44,4 @@
 {% if uncollected and event.state == State.RUNNING %}
   <p class="warning">{{ uncollected }} pool band{{ uncollected|pluralize }} not collected yet. This doesn't stop the event closing, but collect them or mark them lost when you can.</p>
 {% endif %}
-<p class="muted">The live dashboard comes in a later card.</p>
 {% endblock %}

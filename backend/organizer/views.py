@@ -61,6 +61,7 @@ from registry.visibility import (
     search_swimmers,
     visible_personal_bands,
 )
+from tagging.counts import event_counts
 from tagging.reviews import record_review
 from tagging.roster import band_owners
 
@@ -184,6 +185,20 @@ def event_detail(request, event_id: int):
     event = get_object_or_404(events_for_user(request.user).select_related("group"), pk=event_id)
     context = {"event": event, "State": Event.State, "uncollected": uncollected(event).count()}
     return render(request, "organizer/event.html", context)
+
+
+def _dashboard_counts(event) -> dict:
+    """Context for the counts partial, also used by the auto-refresh (P4-10)."""
+    return {"counts": event_counts(event), "uncollected": uncollected(event).count()}
+
+
+@login_required
+def event_dashboard(request, event_id: int):
+    """Live dashboard: leads with Not confirmed safe (REQ-MON-01). The swimmer list
+    and auto-refresh are P4-10."""
+    event = _my_event(request, event_id)
+    context = {"event": event, "State": Event.State, **_dashboard_counts(event)}
+    return render(request, "organizer/event_dashboard.html", context)
 
 
 @require_http_methods(["GET", "POST"])

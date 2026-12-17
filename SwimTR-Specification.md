@@ -302,7 +302,7 @@ This is the number the dashboard leads with and the number checked at close.
 
 ## 10. Live dashboard
 
-- **REQ-MON-01** The dashboard leads with **Not confirmed safe: N**, large and colour-coded, then: registered, in the water, out, waiting to start, flagged, unknown-band scans.
+- **REQ-MON-01** The dashboard leads with **Not confirmed safe: N**, large and colour-coded (red when N is above 0, green when everyone entered is confirmed safe), then: registered, in the water, out, waiting to start, flagged (needs review), unknown-band scans, and pool bands not collected (REQ-WRB-07).
 - **REQ-MON-02** It lists not-confirmed-safe swimmers first, with name, swimmer ID, wristband label, time in the water, and emergency contact (organizer only).
 - **REQ-MON-03** The dashboard refreshes at least every 10 seconds without a manual reload.
 - **REQ-MON-04** For multi-leg events it shows the current phase and who has not tagged in for it.
