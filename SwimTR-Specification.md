@@ -94,6 +94,7 @@ erDiagram
     EventEntry ||--o{ TagEvent : "about"
     EventEntry ||--o{ Review : "resolved by"
     EventEntry ||--o{ EntryActiveChange : "history"
+    EventEntry ||--o| NotSafeAtClose : "acknowledged at close"
     Swimmer ||--o{ SwimmerChange : "history"
     Wristband ||--o{ BandChange : "history"
     SwimGroup ||--o{ OrganizerInvite : "invites"
@@ -114,10 +115,11 @@ When a tag is scanned, SwimTR looks up both and resolves the tag UID to one entr
 | Swimmer | SwimTR swimmer ID, name, email, emergency contact name + phone, birth month/year (optional), "only my groups" flag (REQ-REG-17), personal bands (none, one or several — REQ-WRB-10) | **One shared record per person across all groups** (§5.1). Full date of birth is **not** collected |
 | GroupMembership | swimmer, group, group notes (optional), date added | Links a swimmer to each group they swim with. Notes are visible only to that group |
 | Wristband | issuing group, tag UID (unique), label printed on band (unique in the group), kind (personal / pool), allocated swimmer (personal only), status (REQ-WRB-08) | §5.3. A personal band is allocated to a swimmer here; a pool band is never allocated to a swimmer, only handed out on an EventEntry |
-| Event | name, date, location, mode (single-leg tag-in required / single-leg mass start / multi-leg), state, created by, closed by | One QR code per event |
+| Event | name, date, location, mode (single-leg tag-in required / single-leg mass start / multi-leg), state, created by, closed by, close acknowledgement reasons (not confirmed safe; phones not synced) | One QR code per event; reasons REQ-EVT-09/10 |
 | Phase | number, start time, end time | Multi-leg only. Lightweight: no per-leg live tracking |
 | EventEntry | event, swimmer, pool band handed out (if any), band collected (time, by whom — pool bands), band marked lost (time), active flag, current status, needs-review flag, in the water since (time), added by | The swimmer *in this event*. An uncollected pool band is on one entry only, across all events (REQ-WRB-04, enforced in the database). Collecting the band or marking it lost ends the hand-out. Status, needs-review flag and in-the-water-since are a cache of the status engine; the TagEvents and Reviews are the truth |
 | EntryActiveChange | entry, active (yes / did not start), previous status, reason, changed by, time | Append-only (also enforced in the database), REQ-REG-08 |
+| NotSafeAtClose | entry, status and needs-review at close, time | Snapshot of each swimmer acknowledged as not confirmed safe when the event closed; post-close reviews don't change it. Append-only (also enforced in the database), REQ-EVT-09, REQ-RPT-01 |
 | Device | event, device label, token (stored hashed), last sync time, clock offset, unsent scans the phone last reported, revoked (time, by whom) | One per paired phone per event |
 | TagEvent | scan UUID, device, tag UID, resolved entry (nullable), action (in / out / collect), device time, server time, phase, outcome | Append-only (also enforced in the database). *Outcome* is how the tag resolved on arrival: matched, unknown band, or lost/retired band. Whether a scan was a duplicate or an anomaly depends on the order of all scans, so the status engine calculates it (§8) — it is not stored |
 | SwimmerChange | swimmer, field, old value, new value, changed by, time | Append-only history of shared details (REQ-REG-14) |
@@ -207,8 +209,8 @@ stateDiagram-v2
 ### 6.3 Closing an event (safety check)
 
 - **REQ-EVT-08** Closing an event shows every entry that is **not confirmed safe** (§8.3).
-- **REQ-EVT-09** Close is blocked while any entry is not confirmed safe, unless the organizer resolves each one (§9) or explicitly acknowledges them with a written reason. The acknowledgement is recorded with the organizer's name and time.
-- **REQ-EVT-10** Close is blocked while any paired device has unsynced scans, unless the organizer acknowledges it.
+- **REQ-EVT-09** Close is blocked while any entry is not confirmed safe, unless the organizer resolves each one (§9) or explicitly acknowledges them with a written reason. The acknowledgement is recorded with the organizer's name and time, together with each swimmer acknowledged and their status at that moment. The check runs again when the organizer confirms: anyone who became not confirmed safe after the close page was opened must be seen first.
+- **REQ-EVT-10** Close is blocked while any paired phone that isn't revoked has unsent scans or hasn't synced for more than 2 minutes (REQ-MON-05), unless the organizer acknowledges it with a written reason. The admin close uses the same check but can't acknowledge.
 - **REQ-EVT-11** After close, devices are unpaired and new scans are rejected. Corrections are still possible through reviews, marked *post-close*.
 - **REQ-EVT-12** The event summary (§11) is produced at close.
 

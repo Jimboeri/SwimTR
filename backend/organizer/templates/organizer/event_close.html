@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}Close · {{ event.name }}{% endblock %}
+{% block content %}
+<p><a href="{% url 'organizer:event' event.id %}">← {{ event.name }}</a></p>
+<h1>Close {{ event.name }}?</h1>
+<p>After closing, phones can no longer send scans and the pairing QR stops working. Statuses can still be corrected on the review page, marked as after close.</p>
+
+{% for error in errors %}<p class="error">{{ error }}</p>{% endfor %}
+
+<form method="post" class="stack">
+  {% csrf_token %}
+
+  {% if check.not_safe %}
+    <h2 class="headline headline-danger">Not confirmed safe <span class="headline-number">{{ check.not_safe|length }}</span></h2>
+    <p>Resolve each one on the <a href="{% url 'organizer:event_review' event.id %}">review page</a> (for example, mark them out if they left by boat), or acknowledge them all below.</p>
+    <table class="table">
+      <thead><tr><th>Name</th><th>Status</th><th>Emergency contact</th></tr></thead>
+      <tbody>
+        {% for entry in check.not_safe %}
+          <tr>
+            <td>{{ entry.swimmer.last_name }}, {{ entry.swimmer.first_name }}<input type="hidden" name="seen_entry" value="{{ entry.id }}"></td>
+            <td>{{ entry.get_status_display }}{% if entry.needs_review %} · <strong>needs review</strong>{% endif %}</td>
+            <td>{{ entry.swimmer.emergency_contact_name }} <a href="tel:{{ entry.swimmer.emergency_contact_phone }}">{{ entry.swimmer.emergency_contact_phone }}</a></td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <label>Reason for closing with these swimmers not confirmed safe *
+      <textarea name="not_safe_reason" rows="3" maxlength="1000" placeholder="e.g. all seen on the beach at the briefing; checked by phone">{{ posted.not_safe_reason }}</textarea>
+    </label>
+  {% endif %}
+
+  {% if check.phones %}
+    <h2>Phones that may hold unsent scans</h2>
+    <ul class="phone-warnings">
+      {% for row in check.phones %}
+        <li>{{ row.device.label }} {{ row.warning }}.<input type="hidden" name="seen_phone" value="{{ row.device.id }}"></li>
+      {% endfor %}
+    </ul>
+    <p>Open the app on each phone and let it sync, then reload this page. If a phone is lost or not used, revoke it on the <a href="{% url 'organizer:event_dashboard' event.id %}#phones">dashboard</a>, or acknowledge below.</p>
+    <label>Reason for closing without their scans *
+      <textarea name="phones_reason" rows="2" maxlength="1000" placeholder="e.g. spare phone, never used">{{ posted.phones_reason }}</textarea>
+    </label>
+  {% endif %}
+
+  {% if check.uncollected %}
+    <p class="warning">{{ check.uncollected }} pool band{{ check.uncollected|pluralize }} not collected. This doesn't stop closing: see <a href="{% url 'organizer:event_pool_bands' event.id %}">pool bands not collected</a>.</p>
+  {% endif %}
+
+  {% if check.clean %}
+    <p class="headline headline-ok">Everyone is confirmed safe and every phone has synced.</p>
+  {% endif %}
+
+  <p class="muted">Your name and the time are recorded with the close{% if not check.clean %} and the reasons{% endif %}.</p>
+  <div class="row-actions">
+    <button type="submit" onclick="return confirm('Close {{ event.name|escapejs }}? This is final.')">{% if check.clean %}Close event{% else %}Acknowledge and close{% endif %}</button>
+    <a class="button secondary" href="{% url 'organizer:event' event.id %}">Cancel</a>
+  </div>
+</form>
+{% endblock %}

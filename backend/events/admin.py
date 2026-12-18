@@ -2,9 +2,10 @@
 events.services (open, start, close), so state fields are read-only here."""
 
 from django.contrib import admin, messages
+from django.core.exceptions import ValidationError
 
 from . import services
-from .models import EntryActiveChange, Event, EventEntry, Phase
+from .models import EntryActiveChange, Event, EventEntry, NotSafeAtClose, Phase
 
 
 class PhaseInline(admin.TabularInline):
@@ -37,6 +38,8 @@ class EventAdmin(admin.ModelAdmin):
         "started_by_device",
         "closed_at",
         "closed_by",
+        "close_not_safe_reason",
+        "close_phones_reason",
     ]
     inlines = [PhaseInline]
     actions = ["open_events", "start_events", "start_next_phase", "close_events"]
@@ -45,7 +48,7 @@ class EventAdmin(admin.ModelAdmin):
         for event in queryset:
             try:
                 transition(event)
-            except services.InvalidTransition as exc:
+            except ValidationError as exc:  # InvalidTransition, or the close check
                 self.message_user(
                     request, f"{event}: not {verb}. {' '.join(exc.messages)}", messages.ERROR
                 )
@@ -69,9 +72,11 @@ class EventAdmin(admin.ModelAdmin):
             lambda e: services.start_next_phase(e, request.user),
         )
 
-    @admin.action(description="Close selected events (only when everyone is confirmed safe)")
+    @admin.action(
+        description="Close selected events (only when everyone is safe and phones synced)"
+    )
     def close_events(self, request, queryset):
-        self._run(request, queryset, "closed", lambda e: _close_if_all_safe(e, request.user))
+        self._run(request, queryset, "closed", lambda e: _close(e, request.user))
 
     def save_model(self, request, obj, form, change):
         if not change:
@@ -110,18 +115,12 @@ class EventEntryAdmin(admin.ModelAdmin):
         recalculate_entry(obj)  # e.g. active changed, or late arrival in a mass start
 
 
-def _close_if_all_safe(event: Event, user) -> Event:
-    """Admin close: refuse while anyone is not confirmed safe (§8.3, REQ-EVT-09).
-    Acknowledging with a written reason is the organizer close screen (P4-13)."""
-    from tagging.counts import not_confirmed_safe_entries  # tagging depends on events
+def _close(event: Event, user) -> Event:
+    """Admin close: the same safety check as the organizer close page (REQ-EVT-08 to
+    10), but with no way to acknowledge; that is done on the organizer close page."""
+    from tagging.closing import close  # tagging depends on events
 
-    not_safe = not_confirmed_safe_entries(event).count()
-    if not_safe:
-        raise services.InvalidTransition(
-            f"{not_safe} swimmer(s) not confirmed safe: review them first.",
-            code="not_confirmed_safe",
-        )
-    return services.close_event(event, user)
+    return close(user, event)
 
 
 @admin.register(EntryActiveChange)
@@ -131,6 +130,23 @@ class EntryActiveChangeAdmin(admin.ModelAdmin):
     list_display = ["entry", "active", "previous_status", "changed_by", "changed_at"]
     list_filter = ["active", "entry__event"]
     search_fields = ["entry__swimmer__first_name", "entry__swimmer__last_name", "reason"]
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(NotSafeAtClose)
+class NotSafeAtCloseAdmin(admin.ModelAdmin):
+    """Read-only: swimmers acknowledged as not confirmed safe at close (P4-13)."""
+
+    list_display = ["entry", "status", "needs_review", "recorded_at"]
+    list_filter = ["entry__event"]
 
     def has_add_permission(self, request):
         return False

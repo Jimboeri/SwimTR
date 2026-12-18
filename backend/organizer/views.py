@@ -26,7 +26,7 @@ from events.entries import (
     previous_events,
     set_active,
 )
-from events.models import Event, EventEntry
+from events.models import Event, EventEntry, NotSafeAtClose
 from events.onsite import register_on_site
 from events.pairing import pairing_uri, qr_svg
 from events.pairing import regenerate as regenerate_pairing
@@ -62,7 +62,7 @@ from registry.visibility import (
     search_swimmers,
     visible_personal_bands,
 )
-from tagging import dashboard, devices, review_list
+from tagging import closing, dashboard, devices, review_list
 from tagging.counts import event_counts
 from tagging.reviews import StaleReview, record_review
 from tagging.roster import band_owners
@@ -190,6 +190,7 @@ def event_detail(request, event_id: int):
         "State": Event.State,
         "uncollected": uncollected(event).count(),
         "flagged": event.entries.filter(needs_review=True).count(),
+        "not_safe_at_close": NotSafeAtClose.objects.filter(entry__event=event).count(),
     }
     return render(request, "organizer/event.html", context)
 
@@ -557,6 +558,45 @@ def event_next_phase(request, event_id: int):
         lambda e: start_next_phase(e, request.user, expected_phase=expected),
         "Next phase started.",
     )
+
+
+def _ids(values) -> set[int]:
+    return {int(v) for v in values if v.isdigit()}
+
+
+@login_required
+@require_http_methods(["GET", "POST"])
+def event_close(request, event_id: int):
+    """Close with the safety check (REQ-EVT-08 to 10): list everyone not confirmed safe
+    and phones that may hold scans; close only when they are resolved or acknowledged
+    with a written reason. Uncollected pool bands are a warning (REQ-WRB-09)."""
+    event = _my_event(request, event_id)
+    if event.state != Event.State.RUNNING:
+        messages.info(request, "Only a running event can be closed.")
+        return redirect("organizer:event", event_id=event.pk)
+    errors: list[str] = []
+    if request.method == "POST":
+        try:
+            closing.close(
+                request.user,
+                event,
+                not_safe_reason=request.POST.get("not_safe_reason", ""),
+                phones_reason=request.POST.get("phones_reason", ""),
+                seen_entries=_ids(request.POST.getlist("seen_entry")),
+                seen_phones=_ids(request.POST.getlist("seen_phone")),
+            )
+        except ValidationError as exc:  # CloseRefused, or the state changed
+            errors = exc.messages
+        else:
+            messages.success(request, f"{event.name} closed. Phones can no longer send scans.")
+            return redirect("organizer:event", event_id=event.pk)
+    context = {
+        "event": event,
+        "check": closing.close_check(event),
+        "errors": errors,
+        "posted": request.POST,
+    }
+    return render(request, "organizer/event_close.html", context)
 
 
 # --- Event swimmers (P4-05) -----------------------------------------------------

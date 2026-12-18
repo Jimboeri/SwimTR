@@ -33,7 +33,15 @@
       </form>
     {% endwith %}
   {% endif %}
+  {% if event.state == State.RUNNING %}
+    <a class="button secondary" href="{% url 'organizer:event_close' event.id %}">Close event…</a>
+  {% endif %}
 </div>
+{% if event.state == State.CLOSED %}
+  <p class="muted">Closed {{ event.closed_at|date:"j M Y H:i" }} by {{ event.closed_by|default:"—" }}.</p>
+  {% if event.close_not_safe_reason %}<p class="warning">Closed with {{ not_safe_at_close }} swimmer{{ not_safe_at_close|pluralize }} not confirmed safe. Reason given: {{ event.close_not_safe_reason }}</p>{% endif %}
+  {% if event.close_phones_reason %}<p class="warning">Closed with phones that may have held unsent scans. Reason given: {{ event.close_phones_reason }}</p>{% endif %}
+{% endif %}
 <p class="row-actions">
   <a class="button" href="{% url 'organizer:event_dashboard' event.id %}">Dashboard</a>
   <a class="button" href="{% url 'organizer:event_swimmers' event.id %}">Swimmers ({{ event.entries.count }})</a>

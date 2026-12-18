@@ -8,6 +8,7 @@ from django.contrib import admin
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.urls import reverse
+from django.utils import timezone
 
 from events.models import Event, EventEntry
 from events.services import open_event, start_event
@@ -329,8 +330,20 @@ def test_admin_close_refused_while_someone_is_not_confirmed_safe(client, running
 def test_admin_closes_when_everyone_is_confirmed_safe(client, running, superuser):
     event, entry, *_ = running
     EventEntry.objects.filter(pk=entry.pk).update(status="out", needs_review=False)
+    Device.objects.filter(event=event).update(last_sync_at=timezone.now(), unsent_scans=0)
 
     act(client, "close_events", event)
 
     event.refresh_from_db()
     assert (event.state, event.closed_by) == (Event.State.CLOSED, superuser)
+
+
+def test_req_evt_10_admin_close_refused_while_a_phone_has_not_synced(client, running):
+    event, entry, *_ = running
+    EventEntry.objects.filter(pk=entry.pk).update(status="out", needs_review=False)
+
+    response = act(client, "close_events", event)
+
+    event.refresh_from_db()
+    assert event.state == Event.State.RUNNING
+    assert "phone(s) may hold unsent scans" in page_messages(response)[0]
