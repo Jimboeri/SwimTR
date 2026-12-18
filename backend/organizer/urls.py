@@ -15,6 +15,12 @@ urlpatterns = [
     path("groups/<int:group_id>/invites/", views.group_invite, name="group_invite"),
     path("groups/<int:group_id>/swimmers/", views.group_swimmers, name="group_swimmers"),
     path("groups/<int:group_id>/swimmers/add/", views.swimmer_add, name="swimmer_add"),
+    path("groups/<int:group_id>/swimmers/import/", views.swimmer_import, name="swimmer_import"),
+    path(
+        "groups/<int:group_id>/swimmers/import/template.csv",
+        views.swimmer_import_template,
+        name="swimmer_import_template",
+    ),
     path("groups/<int:group_id>/bands/", views.group_bands, name="group_bands"),
     path("groups/<int:group_id>/bands/add/", views.band_add, name="band_add"),
     path("groups/<int:group_id>/bands/<int:band_id>/", views.band_detail, name="band"),

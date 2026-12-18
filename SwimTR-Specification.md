@@ -149,7 +149,10 @@ A swimmer joins a group (gets a GroupMembership) the first time one of that grou
 ### 5.2 Registration
 
 - **REQ-REG-01** An organizer can add a swimmer manually with only name, email and emergency contact required (after the match check in REQ-REG-13).
-- **REQ-REG-02** An organizer can bulk import swimmers from CSV. Email is a required column. Import shows a preview with errors, duplicates within the file, and possible matches to existing swimmers (REQ-REG-13) before saving.
+- **REQ-REG-02** An organizer can bulk import swimmers into their group from CSV. Email is a required column. Import shows a preview with errors, duplicates within the file, and possible matches to existing swimmers (REQ-REG-13) before saving; nothing is saved until the organizer confirms.
+  Rows with errors and later copies of a row (same name and email) are not imported.
+  For each possible match the organizer chooses: use the existing swimmer, create a new one, or skip; a match with the same name and email is pre-selected.
+  Saving is all or nothing.
 - **REQ-REG-03** An organizer can copy swimmers from a previous event into a new one. Nothing is copied without an explicit organizer action.
 - **REQ-REG-04** On-site registration (new swimmer + wristband assignment) takes no more than one screen and can be done on a tablet in under a minute. Possible matches (REQ-REG-13) appear on the same screen, the pool band is optional (the swimmer may have their own), and the registration is all or nothing: if the band is refused, nothing is saved and the form keeps what was typed.
 - **REQ-REG-08** An organizer can mark an entry inactive (did not start). Inactive entries are excluded from counts and from a mass start — but an inactive entry that is not confirmed safe (e.g. tagged in anyway) is still counted and listed, so it never drops out of *not confirmed safe* (§8.3). Each change to inactive or back is recorded with who made it and when; marking an entry that is *In the water* as inactive needs a written reason. These records are never edited or deleted.
