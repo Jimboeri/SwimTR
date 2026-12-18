@@ -212,7 +212,7 @@ stateDiagram-v2
 - **REQ-EVT-09** Close is blocked while any entry is not confirmed safe, unless the organizer resolves each one (§9) or explicitly acknowledges them with a written reason. The acknowledgement is recorded with the organizer's name and time, together with each swimmer acknowledged and their status at that moment. The check runs again when the organizer confirms: anyone who became not confirmed safe after the close page was opened must be seen first.
 - **REQ-EVT-10** Close is blocked while any paired phone that isn't revoked has unsent scans or hasn't synced for more than 2 minutes (REQ-MON-05), unless the organizer acknowledges it with a written reason. The admin close uses the same check but can't acknowledge.
 - **REQ-EVT-11** After close, devices are unpaired and new scans are rejected. Corrections are still possible through reviews, marked *post-close*.
-- **REQ-EVT-12** The event summary (§11) is produced at close.
+- **REQ-EVT-12** The event summary (§11) is final at close. It can be viewed from the start of the event, marked provisional until closed. It is worked out from the stored history each time it is viewed, so post-close reviews appear in it; who was not confirmed safe at close is the snapshot taken then (REQ-EVT-09).
 
 ## 7. Tagging app (native Android)
 
@@ -317,7 +317,7 @@ This is the number the dashboard leads with and the number checked at close.
 - **REQ-TIM-01** Each in-water interval (tag-in → tag-out, or event/phase start → tag-out in mass start mode) has a start and end time. Intervals are worked out from the stored scans and reviews by the status engine whenever they are needed, not kept in a separate table, so they always agree with the swimmer's status. A repeated tag-in keeps the first start; a tag-out without a tag-in adds no time. An interval ended by a review ends when the organizer made the review.
 - **REQ-TIM-02** Total time in the water per swimmer, and per phase for multi-leg events, is calculated from the finished intervals; an interval counts for the phase it started in. A total that includes a time set by a review is marked approximate, and a swimmer still in the water is shown as such rather than given a total. It is shown on the summary; prominent display during the event is not required.
 - **REQ-RPT-01** The event summary contains: event name, date, site, group, the organizers who ran it (created, started, closed); total registered; tagged in; tagged out; not confirmed safe at close (with the acknowledgement reason, if any); anomalies and their resolutions; unknown-band scans; pool bands not collected (REQ-WRB-07); per-swimmer times; per-phase breakdown for multi-leg events.
-- **REQ-RPT-02** The summary can be viewed in the browser, printed, and exported as CSV.
+- **REQ-RPT-02** The summary can be viewed in the browser, printed, and exported as CSV. The CSV has one row per swimmer (bands, status, tagged in/out, first in and last out, total and per-phase minutes, approximate, not confirmed safe at close) and no email, emergency contact or birth details (REQ-PRV-02). Text that a spreadsheet could run as a formula is escaped.
 - **REQ-RPT-03** Past events and their summaries can be browsed by group and date.
 
 ## 12. Security and access

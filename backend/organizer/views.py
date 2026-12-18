@@ -2,6 +2,7 @@
 group-scoped helpers, so an organizer can never reach another group's data: a wrong
 ID is simply "not found" (REQ-SEC-02, P2-10)."""
 
+import csv
 from urllib.parse import quote
 
 from django.conf import settings
@@ -11,10 +12,11 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.db.models import Prefetch, Q
-from django.http import Http404
+from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.text import slugify
 from django.views.decorators.http import require_http_methods, require_POST
 
 from events.entries import (
@@ -62,7 +64,7 @@ from registry.visibility import (
     search_swimmers,
     visible_personal_bands,
 )
-from tagging import closing, dashboard, devices, review_list
+from tagging import closing, dashboard, devices, review_list, summary
 from tagging.counts import event_counts
 from tagging.reviews import StaleReview, record_review
 from tagging.roster import band_owners
@@ -558,6 +560,28 @@ def event_next_phase(request, event_id: int):
         lambda e: start_next_phase(e, request.user, expected_phase=expected),
         "Next phase started.",
     )
+
+
+@login_required
+def event_summary(request, event_id: int):
+    """Event summary (REQ-RPT-01/02, REQ-EVT-12): print-friendly; provisional until
+    the event is closed."""
+    event = _my_event(request, event_id)
+    context = {"event": event, "summary": summary.build(event), "State": Event.State}
+    return render(request, "organizer/event_summary.html", context)
+
+
+@login_required
+def event_summary_csv(request, event_id: int):
+    """The summary's swimmer table as CSV, without contact details (REQ-RPT-02)."""
+    event = _my_event(request, event_id)
+    response = HttpResponse(content_type="text/csv; charset=utf-8")
+    name = slugify(event.name) or "event"
+    response["Content-Disposition"] = f'attachment; filename="{event.date:%Y-%m-%d}-{name}.csv"'
+    response.write("\ufeff")  # so Excel reads UTF-8 names correctly
+    writer = csv.writer(response)
+    writer.writerows(summary.csv_rows(summary.build(event)))
+    return response
 
 
 def _ids(values) -> set[int]:

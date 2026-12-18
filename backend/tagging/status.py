@@ -110,6 +110,8 @@ class Result:
     in_water_since: datetime.datetime | None = None
     # Every stretch in the water, in order; the last is open while in the water.
     intervals: tuple[Interval, ...] = ()
+    # Every flag ever raised, including those a review has since resolved (REQ-RPT-01).
+    raised: tuple[Flag, ...] = ()
 
 
 # §8.2 transition table: (current status, action) -> (new status, flag reason or None).
@@ -158,6 +160,11 @@ class _State:
     previous: Scan | None = None
     in_water_since: datetime.datetime | None = None
     intervals: list[Interval] = field(default_factory=list)
+    raised: list[Flag] = field(default_factory=list)
+
+    def flag(self, flag: Flag) -> None:
+        self.flags.append(flag)
+        self.raised.append(flag)
 
     def set_status(self, status: str, when: datetime.datetime, source: Source) -> None:
         """Change the status, keeping when the swimmer went into the water. Staying in
@@ -217,7 +224,7 @@ def _replay(timeline: list[_Item], multi_leg: bool, window: datetime.timedelta |
             state.in_by_auto_start = False
             state.flags = []  # a review resolves everything before it
             if stale:  # REQ-REV-05: the review was made without seeing these scans
-                state.flags.append(Flag(Reason.SCAN_AFTER_REVIEW, late[0].id, item.time))
+                state.flag(Flag(Reason.SCAN_AFTER_REVIEW, late[0].id, item.time))
             continue
 
         scan = item
@@ -230,7 +237,7 @@ def _replay(timeline: list[_Item], multi_leg: bool, window: datetime.timedelta |
         if scan.action == COLLECT:
             # REQ-WRB-06: never changes status; flag if not confirmed safe (§8.3).
             if state.status == IN_WATER or state.flags:
-                state.flags.append(Flag(Reason.COLLECTED_WHILE_NOT_SAFE, scan.id, scan.time))
+                state.flag(Flag(Reason.COLLECTED_WHILE_NOT_SAFE, scan.id, scan.time))
             continue
 
         if scan.action == TAG_IN and state.in_by_auto_start:
@@ -241,7 +248,7 @@ def _replay(timeline: list[_Item], multi_leg: bool, window: datetime.timedelta |
         state.set_status(new_status, scan.time, Source.SCAN)
         state.in_by_auto_start = False
         if reason is not None:
-            state.flags.append(Flag(reason=reason, scan_id=scan.id, time=scan.time))
+            state.flag(Flag(reason=reason, scan_id=scan.id, time=scan.time))
 
     return state
 
@@ -277,6 +284,7 @@ def compute_status(
         duplicates=tuple(state.duplicates),
         in_water_since=state.in_water_since,
         intervals=tuple(state.intervals),
+        raised=tuple(state.raised),
     )
 
 
