@@ -16,6 +16,7 @@ Clock: every time the engine sees is on the server clock. A scan's device time i
 corrected by the clock offset recorded with it; reviews are already server times.
 """
 
+import dataclasses
 import datetime
 from dataclasses import dataclass, field
 from enum import StrEnum
@@ -76,6 +77,28 @@ class Flag:
     time: datetime.datetime
 
 
+class Source(StrEnum):
+    """What started or ended an in-water interval (REQ-TIM-01)."""
+
+    SCAN = "scan"
+    MASS_START = "mass_start"  # REQ-STA-08
+    REVIEW = "review"  # when the organizer acted, not when the swimmer moved
+
+
+@dataclass(frozen=True)
+class Interval:
+    """One stretch in the water (REQ-TIM-01). end is None while still in the water."""
+
+    start: datetime.datetime
+    start_source: Source
+    end: datetime.datetime | None = None
+    end_source: Source | None = None
+
+    @property
+    def duration(self) -> datetime.timedelta | None:
+        return None if self.end is None else self.end - self.start
+
+
 @dataclass(frozen=True)
 class Result:
     status: str
@@ -85,6 +108,8 @@ class Result:
     duplicates: tuple[int, ...] = ()
     # When the swimmer last went into the water, if they are in it now (REQ-MON-02).
     in_water_since: datetime.datetime | None = None
+    # Every stretch in the water, in order; the last is open while in the water.
+    intervals: tuple[Interval, ...] = ()
 
 
 # §8.2 transition table: (current status, action) -> (new status, flag reason or None).
@@ -132,14 +157,21 @@ class _State:
     duplicates: list[int] = field(default_factory=list)
     previous: Scan | None = None
     in_water_since: datetime.datetime | None = None
+    intervals: list[Interval] = field(default_factory=list)
 
-    def set_status(self, status: str, when: datetime.datetime) -> None:
+    def set_status(self, status: str, when: datetime.datetime, source: Source) -> None:
         """Change the status, keeping when the swimmer went into the water. Staying in
-        the water (e.g. a repeated tag-in) keeps the earlier time."""
+        the water (e.g. a repeated tag-in) keeps the earlier time. Leaving the water
+        ends the open interval; going in starts a new one (REQ-TIM-01)."""
         if status != IN_WATER:
+            if self.in_water_since is not None and self.intervals:
+                self.intervals[-1] = dataclasses.replace(
+                    self.intervals[-1], end=when, end_source=source
+                )
             self.in_water_since = None
         elif self.status != IN_WATER or self.in_water_since is None:
             self.in_water_since = when
+            self.intervals.append(Interval(start=when, start_source=source))
         self.status = status
 
     def view(self) -> tuple[str, tuple[tuple[Reason, int], ...]]:
@@ -165,7 +197,7 @@ def _replay(timeline: list[_Item], multi_leg: bool, window: datetime.timedelta |
     for key, item in timeline:
         if item == _AUTO_START:
             if state.status == NOT_EXPECTED:  # REQ-STA-08
-                state.set_status(IN_WATER, key[0])
+                state.set_status(IN_WATER, key[0], Source.MASS_START)
                 state.in_by_auto_start = True
             continue
 
@@ -181,7 +213,7 @@ def _replay(timeline: list[_Item], multi_leg: bool, window: datetime.timedelta |
                 stale = seen.view() != state.view() and not agrees
             else:
                 stale = False
-            state.set_status(item.new_status, item.time)
+            state.set_status(item.new_status, item.time, Source.REVIEW)
             state.in_by_auto_start = False
             state.flags = []  # a review resolves everything before it
             if stale:  # REQ-REV-05: the review was made without seeing these scans
@@ -206,7 +238,7 @@ def _replay(timeline: list[_Item], multi_leg: bool, window: datetime.timedelta |
             continue
 
         new_status, reason = _apply(state.status, scan.action, multi_leg)
-        state.set_status(new_status, scan.time)
+        state.set_status(new_status, scan.time, Source.SCAN)
         state.in_by_auto_start = False
         if reason is not None:
             state.flags.append(Flag(reason=reason, scan_id=scan.id, time=scan.time))
@@ -244,6 +276,7 @@ def compute_status(
         flags=tuple(state.flags),
         duplicates=tuple(state.duplicates),
         in_water_since=state.in_water_since,
+        intervals=tuple(state.intervals),
     )
 
 
