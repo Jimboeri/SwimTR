@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Past events · {{ group.name }}{% endblock %}
+{% block content %}
+<p><a href="{% url 'organizer:group' group.id %}">← {{ group.name }}</a></p>
+<h1>Past events of {{ group.name }}</h1>
+
+{% if years %}
+  <form method="get" class="row-actions">
+    <label>Year
+      <select name="year" onchange="this.form.submit()">
+        <option value="">All years</option>
+        {% for y in years %}<option value="{{ y }}"{% if year == y|stringformat:"d" %} selected{% endif %}>{{ y }}</option>{% endfor %}
+      </select>
+    </label>
+    <noscript><button type="submit" class="secondary">Show</button></noscript>
+  </form>
+{% endif %}
+
+<table class="table">
+  <thead><tr><th>Date</th><th>Event</th><th>Location</th><th>Swimmers</th><th>Not safe at close</th><th>Summary</th></tr></thead>
+  <tbody>
+    {% for event in page %}
+      <tr>
+        <td>{{ event.date|date:"j M Y" }}</td>
+        <td><a href="{% url 'organizer:event' event.id %}">{{ event.name }}</a></td>
+        <td>{{ event.site|default:"—" }}</td>
+        <td>{{ event.swimmers }}</td>
+        <td>{% if event.not_safe_at_close %}<strong>{{ event.not_safe_at_close }}</strong>{% else %}0{% endif %}</td>
+        <td class="row-actions">
+          <a href="{% url 'organizer:event_summary' event.id %}">View</a>
+          <a href="{% url 'organizer:event_summary_csv' event.id %}">CSV</a>
+        </td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="6" class="muted">No closed events{% if year %} in {{ year }}{% endif %}.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+{% if page.has_other_pages %}
+  <p class="row-actions">
+    {% if page.has_previous %}<a href="?{% if year %}year={{ year }}&amp;{% endif %}page={{ page.previous_page_number }}">← Newer</a>{% endif %}
+    <span class="muted">Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+    {% if page.has_next %}<a href="?{% if year %}year={{ year }}&amp;{% endif %}page={{ page.next_page_number }}">Older →</a>{% endif %}
+  </p>
+{% endif %}
+{% endblock %}

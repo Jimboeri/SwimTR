@@ -10,8 +10,9 @@ from django.contrib import messages
 from django.contrib.auth import get_user_model, login
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import Prefetch, Q
+from django.db.models import Count, Prefetch, Q
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -116,17 +117,45 @@ def group_detail(request, group_id: int):
     return _group_page(request, _my_group(request, group_id))
 
 
+RECENT_CLOSED = 5
+
+
 def _group_page(request, group, invite_form=None, new_link: str = ""):
     events = events_for_user(request.user).filter(group=group).order_by("-date", "-id")
+    closed = events.filter(state=Event.State.CLOSED)
     context = {
         "group": group,
-        "events": events,
+        # Events not closed yet, then the most recent closed ones (REQ-RPT-03).
+        "events": [*events.exclude(state=Event.State.CLOSED), *closed[:RECENT_CLOSED]],
+        "past_count": closed.count(),
         "organizers": group.organizers.order_by("first_name", "last_name", "username"),
         "invites": pending_invites(group).order_by("-created_at"),
         "invite_form": invite_form or CoOrganizerInviteForm(),
         "new_link": new_link,
     }
     return render(request, "organizer/group.html", context)
+
+
+PAST_PER_PAGE = 50
+
+
+@login_required
+def group_past_events(request, group_id: int):
+    """Closed events of the group, newest first, by year, with their summaries
+    (REQ-RPT-03)."""
+    group = _my_group(request, group_id)
+    closed = events_for_user(request.user).filter(group=group, state=Event.State.CLOSED)
+    years = [d.year for d in closed.dates("date", "year", order="DESC")]
+    year = request.GET.get("year", "")
+    year = year if year.isdigit() else ""
+    shown = closed.filter(date__year=int(year)) if year else closed
+    shown = shown.annotate(
+        swimmers=Count("entries", filter=Q(entries__active=True), distinct=True),
+        not_safe_at_close=Count("entries__not_safe_at_close", distinct=True),
+    ).order_by("-date", "-closed_at", "-id")
+    page = Paginator(shown, PAST_PER_PAGE).get_page(request.GET.get("page"))
+    context = {"group": group, "page": page, "years": years, "year": year}
+    return render(request, "organizer/group_past_events.html", context)
 
 
 @login_required
