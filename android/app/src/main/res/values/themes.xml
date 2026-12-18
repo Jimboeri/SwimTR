@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Placeholder theme; branding is Phase 7 (P7-07). -->
+    <style name="Theme.SwimTR" parent="Theme.MaterialComponents.DayNight.NoActionBar" />
+</resources>

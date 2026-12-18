@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SwimTR</string>
+    <string name="not_paired">Not paired to an event yet</string>
+    <string name="not_paired_help">Pairing with the event QR code comes in a later version.</string>
+</resources>

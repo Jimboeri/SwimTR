@@ -1,0 +1,46 @@
+# SwimTR Android app
+
+The tagging app staff use at events: swimmers tap their NFC band on the phone when
+they enter and leave the water.
+Requirements are in [SwimTR-Specification.md](../SwimTR-Specification.md) (§7 tagging, §9 offline); the cards are in Phase 3 of [SwimTR-Plan.md](../SwimTR-Plan.md).
+
+## Status
+
+P3-05: an empty project with a placeholder screen.
+NFC reading, pairing, the local database and sync arrive in the next Phase 3 cards.
+
+## Build and test
+
+Everything runs in the Docker toolchain image (P3-00), from the repo root:
+
+```bash
+make android-image      # once, or after docker/android/Dockerfile changes
+make android-check      # lint + unit tests: must pass before an app card is Done
+make android-build      # debug APK
+adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+```
+
+The first run downloads Gradle and the libraries into `~/.cache/swimtr-gradle` and takes a few minutes.
+Memory is capped for a 6 GB laptop (see the Makefile).
+Android Studio can also open this folder, but it isn't needed.
+
+## Layout
+
+```text
+android/
+├── settings.gradle.kts     # plugin versions (Android Gradle Plugin, Kotlin)
+├── app/build.gradle.kts    # SDK levels, dependencies
+└── app/src/
+    ├── main/java/nz/co/swimscape/swimtr/   # app code
+    ├── main/res/                            # layouts, strings, theme
+    └── test/java/nz/co/swimscape/swimtr/   # JVM unit tests (JUnit)
+```
+
+## Conventions
+
+- Application ID `nz.co.swimscape.swimtr` (decided 2026-12-19).
+- Kotlin, Android Studio default style. Views with view binding, not Compose.
+- minSdk 26, targetSdk 34.
+- Keep logic in plain Kotlin classes with no Android types, so it can be unit-tested on the JVM.
+- Tag UIDs: upper-case hex, no separators, as on the server (see CLAUDE.md).
+- NFC behaviour is checked by hand on a real phone: record the phone model and result on the Deck card.
