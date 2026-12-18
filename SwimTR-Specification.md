@@ -314,8 +314,8 @@ This is the number the dashboard leads with and the number checked at close.
 
 ## 11. Time tracking and reporting
 
-- **REQ-TIM-01** Each in-water interval (tag-in → tag-out, or event/phase start → tag-out in mass start mode) is stored with start and end time.
-- **REQ-TIM-02** Total time in the water per swimmer, and per phase for multi-leg events, is calculated from the intervals. It is shown on the summary; prominent display during the event is not required.
+- **REQ-TIM-01** Each in-water interval (tag-in → tag-out, or event/phase start → tag-out in mass start mode) has a start and end time. Intervals are worked out from the stored scans and reviews by the status engine whenever they are needed, not kept in a separate table, so they always agree with the swimmer's status. A repeated tag-in keeps the first start; a tag-out without a tag-in adds no time. An interval ended by a review ends when the organizer made the review.
+- **REQ-TIM-02** Total time in the water per swimmer, and per phase for multi-leg events, is calculated from the finished intervals; an interval counts for the phase it started in. A total that includes a time set by a review is marked approximate, and a swimmer still in the water is shown as such rather than given a total. It is shown on the summary; prominent display during the event is not required.
 - **REQ-RPT-01** The event summary contains: event name, date, site, group, the organizers who ran it (created, started, closed); total registered; tagged in; tagged out; not confirmed safe at close (with the acknowledgement reason, if any); anomalies and their resolutions; unknown-band scans; pool bands not collected (REQ-WRB-07); per-swimmer times; per-phase breakdown for multi-leg events.
 - **REQ-RPT-02** The summary can be viewed in the browser, printed, and exported as CSV.
 - **REQ-RPT-03** Past events and their summaries can be browsed by group and date.
