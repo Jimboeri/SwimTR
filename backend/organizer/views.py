@@ -62,9 +62,9 @@ from registry.visibility import (
     search_swimmers,
     visible_personal_bands,
 )
-from tagging import dashboard, devices
+from tagging import dashboard, devices, review_list
 from tagging.counts import event_counts
-from tagging.reviews import record_review
+from tagging.reviews import StaleReview, record_review
 from tagging.roster import band_owners
 
 from .forms import (
@@ -185,7 +185,12 @@ def group_remove_organizer(request, group_id: int, user_id: int):
 @login_required
 def event_detail(request, event_id: int):
     event = get_object_or_404(events_for_user(request.user).select_related("group"), pk=event_id)
-    context = {"event": event, "State": Event.State, "uncollected": uncollected(event).count()}
+    context = {
+        "event": event,
+        "State": Event.State,
+        "uncollected": uncollected(event).count(),
+        "flagged": event.entries.filter(needs_review=True).count(),
+    }
     return render(request, "organizer/event.html", context)
 
 
@@ -713,6 +718,57 @@ def event_entry_out(request, event_id: int, entry_id: int):
             return redirect("organizer:event_swimmers", event_id=event.pk)
     context = {"event": event, "entry": entry, "error": error}
     return render(request, "organizer/entry_out.html", context)
+
+
+@login_required
+@require_http_methods(["GET", "POST"])
+def event_review(request, event_id: int):
+    """Review screen (spec §9): one list, flagged swimmers first with why and the scans
+    behind it (REQ-REV-01/04); set any swimmer's status with a reason, which records a
+    Review and recalculates (REQ-REV-02/03). Works after close, marked (REQ-EVT-11)."""
+    event = _my_event(request, event_id)
+    error_for, error, posted = None, "", {}
+    if request.method == "POST":
+        entry = get_object_or_404(
+            event.entries.select_related("swimmer"), pk=request.POST.get("entry")
+        )
+        posted = request.POST
+        try:
+            record_review(
+                request.user,
+                entry,
+                request.POST.get("status", ""),
+                request.POST.get("reason", ""),
+                expected_version=request.POST.get("version", ""),
+            )
+        except StaleReview as exc:
+            messages.error(request, f"{entry.swimmer.full_name}: {exc.messages[0]}")
+            return redirect(
+                reverse("organizer:event_review", args=[event.pk]) + f"#entry-{entry.pk}"
+            )
+        except ValidationError as exc:
+            error_for, error = entry.pk, exc.messages[0]
+        else:
+            entry.refresh_from_db()
+            messages.success(
+                request, f"{entry.swimmer.full_name} set to {entry.get_status_display()}."
+            )
+            return redirect(
+                reverse("organizer:event_review", args=[event.pk]) + f"#entry-{entry.pk}"
+            )
+    rows = review_list.rows(event)
+    context = {
+        "event": event,
+        "rows": rows,
+        "flagged_count": sum(r.flagged for r in rows),
+        "statuses": review_list.STATUS_CHOICES,
+        "reviews": review_list.reviews_made(event),
+        "error_for": error_for,
+        "error": error,
+        "posted": posted,
+        "State": Event.State,
+    }
+    return render(request, "organizer/event_review.html", context)
 
 
 def _band_mailto(event, entry) -> str:

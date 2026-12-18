@@ -12,7 +12,7 @@
     <div{% if counts.in_water %} class="count-danger"{% endif %}><dt>In the water</dt><dd>{{ counts.in_water }}</dd></div>
     <div><dt>Out</dt><dd>{{ counts.out }}</dd></div>
     <div><dt>Waiting to start</dt><dd>{{ counts.not_expected }}</dd></div>
-    <div{% if counts.flagged %} class="count-danger"{% endif %}><dt>Needs review</dt><dd>{{ counts.flagged }}</dd></div>
+    <div{% if counts.flagged %} class="count-danger"{% endif %}><dt><a href="{% url 'organizer:event_review' event.id %}">Needs review</a></dt><dd>{{ counts.flagged }}</dd></div>
     <div{% if counts.unknown_band_scans %} class="count-warn"{% endif %}><dt>Unknown band scans</dt><dd>{{ counts.unknown_band_scans }}</dd></div>
     <div{% if uncollected %} class="count-warn"{% endif %}><dt><a href="{% url 'organizer:event_pool_bands' event.id %}">Pool bands not collected</a></dt><dd>{{ uncollected }}</dd></div>
   </dl>

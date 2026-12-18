@@ -264,8 +264,9 @@ def server_clock(tag: TagEvent) -> datetime.datetime:
     return tag.device_time + datetime.timedelta(milliseconds=tag.clock_offset_ms)
 
 
-def recalculate_entry(entry: EventEntry) -> Result:
-    """Recalculate an entry from its full history and save the cached status."""
+def evaluate_entry(entry: EventEntry) -> Result:
+    """Run the engine on an entry's full history without saving anything, e.g. to
+    show why it is flagged (REQ-REV-01)."""
     event = entry.event
     scans = [
         Scan(
@@ -281,7 +282,7 @@ def recalculate_entry(entry: EventEntry) -> Result:
         Correction(new_status=r.new_status, time=r.created_at, id=r.id) for r in entry.reviews.all()
     ]
     auto_start = event.mode == Event.Mode.SINGLE_AUTO and entry.active  # REQ-REG-08
-    result = compute_status(
+    return compute_status(
         scans,
         reviews,
         multi_leg=event.is_multi_leg,
@@ -289,6 +290,10 @@ def recalculate_entry(entry: EventEntry) -> Result:
         duplicate_window=datetime.timedelta(seconds=event.group.duplicate_window_seconds),
     )
 
+
+def recalculate_entry(entry: EventEntry) -> Result:
+    """Recalculate an entry from its full history and save the cached status."""
+    result = evaluate_entry(entry)
     cached = (entry.status, entry.needs_review, entry.in_water_since)
     if cached != (result.status, result.needs_review, result.in_water_since):
         entry.status = result.status
