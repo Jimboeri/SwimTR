@@ -112,7 +112,7 @@ When a tag is scanned, SwimTR looks up both and resolves the tag UID to one entr
 |---|---|---|
 | SwimGroup | name, default location | One club or organization |
 | Organizer | user account, groups (many-to-many) | A group has one or more organizers (REQ-ROL-01) |
-| Swimmer | SwimTR swimmer ID, name, email, emergency contact name + phone, birth month/year (optional), "only my groups" flag (REQ-REG-17), personal bands (none, one or several — REQ-WRB-10) | **One shared record per person across all groups** (§5.1). Full date of birth is **not** collected |
+| Swimmer | SwimTR swimmer ID, name, email, emergency contact name + phone, birth month/year (optional), "only my groups" flag (REQ-REG-17), personal bands (none, one or several — REQ-WRB-10), anonymised at / by (REQ-PRV-04) | **One shared record per person across all groups** (§5.1). Full date of birth is **not** collected |
 | GroupMembership | swimmer, group, group notes (optional), date added | Links a swimmer to each group they swim with. Notes are visible only to that group |
 | Wristband | issuing group, tag UID (unique), label printed on band (unique in the group), kind (personal / pool), allocated swimmer (personal only), status (REQ-WRB-08) | §5.3. A personal band is allocated to a swimmer here; a pool band is never allocated to a swimmer, only handed out on an EventEntry |
 | Event | name, date, location, mode (single-leg tag-in required / single-leg mass start / multi-leg), state, created by, closed by, close acknowledgement reasons (not confirmed safe; phones not synced) | One QR code per event; reasons REQ-EVT-09/10 |
@@ -122,7 +122,7 @@ When a tag is scanned, SwimTR looks up both and resolves the tag UID to one entr
 | NotSafeAtClose | entry, status and needs-review at close, time | Snapshot of each swimmer acknowledged as not confirmed safe when the event closed; post-close reviews don't change it. Append-only (also enforced in the database), REQ-EVT-09, REQ-RPT-01 |
 | Device | event, device label, token (stored hashed), last sync time, clock offset, unsent scans the phone last reported, revoked (time, by whom) | One per paired phone per event |
 | TagEvent | scan UUID, device, tag UID, resolved entry (nullable), action (in / out / collect), device time, server time, phase, outcome | Append-only (also enforced in the database). *Outcome* is how the tag resolved on arrival: matched, unknown band, or lost/retired band. Whether a scan was a duplicate or an anomaly depends on the order of all scans, so the status engine calculates it (§8) — it is not stored |
-| SwimmerChange | swimmer, field, old value, new value, changed by, time | Append-only history of shared details (REQ-REG-14) |
+| SwimmerChange | swimmer, field, old value, new value, changed by, time | Append-only history of shared details (REQ-REG-14). The one permitted change: anonymising blanks the old and new values (REQ-PRV-04) |
 | BandChange | band, change (added / allocated / taken back / kind / status / handed out / hand-out undone / collected), old and new swimmer, old and new value, changed by, time | Append-only (also enforced in the database), REQ-WRB-12. For a pool band the swimmer is who it was handed to |
 | OrganizerInvite | group, one-time token (stored hashed), email (optional), created by, expires, accepted by / at, cancelled by / at | REQ-ROL-05/06 |
 | OrganizerRemoval | group, user, removed by, time | Someone stopped being an organizer (REQ-ROL-07) |
@@ -340,6 +340,10 @@ SwimTR holds personal information (names, emails, emergency contacts, birth mont
 - **REQ-PRV-02** Email and emergency contact details are visible only to organizers of groups the swimmer belongs to, and to super users. They are never stored on tagging phones.
 - **REQ-PRV-03** Event records (TagEvents, reviews, summaries) are kept indefinitely for safety audit.
 - **REQ-PRV-04** A super user can anonymise a swimmer on request: personal details are removed in every group and event records keep only the swimmer ID. (Super user rather than organizer, because the record is shared across groups.)
+  Name, email, emergency contact and birth month/year are replaced or cleared ("Anonymised swimmer <ID>"), group notes are cleared, the values in the change history are blanked, and personal bands go back to their issuing group.
+  It is refused while the swimmer is entered in an event that is not closed, because the emergency contact may still be needed.
+  Anonymised swimmers no longer appear in search, the match check, group swimmer lists or lists to enter in an event, and their details can't be edited.
+  It is done from Django admin, after a confirmation page, and can't be undone. Reasons that organizers typed in event records are not changed.
 - **REQ-PRV-06** The privacy notice tells swimmers that their name, email and emergency contact are held in a register shared by the groups that use SwimTR, what the email is used for (REQ-PRV-07), and that they can ask to be hidden from other groups (REQ-REG-17).
 - **REQ-PRV-07** A swimmer's email is used only to contact them about events they took part in, such as returning a pool band. It is not used for marketing.
 - **REQ-PRV-08** Access requests (REQ-ROL-10) hold personal details of people who aren't organizers yet. They are kept while open and deleted 90 days after being approved or declined.

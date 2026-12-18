@@ -14,6 +14,7 @@ from .access_requests import (
     email_decline,
     email_invite,
 )
+from .anonymise import AnonymiseRefused, anonymise, open_events
 from .forms import ApproveForm, DeclineForm, OrganizerInviteForm
 from .invites import cancel_invite, create_invite, send_invite_email
 from .models import (
@@ -67,11 +68,65 @@ class SwimmerChangeInline(ReadOnlyAdminMixin, admin.TabularInline):
 
 @admin.register(Swimmer)
 class SwimmerAdmin(admin.ModelAdmin):
-    list_display = ["id", "last_name", "first_name", "birth_year", "only_my_groups"]
+    list_display = ["id", "last_name", "first_name", "birth_year", "only_my_groups", "anonymised"]
     search_fields = ["first_name", "last_name", "email"]
-    fields = [*SHARED_FIELDS, "created_at", "updated_at"]
-    readonly_fields = ["created_at", "updated_at"]
+    fields = [*SHARED_FIELDS, "created_at", "updated_at", "anonymise_link"]
+    readonly_fields = ["created_at", "updated_at", "anonymise_link"]
     inlines = [MembershipInline, SwimmerChangeInline]
+
+    @admin.display(boolean=True, ordering="anonymised_at")
+    def anonymised(self, obj):
+        return obj.is_anonymised
+
+    @admin.display(description="Anonymise")
+    def anonymise_link(self, obj):
+        if obj is None or obj.pk is None:
+            return "-"
+        if obj.is_anonymised:
+            by = obj.anonymised_by or "a removed user"
+            return f"Anonymised {obj.anonymised_at:%d %b %Y} by {by}"
+        url = reverse("admin:registry_swimmer_anonymise", args=[obj.pk])
+        return format_html('<a href="{}">Anonymise this swimmer…</a>', url)
+
+    def get_readonly_fields(self, request, obj=None):
+        if obj is not None and obj.is_anonymised:
+            return [*SHARED_FIELDS, "created_at", "updated_at", "anonymise_link"]
+        return self.readonly_fields
+
+    def get_urls(self):
+        view = path(
+            "<int:pk>/anonymise/",
+            self.admin_site.admin_view(self.anonymise_view),
+            name="registry_swimmer_anonymise",
+        )
+        return [view, *super().get_urls()]
+
+    def anonymise_view(self, request, pk):
+        """Confirm, then anonymise (REQ-PRV-04). Super users only."""
+        if not request.user.is_superuser:
+            raise PermissionDenied
+        swimmer = get_object_or_404(Swimmer, pk=pk)
+        change_url = reverse("admin:registry_swimmer_change", args=[pk])
+        if request.method == "POST":
+            try:
+                anonymise(request.user, swimmer)
+            except AnonymiseRefused as error:
+                self.message_user(request, " ".join(error.messages), messages.ERROR)
+            else:
+                self.message_user(request, f"Swimmer {pk} has been anonymised.", messages.SUCCESS)
+            return redirect(change_url)
+        context = {
+            **self.admin_site.each_context(request),
+            "title": "Anonymise swimmer",
+            "opts": self.model._meta,
+            "swimmer": swimmer,
+            "change_url": change_url,
+            "open_events": open_events(swimmer).distinct().order_by("date"),
+            "groups": swimmer.memberships.select_related("group"),
+            "entries": swimmer.entries.count(),
+            "bands": swimmer.personal_bands.filter(status=Wristband.Status.ALLOCATED),
+        }
+        return TemplateResponse(request, "admin/registry/swimmer/anonymise.html", context)
 
     def save_model(self, request, obj, form, change):
         if not change:

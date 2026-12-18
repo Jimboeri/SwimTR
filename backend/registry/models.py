@@ -56,6 +56,17 @@ class Swimmer(models.Model):
     # On the swimmer's request: hidden from other groups' search and match check
     # (REQ-REG-17). Groups they already belong to are unaffected.
     only_my_groups = models.BooleanField(default=False)
+    # Set when a super user anonymises the swimmer on request (REQ-PRV-04): personal
+    # details are gone and only the swimmer ID remains for event records.
+    anonymised_at = models.DateTimeField(null=True, blank=True, editable=False)
+    anonymised_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+        editable=False,
+    )
     groups = models.ManyToManyField(SwimGroup, through="GroupMembership", related_name="swimmers")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -81,6 +92,10 @@ class Swimmer(models.Model):
     def save(self, *args, **kwargs):
         self.email = self.email.strip()
         super().save(*args, **kwargs)
+
+    @property
+    def is_anonymised(self) -> bool:
+        return self.anonymised_at is not None
 
     @property
     def full_name(self) -> str:

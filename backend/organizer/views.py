@@ -362,7 +362,9 @@ def request_sent(request):
 def group_swimmers(request, group_id: int):
     """The group's swimmers, with a name filter (REQ-REG-01)."""
     group = _my_group(request, group_id)
-    memberships = group.memberships.select_related("swimmer").order_by(
+    # Anonymised swimmers (REQ-PRV-04) are kept only for event records.
+    current = group.memberships.filter(swimmer__anonymised_at__isnull=True)
+    memberships = current.select_related("swimmer").order_by(
         "swimmer__last_name", "swimmer__first_name", "swimmer_id"
     )
     query = request.GET.get("q", "").strip()
@@ -374,7 +376,7 @@ def group_swimmers(request, group_id: int):
         "group": group,
         "memberships": memberships,
         "query": query,
-        "total": group.memberships.count(),
+        "total": current.count(),
     }
     return render(request, "organizer/swimmers.html", context)
 
@@ -557,6 +559,9 @@ def swimmer_edit(request, group_id: int, swimmer_id: int):
     tick (REQ-REG-17), and this group's notes."""
     membership = _my_membership(request, group_id, swimmer_id)
     group, swimmer = membership.group, membership.swimmer
+    if swimmer.is_anonymised:
+        messages.info(request, "This swimmer has been anonymised: there are no details to edit.")
+        return redirect("organizer:swimmer", group_id=group.pk, swimmer_id=swimmer.pk)
     data = request.POST or None
     # The details form works on its own copy; the service re-reads and compares.
     details_form = SwimmerDetailsForm(data, instance=Swimmer.objects.get(pk=swimmer.pk))
@@ -778,8 +783,10 @@ def event_swimmers(request, event_id: int):
     """Who is entered in the event, the group's swimmers not yet entered, and copying
     from a previous event (REQ-REG-03/08/09)."""
     event = _my_event(request, event_id)
-    not_entered = event.group.swimmers.exclude(entries__event=event).order_by(
-        "last_name", "first_name", "id"
+    not_entered = (
+        event.group.swimmers.filter(anonymised_at__isnull=True)
+        .exclude(entries__event=event)
+        .order_by("last_name", "first_name", "id")
     )
     query = request.GET.get("q", "").strip()
     context = {
@@ -1214,7 +1221,9 @@ def band_detail(request, group_id: int, band_id: int):
         "band": band,
         "Kind": Wristband.Kind,
         "Status": Wristband.Status,
-        "swimmers": group.swimmers.order_by("last_name", "first_name", "id"),
+        "swimmers": group.swimmers.filter(anonymised_at__isnull=True).order_by(
+            "last_name", "first_name", "id"
+        ),
         "changes": band.changes.select_related("old_swimmer", "new_swimmer", "changed_by"),
         # REQ-WRB-10: the swimmer's other bands, to mark an old one lost; never blocking.
         "other_bands": (
@@ -1234,7 +1243,10 @@ def band_change(request, group_id: int, band_id: int):
     action = request.POST.get("action")
     try:
         if action == "allocate":
-            swimmer = get_object_or_404(group.swimmers, pk=request.POST.get("swimmer") or 0)
+            swimmer = get_object_or_404(
+                group.swimmers.filter(anonymised_at__isnull=True),
+                pk=request.POST.get("swimmer") or 0,
+            )
             band_changes.allocate(request.user, band, swimmer)
             done = f"Band {band} allocated to {swimmer.full_name}."
         elif action == "unallocate":

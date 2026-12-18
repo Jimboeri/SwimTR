@@ -4,7 +4,11 @@
 <p><a href="{% url 'organizer:group_swimmers' group.id %}">← Swimmers</a></p>
 <h1>{{ swimmer.full_name }}</h1>
 <p class="row-actions">
-  <a class="button" href="{% url 'organizer:swimmer_edit' group.id swimmer.id %}">Edit</a>
+  {% if swimmer.is_anonymised %}
+    <span class="muted">Anonymised on request {{ swimmer.anonymised_at|date:"j M Y" }}. Only the swimmer ID is kept, for event records.</span>
+  {% else %}
+    <a class="button" href="{% url 'organizer:swimmer_edit' group.id swimmer.id %}">Edit</a>
+  {% endif %}
   <span class="muted">SwimTR ID {{ swimmer.id }}</span>
 </p>
 
