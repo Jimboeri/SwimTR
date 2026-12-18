@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}Review · {{ event.name }}{% endblock %}
+{% block content %}
+<p><a href="{% url 'organizer:event' event.id %}">← {{ event.name }}</a> · <a href="{% url 'organizer:event_dashboard' event.id %}">Dashboard</a></p>
+<h1>Review swimmers in {{ event.name }}</h1>
+<p class="muted">
+  <span class="state state-{{ event.state }}">{{ event.get_state_display }}</span> ·
+  Setting a status needs a reason. It is recorded with your name and can't be changed later; scans are never edited.
+</p>
+{% if event.state == State.CLOSED %}
+  <p class="warning">The event is closed. Changes made now are recorded as made after close.</p>
+{% endif %}
+
+<table class="table">
+  <thead><tr><th>Name</th><th>Status</th><th>Why</th><th>Set status</th></tr></thead>
+  <tbody>
+    {% for row in rows %}
+      {% ifchanged row.flagged %}
+        {% if row.flagged %}
+          <tr class="section-not-safe"><th colspan="4">Needs review ({{ flagged_count }}) <span>· choose the correct status for each</span></th></tr>
+        {% elif flagged_count %}
+          <tr><th colspan="4">Everyone else</th></tr>
+        {% endif %}
+      {% endifchanged %}
+      {% with entry=row.entry %}
+      <tr id="entry-{{ entry.id }}">
+        <td>{{ entry.swimmer.last_name }}, {{ entry.swimmer.first_name }}{% if not entry.active %} <span class="muted">· did not start</span>{% endif %}</td>
+        <td>{{ entry.get_status_display }}{% if entry.needs_review %} · <strong>needs review</strong>{% endif %}</td>
+        <td>
+          {% for flag in row.flags %}
+            <div><strong>{{ flag.reason }}</strong>
+              {% if flag.scan %}
+                <div class="muted help">{{ flag.scan.get_action_display }} on {{ flag.scan.device.label }} at {{ flag.time|date:"H:i:s" }}{% if flag.late %}, received {{ flag.scan.server_time|date:"H:i:s" }}{% endif %}</div>
+              {% endif %}
+            </div>
+          {% empty %}
+            <span class="muted">—</span>
+          {% endfor %}
+        </td>
+        <td>
+          {% if not row.flagged %}<details{% if error_for == entry.id %} open{% endif %}><summary>Change status…</summary>{% endif %}
+          <form method="post" class="stack">
+            {% csrf_token %}
+            <input type="hidden" name="entry" value="{{ entry.id }}">
+            <input type="hidden" name="version" value="{{ row.version }}">
+            {% if error_for == entry.id %}<p class="error">{{ error }}</p>{% endif %}
+            <label>Status
+              <select name="status">
+                {% for value, label in statuses %}
+                  <option value="{{ value }}"{% if error_for == entry.id %}{% if posted.status == value %} selected{% endif %}{% elif entry.status == value %} selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+              </select>
+            </label>
+            <label>Reason * <input type="text" name="reason" maxlength="500" required value="{% if error_for == entry.id %}{{ posted.reason }}{% endif %}" placeholder="e.g. seen leaving by boat"></label>
+            <button type="submit">{% if row.flagged %}Resolve{% else %}Set status{% endif %}</button>
+          </form>
+          {% if not row.flagged %}</details>{% endif %}
+        </td>
+      </tr>
+      {% endwith %}
+    {% empty %}
+      <tr><td colspan="4" class="muted">No swimmers entered yet.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+<h2 id="reviews">Reviews made</h2>
+{% if reviews %}
+  <table class="table">
+    <thead><tr><th>When</th><th>Swimmer</th><th>Change</th><th>By</th><th>Reason</th></tr></thead>
+    <tbody>
+      {% for review in reviews %}
+        <tr>
+          <td>{{ review.created_at|date:"j M H:i" }}{% if review.post_close %} <strong>· after close</strong>{% endif %}</td>
+          <td>{{ review.entry.swimmer.full_name }}</td>
+          <td>{{ review.get_previous_status_display }}{% if review.previous_needs_review %} (needs review){% endif %} → {{ review.get_new_status_display }}</td>
+          <td>{{ review.reviewer|default:"—" }}</td>
+          <td>{{ review.reason }}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% else %}
+  <p class="muted">No reviews yet.</p>
+{% endif %}
+{% endblock %}

@@ -294,11 +294,12 @@ This is the number the dashboard leads with and the number checked at close.
 
 ## 9. Review and correction
 
-- **REQ-REV-01** The dashboard lists flagged entries with the reason and the scans that caused it.
+- **REQ-REV-01** The review screen, linked from the dashboard and the event page, lists flagged entries with the reason and the scans that caused it (action, phone, time; and when it was received, for a scan that arrived after a review).
 - **REQ-REV-02** The organizer resolves a flag by choosing the correct status and entering a short reason. This creates a Review record; TagEvents are never edited.
 - **REQ-REV-03** The organizer can manually set an entry's status (e.g. a swimmer who left the water by boat without tagging out). This is a Review with a reason.
-- **REQ-REV-04** The review screen is a single simple list; no multi-step workflow during a live event.
+- **REQ-REV-04** The review screen is a single simple list: flagged entries first, then everyone else, each with a status choice and a reason box. No multi-step workflow during a live event. Reviews already made are listed below it, newest first, with those made after close marked.
 - **REQ-REV-05** A scan made before a review but received by the server after it (e.g. from a phone that was offline) is replayed in device-time order. If it would have changed the entry's status or raised a flag, the entry is flagged again (*scan arrived after review*) so the organizer can take another look — unless it agrees with the review: it leads to the status the organizer chose and raises no flag (e.g. a late tag-out after the organizer set the swimmer Out).
+- **REQ-REV-06** A review is refused if the swimmer has a new scan or review since the organizer opened the page; the organizer is asked to check again. This stops a decision being made on out-of-date information.
 
 ## 10. Live dashboard
 
