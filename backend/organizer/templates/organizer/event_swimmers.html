@@ -1,106 +1,41 @@
 {% extends "base.html" %}
+{% load static %}
 {% block title %}Swimmers · {{ event.name }}{% endblock %}
+{% block head %}<script src="{% static 'organizer/vendor/htmx-2.0.11.min.js' %}" defer></script>
+<script>
+  // P4-10a: don't replace the list while the organizer is using a row: a field has
+  // focus, "Forgot their band?" is open, or a band is chosen or typed but not sent.
+  function swimtrMayRefresh() {
+    var list = document.getElementById("entered");
+    if (!list) return false;
+    if (list.contains(document.activeElement)) return false;
+    if (list.querySelector("details[open]")) return false;
+    var fields = list.querySelectorAll("select, input[type=text]");
+    for (var i = 0; i < fields.length; i++) { if (fields[i].value) return false; }
+    return true;
+  }
+  // Safety bias: if a refresh fails, say plainly that the list is old (as REQ-MON-03).
+  document.addEventListener("DOMContentLoaded", function () {
+    var stale = document.getElementById("stale");
+    function failed() {
+      var list = document.getElementById("entered");
+      var since = list ? new Date(list.dataset.updated) : null;
+      document.getElementById("stale-since").textContent = since ? since.toLocaleTimeString() : "earlier";
+      stale.hidden = false;
+    }
+    document.body.addEventListener("htmx:sendError", failed);
+    document.body.addEventListener("htmx:responseError", failed);
+    document.body.addEventListener("htmx:afterSwap", function () { stale.hidden = true; });
+  });
+</script>
+{% endblock %}
 {% block content %}
 <p><a href="{% url 'organizer:event' event.id %}">← {{ event.name }}</a></p>
 <h1>Swimmers in {{ event.name }}</h1>
-<p class="muted">
-  {{ entries|length }} entered ·
-  <span class="state state-{{ event.state }}">{{ event.get_state_display }}</span>
-  {% if event.state == State.RUNNING %}· Swimmers added now go on the phones at their next sync.{% endif %}
-</p>
 {% if not can_change %}<p class="muted">The event is closed: its swimmers can't change.</p>{% endif %}
 {% if can_change %}<p><a class="button" href="{% url 'organizer:event_register' event.id %}">Register on site</a></p>{% endif %}
-{% if can_change %}
-  <p class="muted">
-    Pool bands: {{ pool_bands|length }} available.
-    Hand one out by choosing it, or by scanning or typing its label.
-    {% if not pool_bands %}Register the group's pool bands on its <a href="{% url 'organizer:group_bands' event.group.id %}?kind=pool">Bands page</a> first.{% endif %}
-  </p>
-{% endif %}
-
-<table class="table">
-  <thead><tr><th>Name</th><th>Bands</th><th>Status</th><th>Started?</th><th>Change</th></tr></thead>
-  <tbody>
-    {% for entry in entries %}
-      {% ifchanged entry.section %}
-        {% if entry.section == "not_safe" %}
-          <tr class="section-not-safe"><th colspan="5">Not confirmed safe ({{ not_safe_count }}) <span>· check these first: in the water or needing review</span></th></tr>
-        {% elif entry.section == "needs_band" and not_safe_count %}
-          <tr><th colspan="5">Everyone else</th></tr>
-        {% elif entry.section == "own_band" %}
-          <tr><th colspan="5">With their own band <span class="muted">· a pool band is only needed if they forgot it</span></th></tr>
-        {% endif %}
-      {% endifchanged %}
-      <tr id="entry-{{ entry.id }}">
-        <td>{{ entry.swimmer.last_name }}, {{ entry.swimmer.first_name }}</td>
-        <td>
-          {% for band in entry.bands %}
-            <div>{{ band.label|default:band.tag_uid }} <span class="muted">{{ band.get_kind_display|lower }}</span>
-              {% if band.kind == "pool" and entry.can_undo_band and can_change %}
-                <form method="post" action="{% url 'organizer:event_entry_band' event.id entry.id %}" class="inline">
-                  {% csrf_token %}
-                  <input type="hidden" name="action" value="undo">
-                  <button type="submit" class="link">Undo</button>
-                </form>
-              {% endif %}
-            </div>
-          {% endfor %}
-          {% if can_change and not entry.has_pool_band %}
-            {% if entry.has_own_band %}<details><summary class="muted">Forgot their band? Give a pool band</summary>{% endif %}
-            <form method="post" action="{% url 'organizer:event_entry_band' event.id entry.id %}" class="row-actions">
-              {% csrf_token %}
-              {% if pool_bands %}
-                <select name="band_id" aria-label="Pool band for {{ entry.swimmer.full_name }}">
-                  <option value="">Choose…</option>
-                  {% for band in pool_bands %}<option value="{{ band.id }}">{{ band.label|default:band.tag_uid }}</option>{% endfor %}
-                </select>
-              {% endif %}
-              <input type="text" name="band" size="8" placeholder="or scan" aria-label="Scan or type a pool band label or tag UID for {{ entry.swimmer.full_name }}" autocomplete="off">
-              <button type="submit" class="secondary">Hand out</button>
-            </form>
-            {% if entry.has_own_band %}</details>{% endif %}
-          {% elif not entry.bands %}<span class="muted">None</span>{% endif %}
-        </td>
-        <td>
-          {{ entry.get_status_display }}{% if entry.needs_review %} · <strong>needs review</strong>{% endif %}
-          {% for review in entry.reviews.all %}{% if forloop.last %}
-            <div class="muted help">Set to {{ review.get_new_status_display }} by {{ review.reviewer|default:"—" }}, {{ review.created_at|date:"j M H:i" }}: {{ review.reason }}</div>
-          {% endif %}{% endfor %}
-        </td>
-        <td>
-          {% if entry.active %}Yes{% else %}<strong>Did not start</strong>{% endif %}
-          {% for change in entry.active_changes.all %}
-            <div class="muted help">{% if change.active %}Marked as started{% else %}Marked did not start{% endif %} by {{ change.changed_by|default:"—" }}, {{ change.changed_at|date:"j M H:i" }}{% if change.reason %}: {{ change.reason }}{% endif %}</div>
-          {% endfor %}
-        </td>
-        <td class="row-actions">
-          {% if entry.status == "in_water" %}
-            <a class="button" href="{% url 'organizer:event_entry_out' event.id entry.id %}">Mark as out…</a>
-          {% endif %}
-          {% if can_change %}
-            {% if not entry.active %}
-              <form method="post" action="{% url 'organizer:event_entry_active' event.id entry.id %}">
-                {% csrf_token %}
-                <input type="hidden" name="active" value="1">
-                <button type="submit">Mark as started</button>
-              </form>
-            {% elif entry.status == "in_water" %}
-              <a class="button secondary" href="{% url 'organizer:event_entry_did_not_start' event.id entry.id %}">Did not start…</a>
-            {% else %}
-              <form method="post" action="{% url 'organizer:event_entry_active' event.id entry.id %}">
-                {% csrf_token %}
-                <input type="hidden" name="active" value="0">
-                <button type="submit" class="secondary"{% if event.state == State.RUNNING %} onclick="return confirm('Mark {{ entry.swimmer.full_name|escapejs }} as did not start? Only do this if you are sure they are not in the water.')"{% endif %}>Did not start</button>
-              </form>
-            {% endif %}
-          {% endif %}
-        </td>
-      </tr>
-    {% empty %}
-      <tr><td colspan="5" class="muted">No swimmers entered yet.</td></tr>
-    {% endfor %}
-  </tbody>
-</table>
+<p class="stale-banner" id="stale" role="alert" hidden>Not updating: lost contact with SwimTR. This list is from <span id="stale-since"></span>. Reload the page.</p>
+{% include "organizer/_event_swimmers_entered.html" %}
 
 {% if can_change %}
   {% if previous %}

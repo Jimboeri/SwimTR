@@ -153,7 +153,7 @@ A swimmer joins a group (gets a GroupMembership) the first time one of that grou
 - **REQ-REG-03** An organizer can copy swimmers from a previous event into a new one. Nothing is copied without an explicit organizer action.
 - **REQ-REG-04** On-site registration (new swimmer + wristband assignment) takes no more than one screen and can be done on a tablet in under a minute. Possible matches (REQ-REG-13) appear on the same screen, the pool band is optional (the swimmer may have their own), and the registration is all or nothing: if the band is refused, nothing is saved and the form keeps what was typed.
 - **REQ-REG-08** An organizer can mark an entry inactive (did not start). Inactive entries are excluded from counts and from a mass start — but an inactive entry that is not confirmed safe (e.g. tagged in anyway) is still counted and listed, so it never drops out of *not confirmed safe* (§8.3). Each change to inactive or back is recorded with who made it and when; marking an entry that is *In the water* as inactive needs a written reason. These records are never edited or deleted.
-- **REQ-REG-09** Registration changes are allowed while the event is running (late arrivals); the device roster updates at the next sync.
+- **REQ-REG-09** Registration changes are allowed while the event is running (late arrivals); the device roster updates at the next sync. The list of entered swimmers on the event's Swimmers page refreshes itself every 10 seconds until the event closes, so organizers see each other's additions; it waits while an organizer is handing out a band in it.
 
 ### 5.3 Wristbands
 

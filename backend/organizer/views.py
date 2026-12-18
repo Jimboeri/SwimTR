@@ -655,11 +655,8 @@ def event_close(request, event_id: int):
 # --- Event swimmers (P4-05) -----------------------------------------------------
 
 
-@login_required
-def event_swimmers(request, event_id: int):
-    """Who is entered in the event, the group's swimmers not yet entered, and copying
-    from a previous event (REQ-REG-03/08/09)."""
-    event = _my_event(request, event_id)
+def _entered(event) -> dict:
+    """The entered list (REQ-REG-09), on the page and in its 10-second refresh."""
     entries = list(
         event.entries.select_related("swimmer", "pool_band")
         .prefetch_related("active_changes__changed_by", "reviews__reviewer")
@@ -685,26 +682,47 @@ def event_swimmers(request, event_id: int):
     order = {"not_safe": 0, "needs_band": 1, "own_band": 2}
     # In the water before only flagged, as on the dashboard. Stable sort keeps name order.
     entries.sort(key=lambda e: (order[e.section], e.status != EventEntry.Status.IN_WATER))
-    not_safe_count = sum(1 for e in entries if e.section == "not_safe")
+    can_change = event.state != Event.State.CLOSED
+    return {
+        "event": event,
+        "State": Event.State,
+        "entries": entries,
+        "can_change": can_change,
+        "not_safe_count": sum(1 for e in entries if e.section == "not_safe"),
+        "pool_bands": available_pool_bands(event.group),
+        "updated_at": timezone.now(),
+        # Keep refreshing until the event is closed (P4-10a).
+        "live": can_change,
+    }
+
+
+@login_required
+def event_swimmers(request, event_id: int):
+    """Who is entered in the event, the group's swimmers not yet entered, and copying
+    from a previous event (REQ-REG-03/08/09)."""
+    event = _my_event(request, event_id)
     not_entered = event.group.swimmers.exclude(entries__event=event).order_by(
         "last_name", "first_name", "id"
     )
     query = request.GET.get("q", "").strip()
     context = {
-        "event": event,
-        "State": Event.State,
-        "entries": entries,
+        **_entered(event),
         "not_entered": not_entered,
         # REQ-REG-10/11: all of SwimTR, limited summaries only.
         "query": query,
         "found": search_swimmers(request.user, query) if query else [],
         "entered_ids": set(event.entries.values_list("swimmer_id", flat=True)),
         "previous": previous_events(event),
-        "can_change": event.state != Event.State.CLOSED,
-        "not_safe_count": not_safe_count,
-        "pool_bands": available_pool_bands(event.group),
     }
     return render(request, "organizer/event_swimmers.html", context)
+
+
+@login_required
+def event_swimmers_live(request, event_id: int):
+    """The entered list on its own, fetched every 10 seconds by HTMX (P4-10a), so
+    organizers see each other's late arrivals without reloading."""
+    event = _my_event(request, event_id)
+    return render(request, "organizer/_event_swimmers_entered.html", _entered(event))
 
 
 def _entries_changed(request, event, change) -> None:
