@@ -1,0 +1,56 @@
+{# The refreshing part of the dashboard (REQ-MON-01..04). While the event isn't closed it #}
+{# fetches itself again every 10 s and replaces itself, so polling carries on. #}
+<div id="dashboard-live"{% if live %} hx-get="{% url 'organizer:event_dashboard_live' event.id %}" hx-trigger="every 10s" hx-swap="outerHTML"{% endif %} data-updated="{{ updated_at|date:'c' }}">
+  <p class="muted">Updated {{ updated_at|time:"H:i:s" }}{% if live %} · refreshes every 10 seconds{% endif %}</p>
+  {% include "organizer/_dashboard_counts.html" %}
+
+  {% if board.phase %}
+    <section class="card">
+      <h2>Phase {{ board.phase.number }}</h2>
+      {% if board.not_in_phase %}
+        <p>Not tagged in for this phase yet ({{ board.not_in_phase|length }}):
+          {% for entry in board.not_in_phase %}{{ entry.swimmer.full_name }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>
+      {% else %}
+        <p>Everyone has tagged in for this phase.</p>
+      {% endif %}
+    </section>
+  {% endif %}
+
+  <h2>Not confirmed safe ({{ board.not_safe|length }})</h2>
+  {% if board.not_safe %}
+    <table class="table dashboard-table">
+      <thead><tr><th>Name</th><th>Status</th><th>Band</th><th>In the water</th><th>Emergency contact</th></tr></thead>
+      <tbody>
+        {% for row in board.not_safe %}{% with entry=row.entry swimmer=row.entry.swimmer %}
+          <tr class="{% if entry.status == 'in_water' %}row-danger{% else %}row-warn{% endif %}">
+            <td><strong>{{ swimmer.last_name }}, {{ swimmer.first_name }}</strong> <span class="muted">#{{ swimmer.id }}</span>{% if not entry.active %} <span class="muted">(marked did not start)</span>{% endif %}</td>
+            <td>{{ entry.get_status_display }}{% if entry.needs_review %} · <strong>needs review</strong>{% endif %}</td>
+            <td>{% for band in row.bands %}{{ band.label|default:band.tag_uid }}{% if not forloop.last %}, {% endif %}{% empty %}<span class="muted">None</span>{% endfor %}</td>
+            <td>{{ row.time_in_water|default:"–" }}{% if entry.in_water_since and entry.status == 'in_water' %} <span class="muted">since {{ entry.in_water_since|time:"H:i" }}</span>{% endif %}</td>
+            <td>{{ swimmer.emergency_contact_name }} <a href="tel:{{ swimmer.emergency_contact_phone }}">{{ swimmer.emergency_contact_phone }}</a></td>
+          </tr>
+        {% endwith %}{% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p>No one.</p>
+  {% endif %}
+
+  <h2>Everyone else ({{ board.others|length }})</h2>
+  {% if board.others %}
+    <table class="table">
+      <thead><tr><th>Name</th><th>Status</th><th>Band</th></tr></thead>
+      <tbody>
+        {% for row in board.others %}
+          <tr>
+            <td>{{ row.entry.swimmer.last_name }}, {{ row.entry.swimmer.first_name }} <span class="muted">#{{ row.entry.swimmer.id }}</span></td>
+            <td>{{ row.entry.get_status_display }}</td>
+            <td>{% for band in row.bands %}{{ band.label|default:band.tag_uid }}{% if not forloop.last %}, {% endif %}{% empty %}<span class="muted">None</span>{% endfor %}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p class="muted">No one.</p>
+  {% endif %}
+</div>

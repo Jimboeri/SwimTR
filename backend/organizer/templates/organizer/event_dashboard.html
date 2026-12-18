@@ -1,16 +1,30 @@
 {% extends "base.html" %}
+{% load static %}
 {% block title %}Dashboard · {{ event.name }}{% endblock %}
+{% block head %}<script src="{% static 'organizer/vendor/htmx-2.0.11.min.js' %}" defer></script>{% endblock %}
 {% block content %}
 <p><a href="{% url 'organizer:event' event.id %}">← {{ event.name }}</a></p>
 <h1>{{ event.name }}</h1>
-<p>
-  <span class="state state-{{ event.state }}">{{ event.get_state_display }}</span>
-  {% if event.is_multi_leg and event.state == State.RUNNING %}{% with phase=event.current_phase %}{% if phase %} · Phase {{ phase.number }}{% endif %}{% endwith %}{% endif %}
-  · <span class="muted">Updated {% now "H:i:s" %}. Reload the page to update.</span>
-</p>
-{% include "organizer/_dashboard_counts.html" %}
+<p><span class="state state-{{ event.state }}">{{ event.get_state_display }}</span></p>
+<p class="stale-banner" id="stale" role="alert" hidden>Not updating: lost contact with SwimTR. These figures are from <span id="stale-since"></span>. Check the connection.</p>
+{% include "organizer/_dashboard_live.html" %}
 <p class="row-actions">
   <a class="button" href="{% url 'organizer:event_swimmers' event.id %}">Swimmers</a>
   {% if event.state != State.CLOSED %}<a class="button secondary" href="{% url 'organizer:event_register' event.id %}">Register on site</a>{% endif %}
 </p>
+<script>
+  // Safety bias: if a refresh fails, say plainly that the figures are old (REQ-MON-03).
+  document.addEventListener("DOMContentLoaded", function () {
+    var stale = document.getElementById("stale");
+    function failed() {
+      var live = document.getElementById("dashboard-live");
+      var since = live ? new Date(live.dataset.updated) : null;
+      document.getElementById("stale-since").textContent = since ? since.toLocaleTimeString() : "earlier";
+      stale.hidden = false;
+    }
+    document.body.addEventListener("htmx:sendError", failed);
+    document.body.addEventListener("htmx:responseError", failed);
+    document.body.addEventListener("htmx:afterSwap", function () { stale.hidden = true; });
+  });
+</script>
 {% endblock %}

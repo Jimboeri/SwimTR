@@ -14,6 +14,7 @@ from django.db.models import Prefetch, Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.views.decorators.http import require_http_methods, require_POST
 
 from events.entries import (
@@ -61,6 +62,7 @@ from registry.visibility import (
     search_swimmers,
     visible_personal_bands,
 )
+from tagging import dashboard
 from tagging.counts import event_counts
 from tagging.reviews import record_review
 from tagging.roster import band_owners
@@ -187,18 +189,34 @@ def event_detail(request, event_id: int):
     return render(request, "organizer/event.html", context)
 
 
-def _dashboard_counts(event) -> dict:
-    """Context for the counts partial, also used by the auto-refresh (P4-10)."""
-    return {"counts": event_counts(event), "uncollected": uncollected(event).count()}
+def _dashboard_live(event) -> dict:
+    """Everything that refreshes on the dashboard (REQ-MON-01/02/04)."""
+    now = timezone.now()
+    return {
+        "event": event,
+        "State": Event.State,
+        "counts": event_counts(event),
+        "uncollected": uncollected(event).count(),
+        "board": dashboard.build(event, now),
+        "updated_at": now,
+        # Keep polling until the event is closed (REQ-MON-03).
+        "live": event.state != Event.State.CLOSED,
+    }
 
 
 @login_required
 def event_dashboard(request, event_id: int):
-    """Live dashboard: leads with Not confirmed safe (REQ-MON-01). The swimmer list
-    and auto-refresh are P4-10."""
+    """Live dashboard: leads with Not confirmed safe (REQ-MON-01), then the swimmer
+    lists; refreshes itself every 10 seconds (REQ-MON-03)."""
     event = _my_event(request, event_id)
-    context = {"event": event, "State": Event.State, **_dashboard_counts(event)}
-    return render(request, "organizer/event_dashboard.html", context)
+    return render(request, "organizer/event_dashboard.html", _dashboard_live(event))
+
+
+@login_required
+def event_dashboard_live(request, event_id: int):
+    """The refreshing part of the dashboard, fetched every 10 seconds by HTMX."""
+    event = _my_event(request, event_id)
+    return render(request, "organizer/_dashboard_live.html", _dashboard_live(event))
 
 
 @require_http_methods(["GET", "POST"])

@@ -12,6 +12,7 @@
   font-size: 20px;
 }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 body { margin: 0; font-family: system-ui, sans-serif; color: var(--ink); background: var(--paper); line-height: 1.4; }
 main { max-width: 60rem; margin: 0 auto; padding: 1rem; }
 a { color: var(--accent); }
@@ -85,3 +86,8 @@ input[type="search"] { min-height: 2.6rem; font: inherit; padding: 0 0.5rem; }
 .counts .count-danger { border-color: var(--danger); color: var(--danger); }
 .counts .count-warn { border-color: var(--warn); color: var(--warn); }
 .counts .count-danger a, .counts .count-warn a { color: inherit; }
+
+/* Dashboard swimmer list (P4-10, REQ-MON-02). */
+.dashboard-table .row-danger td:first-child { border-left: 8px solid var(--danger); }
+.dashboard-table .row-warn td:first-child { border-left: 8px solid var(--warn); }
+.stale-banner { padding: 1rem 1.2rem; margin: 0 0 1rem; border-radius: 10px; background: var(--danger); color: var(--paper); font-size: 1.3rem; font-weight: 700; }
