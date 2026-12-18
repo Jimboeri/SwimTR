@@ -60,7 +60,8 @@ SwimTR/
 ├── compose.yaml               # local stack: web (Django) + db (Postgres)
 ├── .env.example               # copy to .env (never committed)
 ├── backend/                   # Django project — run instructions in backend/README.md
-├── android/                   # production Android app (to be created in Phase 3)
+├── android/                   # production Android app — build instructions in android/README.md
+├── docker/android/            # Android build toolchain image (JDK + SDK), used by make android-*
 ├── android-nfc-poc/           # Phase 0 native NFC proof of concept (keep, do not extend)
 └── poc/                       # Abandoned Web NFC prototype (reference only)
 ```
@@ -96,6 +97,8 @@ make lint               # ruff + black --check
 make format             # fix style in place
 make check              # lint + test — must pass before a card goes to Done
 make build              # rebuild the image after changing requirements
+make android-check      # Android lint + unit tests (Docker) — must pass before an app card goes to Done
+make android-build      # Android debug APK
 ```
 
 - Backend: pytest + pytest-django. Tests live in an app's `tests/` folder (or `backend/tests/` for project-wide tests). Every requirement with an ID should have at least one
