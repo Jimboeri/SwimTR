@@ -37,6 +37,8 @@ def update_swimmer_details(user, swimmer: Swimmer, **changes) -> list[SwimmerCha
         raise PermissionDenied("Only organizers of this swimmer's groups can edit them.")
 
     swimmer = Swimmer.objects.select_for_update().get(pk=swimmer.pk)
+    if swimmer.anonymised_at is not None:
+        raise PermissionDenied("This swimmer has been anonymised.")  # REQ-PRV-04
     pending = []
     for field, new in changes.items():
         old = getattr(swimmer, field)

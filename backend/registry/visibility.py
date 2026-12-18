@@ -74,7 +74,9 @@ class SwimmerSummary:
 
 def _findable(user, swimmers: QuerySet[Swimmer]) -> QuerySet[Swimmer]:
     """Drop swimmers who asked to be found only by their own groups (REQ-REG-17),
-    unless they belong to one of the user's groups. Super users see everyone."""
+    unless they belong to one of the user's groups. Super users see everyone.
+    Anonymised swimmers are never found (REQ-PRV-04)."""
+    swimmers = swimmers.filter(anonymised_at__isnull=True)
     if user.is_superuser:
         return swimmers
     return swimmers.filter(

@@ -1,0 +1,34 @@
+{% extends "admin/base_site.html" %}
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+  <a href="{% url 'admin:index' %}">Home</a>
+  &rsaquo; <a href="{% url 'admin:registry_swimmer_changelist' %}">Swimmers</a>
+  &rsaquo; <a href="{{ change_url }}">{{ swimmer }}</a>
+  &rsaquo; Anonymise
+</div>
+{% endblock %}
+{% block content %}
+<h1>Anonymise {{ swimmer }} (swimmer {{ swimmer.id }})</h1>
+{% if swimmer.is_anonymised %}
+  <p>This swimmer was anonymised on {{ swimmer.anonymised_at }}.</p>
+{% elif open_events %}
+  <p class="errornote">This swimmer can't be anonymised yet: they are entered in events that are not closed.
+     Their emergency contact may still be needed. Close these events, or remove the swimmer from them, first.</p>
+  <ul>{% for event in open_events %}<li>{{ event.name }} ({{ event.date }}, {{ event.get_state_display }})</li>{% endfor %}</ul>
+{% else %}
+  <p>Do this only when the swimmer has asked. It can't be undone. In every group:</p>
+  <ul>
+    <li>Name, email, emergency contact and birth month/year are removed. The swimmer shows as "Anonymised swimmer {{ swimmer.id }}".</li>
+    <li>Group notes are cleared ({{ groups|length }} group{{ groups|length|pluralize }}: {% for m in groups %}{{ m.group }}{% if not forloop.last %}, {% endif %}{% endfor %}).</li>
+    <li>Old and new values in the change history are cleared; who changed which field, and when, stays.</li>
+    {% if bands %}<li>Personal band{{ bands|length|pluralize }} {% for b in bands %}{{ b }}{% if not forloop.last %}, {% endif %}{% endfor %} go{{ bands|length|pluralize:"es," }} back to the issuing group.</li>{% endif %}
+    <li>{{ entries }} event entr{{ entries|pluralize:"y,ies" }} and their tag events and reviews are kept under the swimmer ID. Reasons that organizers typed in reviews are not changed.</li>
+    <li>The swimmer no longer appears in searches, the match check or group swimmer lists.</li>
+  </ul>
+  <form method="post">
+    {% csrf_token %}
+    <input type="submit" class="default" value="Anonymise swimmer {{ swimmer.id }}" onclick="return confirm('Anonymise this swimmer? This cannot be undone.')">
+    <a href="{{ change_url }}">Cancel</a>
+  </form>
+{% endif %}
+{% endblock %}

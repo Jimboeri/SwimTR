@@ -39,7 +39,9 @@ def add_swimmers(user, event: Event, swimmers: Iterable[Swimmer]) -> list[EventE
     group, are skipped. Returns the new entries."""
     _check(user, event)
     ids = {s.pk for s in swimmers}
-    members = event.group.swimmers.filter(pk__in=ids).exclude(entries__event=event)
+    members = event.group.swimmers.filter(pk__in=ids, anonymised_at__isnull=True).exclude(
+        entries__event=event
+    )
     created = []
     for swimmer in members.order_by("last_name", "first_name", "id"):
         entry = EventEntry.objects.create(event=event, swimmer=swimmer, added_by=user)
