@@ -116,7 +116,7 @@ When a tag is scanned, SwimTR looks up both and resolves the tag UID to one entr
 | Wristband | issuing group, tag UID (unique), label printed on band (unique in the group), kind (personal / pool), allocated swimmer (personal only), status (REQ-WRB-08) | §5.3. A personal band is allocated to a swimmer here; a pool band is never allocated to a swimmer, only handed out on an EventEntry |
 | Event | name, date, location, mode (single-leg tag-in required / single-leg mass start / multi-leg), state, created by, closed by | One QR code per event |
 | Phase | number, start time, end time | Multi-leg only. Lightweight: no per-leg live tracking |
-| EventEntry | event, swimmer, pool band handed out (if any), band collected (time, by whom — pool bands), band marked lost (time), active flag, current status, needs-review flag, added by | The swimmer *in this event*. An uncollected pool band is on one entry only, across all events (REQ-WRB-04, enforced in the database). Collecting the band or marking it lost ends the hand-out |
+| EventEntry | event, swimmer, pool band handed out (if any), band collected (time, by whom — pool bands), band marked lost (time), active flag, current status, needs-review flag, in the water since (time), added by | The swimmer *in this event*. An uncollected pool band is on one entry only, across all events (REQ-WRB-04, enforced in the database). Collecting the band or marking it lost ends the hand-out. Status, needs-review flag and in-the-water-since are a cache of the status engine; the TagEvents and Reviews are the truth |
 | EntryActiveChange | entry, active (yes / did not start), previous status, reason, changed by, time | Append-only (also enforced in the database), REQ-REG-08 |
 | Device | event, device label, token (stored hashed), last sync time, clock offset, revoked | One per paired phone per event |
 | TagEvent | scan UUID, device, tag UID, resolved entry (nullable), action (in / out / collect), device time, server time, phase, outcome | Append-only (also enforced in the database). *Outcome* is how the tag resolved on arrival: matched, unknown band, or lost/retired band. Whether a scan was a duplicate or an anomaly depends on the order of all scans, so the status engine calculates it (§8) — it is not stored |
@@ -303,8 +303,8 @@ This is the number the dashboard leads with and the number checked at close.
 ## 10. Live dashboard
 
 - **REQ-MON-01** The dashboard leads with **Not confirmed safe: N**, large and colour-coded (red when N is above 0, green when everyone entered is confirmed safe), then: registered, in the water, out, waiting to start, flagged (needs review), unknown-band scans, and pool bands not collected (REQ-WRB-07).
-- **REQ-MON-02** It lists not-confirmed-safe swimmers first, with name, swimmer ID, wristband label, time in the water, and emergency contact (organizer only).
-- **REQ-MON-03** The dashboard refreshes at least every 10 seconds without a manual reload.
+- **REQ-MON-02** It lists not-confirmed-safe swimmers first, with name, swimmer ID, wristband label, time in the water, and emergency contact (organizer only). Those in the water come before those only flagged. Everyone else follows, without emergency contacts. Time in the water counts from the tag-in, the mass start or the review that put them in the water, whichever came last.
+- **REQ-MON-03** The dashboard refreshes at least every 10 seconds without a manual reload. If a refresh fails, it says plainly that the figures are out of date and from when.
 - **REQ-MON-04** For multi-leg events it shows the current phase and who has not tagged in for it.
 - **REQ-MON-05** It shows paired devices with last sync time and unsent-scan warnings (REQ-OFF-06).
 - **REQ-MON-06** It is usable on a 10-inch tablet in sunlight: high contrast, large text.

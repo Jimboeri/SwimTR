@@ -150,6 +150,9 @@ class EventEntry(models.Model):
     # Cached result of the status engine (spec §8, cards P2-06/07); TagEvents are the truth.
     status = models.CharField(max_length=15, choices=Status.choices, default=Status.NOT_EXPECTED)
     needs_review = models.BooleanField(default=False)
+    # Cached too: when the swimmer last went into the water, while they are in it
+    # (REQ-MON-02). Null when not in the water.
+    in_water_since = models.DateTimeField(null=True, blank=True)
     added_at = models.DateTimeField(auto_now_add=True)
     added_by = _who()
 

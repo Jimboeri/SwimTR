@@ -83,6 +83,8 @@ class Result:
     flags: tuple[Flag, ...]
     # Scans recognised as duplicate reads: kept, reported, but with no effect (REQ-STA-11).
     duplicates: tuple[int, ...] = ()
+    # When the swimmer last went into the water, if they are in it now (REQ-MON-02).
+    in_water_since: datetime.datetime | None = None
 
 
 # §8.2 transition table: (current status, action) -> (new status, flag reason or None).
@@ -129,6 +131,16 @@ class _State:
     flags: list[Flag] = field(default_factory=list)
     duplicates: list[int] = field(default_factory=list)
     previous: Scan | None = None
+    in_water_since: datetime.datetime | None = None
+
+    def set_status(self, status: str, when: datetime.datetime) -> None:
+        """Change the status, keeping when the swimmer went into the water. Staying in
+        the water (e.g. a repeated tag-in) keeps the earlier time."""
+        if status != IN_WATER:
+            self.in_water_since = None
+        elif self.status != IN_WATER or self.in_water_since is None:
+            self.in_water_since = when
+        self.status = status
 
     def view(self) -> tuple[str, tuple[tuple[Reason, int], ...]]:
         """What the organizer sees: the status and the flags."""
@@ -153,7 +165,8 @@ def _replay(timeline: list[_Item], multi_leg: bool, window: datetime.timedelta |
     for key, item in timeline:
         if item == _AUTO_START:
             if state.status == NOT_EXPECTED:  # REQ-STA-08
-                state.status, state.in_by_auto_start = IN_WATER, True
+                state.set_status(IN_WATER, key[0])
+                state.in_by_auto_start = True
             continue
 
         if isinstance(item, Correction):
@@ -168,7 +181,8 @@ def _replay(timeline: list[_Item], multi_leg: bool, window: datetime.timedelta |
                 stale = seen.view() != state.view() and not agrees
             else:
                 stale = False
-            state.status, state.in_by_auto_start = item.new_status, False
+            state.set_status(item.new_status, item.time)
+            state.in_by_auto_start = False
             state.flags = []  # a review resolves everything before it
             if stale:  # REQ-REV-05: the review was made without seeing these scans
                 state.flags.append(Flag(Reason.SCAN_AFTER_REVIEW, late[0].id, item.time))
@@ -191,7 +205,8 @@ def _replay(timeline: list[_Item], multi_leg: bool, window: datetime.timedelta |
             state.in_by_auto_start = False  # optional tag-in in mass start mode (REQ-EVT-02)
             continue
 
-        state.status, reason = _apply(state.status, scan.action, multi_leg)
+        new_status, reason = _apply(state.status, scan.action, multi_leg)
+        state.set_status(new_status, scan.time)
         state.in_by_auto_start = False
         if reason is not None:
             state.flags.append(Flag(reason=reason, scan_id=scan.id, time=scan.time))
@@ -228,6 +243,7 @@ def compute_status(
         needs_review=bool(state.flags),
         flags=tuple(state.flags),
         duplicates=tuple(state.duplicates),
+        in_water_since=state.in_water_since,
     )
 
 
@@ -273,10 +289,12 @@ def recalculate_entry(entry: EventEntry) -> Result:
         duplicate_window=datetime.timedelta(seconds=event.group.duplicate_window_seconds),
     )
 
-    if (entry.status, entry.needs_review) != (result.status, result.needs_review):
+    cached = (entry.status, entry.needs_review, entry.in_water_since)
+    if cached != (result.status, result.needs_review, result.in_water_since):
         entry.status = result.status
         entry.needs_review = result.needs_review
-        entry.save(update_fields=["status", "needs_review"])
+        entry.in_water_since = result.in_water_since
+        entry.save(update_fields=["status", "needs_review", "in_water_since"])
     return result
 
 
