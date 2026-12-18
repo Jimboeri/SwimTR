@@ -40,6 +40,16 @@ Android Studio should use the project Gradle distribution (currently Gradle
 The embedded JetBrains Runtime 25.0.2 is not compatible with the current
 Kotlin plugin's incremental compiler.
 
+## Building without Android Studio
+
+From the repo root, using the Docker toolchain (P3-00):
+
+```bash
+make android-image                 # once: JDK 17 + Android SDK in an image
+make android-build DIR=android-nfc-poc
+adb install -r android-nfc-poc/app/build/outputs/apk/debug/app-debug.apk
+```
+
 ## Expected results
 
 The PoC passes if:
