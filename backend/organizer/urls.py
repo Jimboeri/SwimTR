@@ -58,6 +58,11 @@ urlpatterns = [
     path("events/<int:event_id>/edit/", views.event_edit, name="event_edit"),
     path("events/<int:event_id>/swimmers/", views.event_swimmers, name="event_swimmers"),
     path(
+        "events/<int:event_id>/swimmers/live/",
+        views.event_swimmers_live,
+        name="event_swimmers_live",
+    ),
+    path(
         "events/<int:event_id>/swimmers/add/",
         views.event_swimmers_add,
         name="event_swimmers_add",
