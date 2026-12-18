@@ -118,7 +118,7 @@ When a tag is scanned, SwimTR looks up both and resolves the tag UID to one entr
 | Phase | number, start time, end time | Multi-leg only. Lightweight: no per-leg live tracking |
 | EventEntry | event, swimmer, pool band handed out (if any), band collected (time, by whom — pool bands), band marked lost (time), active flag, current status, needs-review flag, in the water since (time), added by | The swimmer *in this event*. An uncollected pool band is on one entry only, across all events (REQ-WRB-04, enforced in the database). Collecting the band or marking it lost ends the hand-out. Status, needs-review flag and in-the-water-since are a cache of the status engine; the TagEvents and Reviews are the truth |
 | EntryActiveChange | entry, active (yes / did not start), previous status, reason, changed by, time | Append-only (also enforced in the database), REQ-REG-08 |
-| Device | event, device label, token (stored hashed), last sync time, clock offset, revoked | One per paired phone per event |
+| Device | event, device label, token (stored hashed), last sync time, clock offset, unsent scans the phone last reported, revoked (time, by whom) | One per paired phone per event |
 | TagEvent | scan UUID, device, tag UID, resolved entry (nullable), action (in / out / collect), device time, server time, phase, outcome | Append-only (also enforced in the database). *Outcome* is how the tag resolved on arrival: matched, unknown band, or lost/retired band. Whether a scan was a duplicate or an anomaly depends on the order of all scans, so the status engine calculates it (§8) — it is not stored |
 | SwimmerChange | swimmer, field, old value, new value, changed by, time | Append-only history of shared details (REQ-REG-14) |
 | BandChange | band, change (added / allocated / taken back / kind / status / handed out / hand-out undone / collected), old and new swimmer, old and new value, changed by, time | Append-only (also enforced in the database), REQ-WRB-12. For a pool band the swimmer is who it was handed to |
@@ -176,7 +176,7 @@ Every wristband is owned by a group and is one of two kinds. A group can have bo
 - **REQ-WRB-13** The uncollected pool band list (REQ-WRB-07) shows each swimmer's email, with a link that opens a pre-filled message in the organizer's own email app and a way to copy all the addresses. SwimTR does not send email itself in the MVP (Q9).
 - **REQ-WRB-09** At close, uncollected pool bands are shown as a warning but don't block closing (they are an asset issue, not a safety issue).
 - **REQ-REG-05** A pool band is assigned to a swimmer for an event by choosing it from a list of the group's available pool bands, or by scanning it or typing its label or tag UID. Bands must be registered to the group first (REQ-WRB-01). A tag UID can identify only one entry per event, and an entry holds at most one uncollected pool band. Handing out a pool band on the day is one scan on the registration screen. Only the event group's available pool bands can be handed out. A hand-out made by mistake can be undone until the band is first scanned in the event; after that the band must be collected (REQ-REG-07).
-- **REQ-REG-06** **All** of a swimmer's personal bands (that aren't lost or retired) identify them in any event they are entered in, whichever group runs it — no per-event assignment is needed. A tap with any of them counts as that swimmer. The band stays owned by the group that issued it. A swimmer with a personal band needs no pool band; one can still be handed out if they forgot their own, and then both work. The event's swimmer list shows swimmers who need a pool band first and those with their own band last.
+- **REQ-REG-06** **All** of a swimmer's personal bands (that aren't lost or retired) identify them in any event they are entered in, whichever group runs it — no per-event assignment is needed. A tap with any of them counts as that swimmer. The band stays owned by the group that issued it. A swimmer with a personal band needs no pool band; one can still be handed out if they forgot their own, and then both work. The event's swimmer list shows anyone not confirmed safe first (in the water, then needing review), so they can be checked and marked out by hand; then swimmers who need a pool band; then those with their own band.
 - **REQ-REG-07** Reassigning a band never changes historical TagEvents: each TagEvent stores both the raw tag UID and the entry it resolved to at scan time.
 
 ## 6. Event modes and lifecycle
@@ -245,7 +245,7 @@ The app has four actions, large enough to use with wet hands:
 - **REQ-OFF-03** Unsent scans are retried automatically. The app always shows how many scans are waiting to send.
 - **REQ-OFF-04** The server ignores a scan whose UUID it already has (safe to resend).
 - **REQ-OFF-05** The server records its receive time and the device's clock offset at each sync, and stores that offset with each scan it receives (so later syncs never reorder old scans). Status is calculated in device-time order, corrected by the offset.
-- **REQ-OFF-06** The dashboard warns when a device hasn't synced for more than 2 minutes while the event is Running.
+- **REQ-OFF-06** The dashboard warns when a device hasn't synced for more than 2 minutes while the event is Running. So that a quiet phone isn't mistaken for a lost one, the app syncs at least once a minute while the event is Running, sending an empty batch if it has no new scans.
 
 ## 8. Swimmer status rules
 
@@ -306,7 +306,7 @@ This is the number the dashboard leads with and the number checked at close.
 - **REQ-MON-02** It lists not-confirmed-safe swimmers first, with name, swimmer ID, wristband label, time in the water, and emergency contact (organizer only). Those in the water come before those only flagged. Everyone else follows, without emergency contacts. Time in the water counts from the tag-in, the mass start or the review that put them in the water, whichever came last.
 - **REQ-MON-03** The dashboard refreshes at least every 10 seconds without a manual reload. If a refresh fails, it says plainly that the figures are out of date and from when.
 - **REQ-MON-04** For multi-leg events it shows the current phase and who has not tagged in for it.
-- **REQ-MON-05** It shows paired devices with last sync time and unsent-scan warnings (REQ-OFF-06).
+- **REQ-MON-05** It shows paired devices with last sync time and unsent-scan warnings (REQ-OFF-06). With each sync the app reports how many scans it still holds (`waiting`); any phone not syncing or with scans waiting is also listed under the headline. Revoked phones stay listed, with who revoked them.
 - **REQ-MON-06** It is usable on a 10-inch tablet in sunlight: high contrast, large text.
 
 ## 11. Time tracking and reporting

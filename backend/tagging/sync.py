@@ -114,8 +114,11 @@ def _outcome(tag_uid: str, owner) -> tuple[str, EventEntry | None]:
     return TagEvent.Outcome.UNKNOWN_BAND, None  # REQ-TAG-04
 
 
-def store_scans(device: Device, device_now, scans: list[dict]) -> list[ScanResult]:
-    """Store a batch from one device and recalculate the swimmers it affects."""
+def store_scans(
+    device: Device, device_now, scans: list[dict], waiting: int | None = None
+) -> list[ScanResult]:
+    """Store a batch from one device and recalculate the swimmers it affects.
+    `waiting`: scans the phone still holds after this batch, if it said (REQ-MON-05)."""
     server_now = timezone.now()
     offset = clock_offset_ms(_parse_time(device_now), server_now)
     event = device.event
@@ -169,7 +172,8 @@ def store_scans(device: Device, device_now, scans: list[dict]) -> list[ScanResul
 
     device.last_sync_at = server_now
     device.clock_offset_ms = offset
-    device.save(update_fields=["last_sync_at", "clock_offset_ms"])
+    device.unsent_scans = waiting
+    device.save(update_fields=["last_sync_at", "clock_offset_ms", "unsent_scans"])
     for entry in EventEntry.objects.filter(id__in=touched).select_related("event__group"):
         recalculate_entry(entry)
     return results

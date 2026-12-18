@@ -3,6 +3,13 @@
 <div id="dashboard-live"{% if live %} hx-get="{% url 'organizer:event_dashboard_live' event.id %}" hx-trigger="every 10s" hx-swap="outerHTML"{% endif %} data-updated="{{ updated_at|date:'c' }}">
   <p class="muted">Updated {{ updated_at|time:"H:i:s" }}{% if live %} · refreshes every 10 seconds{% endif %}</p>
   {% include "organizer/_dashboard_counts.html" %}
+  {% if phone_warnings %}
+    <div class="phone-warnings" role="alert">
+      <strong>Check the phones:</strong>
+      <ul>{% for line in phone_warnings %}<li>{{ line }}</li>{% endfor %}</ul>
+      <span>Their scans may not be counted yet. <a href="#phones">See phones</a></span>
+    </div>
+  {% endif %}
 
   {% if board.phase %}
     <section class="card">
@@ -52,5 +59,37 @@
     </table>
   {% else %}
     <p class="muted">No one.</p>
+  {% endif %}
+
+  <h2 id="phones">Phones ({{ phones|length }})</h2>
+  {% if phones %}
+    <table class="table">
+      <thead><tr><th>Phone</th><th>Last sync</th><th>Waiting to send</th><th></th></tr></thead>
+      <tbody>
+        {% for row in phones %}{% with d=row.device %}
+          <tr class="{% if d.revoked_at %}muted{% elif row.warning %}row-warn-text{% endif %}">
+            <td><strong>{{ d.label }}</strong> <span class="muted">paired {{ d.paired_at|time:"H:i" }}</span></td>
+            <td>
+              {% if row.minutes_since_sync is None %}Never{% elif row.minutes_since_sync == 0 %}Just now{% else %}{{ row.minutes_since_sync }} min ago{% endif %}
+              {% if d.last_sync_at %}<span class="muted">({{ d.last_sync_at|time:"H:i:s" }})</span>{% endif %}
+              {% if row.stale %}<strong>· not syncing</strong>{% endif %}
+            </td>
+            <td>{% if row.waiting is None %}<span class="muted">Not reported</span>{% else %}{{ row.waiting }}{% endif %}</td>
+            <td>
+              {% if d.revoked_at %}
+                Revoked {{ d.revoked_at|time:"H:i" }} by {{ d.revoked_by|default:"—" }}
+              {% else %}
+                <form method="post" action="{% url 'organizer:event_device_revoke' event.id d.id %}" class="inline">
+                  {% csrf_token %}
+                  <button type="submit" class="secondary" onclick="return confirm('Revoke {{ d.label|escapejs }}? It will stop sending scans at once. Scans it still holds will not arrive.')">Revoke</button>
+                </form>
+              {% endif %}
+            </td>
+          </tr>
+        {% endwith %}{% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p class="muted">No phones paired yet.{% if event.accepts_devices %} <a href="{% url 'organizer:event_qr' event.id %}">Show the pairing QR code</a>.{% endif %}</p>
   {% endif %}
 </div>

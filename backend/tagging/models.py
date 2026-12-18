@@ -59,6 +59,9 @@ class Device(models.Model):
     last_sync_at = models.DateTimeField(null=True, blank=True)
     # Server time minus device time, measured at the last sync (REQ-OFF-05).
     clock_offset_ms = models.BigIntegerField(null=True, blank=True)
+    # Scans still waiting on the phone after its last sync, as the phone reported it
+    # (REQ-MON-05). None: the phone hasn't said.
+    unsent_scans = models.PositiveIntegerField(null=True, blank=True)
     revoked_at = models.DateTimeField(null=True, blank=True)
     revoked_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"

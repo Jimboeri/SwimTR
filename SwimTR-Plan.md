@@ -148,11 +148,11 @@ Built ahead of Phases 0–1 while the PoC phone and bands are away (decision 202
 **Cards — app**
 
 - P3-05 New `android/` project (Kotlin, min API 26) with the reader-mode NFC code from the PoC.
-- P3-06 QR scan and pairing screen.
+- P3-06 QR scan and pairing screen. The QR holds `swimtr://pair?v=1&server=…&event=…&secret=…` (REQ-DEV-02, P4-08).
 - P3-07 Room database: roster and pending-scan tables.
 - P3-08 Tagging screen: mode switch with clear colour/text, large buttons (REQ-TAG-01).
 - P3-09 Scan handling: look up roster, save scan locally, show name + result, sound/vibrate (REQ-TAG-02/03/04).
-- P3-10 WorkManager sync: upload pending scans, refresh roster, show unsent count (REQ-OFF-02/03).
+- P3-10 WorkManager sync: upload pending scans, refresh roster, show unsent count (REQ-OFF-02/03). Send `waiting` (scans still queued) with each upload, and an empty upload at least once a minute while Running, so the dashboard can warn about phones that stop syncing (REQ-OFF-06, REQ-MON-05, P4-11).
 - P3-11 Start event / phase with confirmation (REQ-TAG-05). Needs a connection (not queued offline); sends `expected_phase` and, on 409, shows the current state from the reply instead of retrying.
 - P3-11a Collect bands mode (REQ-TAG-06, REQ-WRB-05/06).
 - P3-12 Airplane-mode test: tag 20 scans offline, reconnect, check all arrive once.
