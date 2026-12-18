@@ -22,9 +22,15 @@
   <thead><tr><th>Name</th><th>Bands</th><th>Status</th><th>Started?</th><th>Change</th></tr></thead>
   <tbody>
     {% for entry in entries %}
-      {% ifchanged entry.has_own_band %}{% if entry.has_own_band %}
-        <tr><th colspan="5">With their own band <span class="muted">· a pool band is only needed if they forgot it</span></th></tr>
-      {% endif %}{% endifchanged %}
+      {% ifchanged entry.section %}
+        {% if entry.section == "not_safe" %}
+          <tr class="section-not-safe"><th colspan="5">Not confirmed safe ({{ not_safe_count }}) <span>· check these first: in the water or needing review</span></th></tr>
+        {% elif entry.section == "needs_band" and not_safe_count %}
+          <tr><th colspan="5">Everyone else</th></tr>
+        {% elif entry.section == "own_band" %}
+          <tr><th colspan="5">With their own band <span class="muted">· a pool band is only needed if they forgot it</span></th></tr>
+        {% endif %}
+      {% endifchanged %}
       <tr id="entry-{{ entry.id }}">
         <td>{{ entry.swimmer.last_name }}, {{ entry.swimmer.first_name }}</td>
         <td>

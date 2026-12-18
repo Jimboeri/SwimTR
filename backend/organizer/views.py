@@ -62,7 +62,7 @@ from registry.visibility import (
     search_swimmers,
     visible_personal_bands,
 )
-from tagging import dashboard
+from tagging import dashboard, devices
 from tagging.counts import event_counts
 from tagging.reviews import record_review
 from tagging.roster import band_owners
@@ -198,6 +198,8 @@ def _dashboard_live(event) -> dict:
         "counts": event_counts(event),
         "uncollected": uncollected(event).count(),
         "board": dashboard.build(event, now),
+        "phones": (phones := devices.device_rows(event, now)),
+        "phone_warnings": devices.warnings(phones),
         "updated_at": now,
         # Keep polling until the event is closed (REQ-MON-03).
         "live": event.state != Event.State.CLOSED,
@@ -210,6 +212,17 @@ def event_dashboard(request, event_id: int):
     lists; refreshes itself every 10 seconds (REQ-MON-03)."""
     event = _my_event(request, event_id)
     return render(request, "organizer/event_dashboard.html", _dashboard_live(event))
+
+
+@login_required
+@require_POST
+def event_device_revoke(request, event_id: int, device_id: int):
+    """Revoke a paired phone; its token stops working at once (REQ-DEV-04)."""
+    event = _my_event(request, event_id)
+    device = get_object_or_404(event.devices, pk=device_id)
+    devices.revoke(request.user, device)
+    messages.success(request, f"{device.label} revoked. It can no longer send scans.")
+    return redirect(reverse("organizer:event_dashboard", args=[event.pk]) + "#phones")
 
 
 @login_required
@@ -564,9 +577,17 @@ def event_swimmers(request, event_id: int):
         entry.has_pool_band = any(b.kind == Wristband.Kind.POOL for b in entry.bands)
         entry.can_undo_band = entry.has_pool_band and can_undo_hand_out(entry)
         entry.has_own_band = any(b.kind == Wristband.Kind.PERSONAL for b in entry.bands)
-    # Swimmers who need a pool band first; those with their own band at the bottom,
-    # where a pool band is optional (REQ-REG-06). Stable sort keeps name order.
-    entries.sort(key=lambda e: e.has_own_band)
+        # Sections (P4-09a): anyone not confirmed safe first, so they are easy to mark
+        # out by hand (§8.3); then swimmers who need a pool band; then those with their
+        # own band, for whom a pool band is optional (REQ-REG-06).
+        if not entry.is_confirmed_safe:
+            entry.section = "not_safe"
+        else:
+            entry.section = "own_band" if entry.has_own_band else "needs_band"
+    order = {"not_safe": 0, "needs_band": 1, "own_band": 2}
+    # In the water before only flagged, as on the dashboard. Stable sort keeps name order.
+    entries.sort(key=lambda e: (order[e.section], e.status != EventEntry.Status.IN_WATER))
+    not_safe_count = sum(1 for e in entries if e.section == "not_safe")
     not_entered = event.group.swimmers.exclude(entries__event=event).order_by(
         "last_name", "first_name", "id"
     )
@@ -582,6 +603,7 @@ def event_swimmers(request, event_id: int):
         "entered_ids": set(event.entries.values_list("swimmer_id", flat=True)),
         "previous": previous_events(event),
         "can_change": event.state != Event.State.CLOSED,
+        "not_safe_count": not_safe_count,
         "pool_bands": available_pool_bands(event.group),
     }
     return render(request, "organizer/event_swimmers.html", context)

@@ -83,6 +83,11 @@ urlpatterns = [
         views.event_dashboard_live,
         name="event_dashboard_live",
     ),
+    path(
+        "events/<int:event_id>/devices/<int:device_id>/revoke/",
+        views.event_device_revoke,
+        name="event_device_revoke",
+    ),
     path("events/<int:event_id>/qr/", views.event_qr, name="event_qr"),
     path(
         "events/<int:event_id>/qr/regenerate/",

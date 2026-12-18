@@ -113,6 +113,9 @@ class ScanBatchSerializer(serializers.Serializer):
     scans = serializers.ListField(
         child=serializers.DictField(), allow_empty=True, max_length=MAX_BATCH
     )
+    # Scans still queued on the phone after this batch (REQ-MON-05). Optional. An empty
+    # batch is a heartbeat: it still updates the last sync time (REQ-OFF-06).
+    waiting = serializers.IntegerField(required=False, min_value=0)
 
 
 class ScanUploadView(APIView):
@@ -123,7 +126,10 @@ class ScanUploadView(APIView):
         data.is_valid(raise_exception=True)
         try:
             results = store_scans(
-                request.auth, data.validated_data["device_now"], data.validated_data["scans"]
+                request.auth,
+                data.validated_data["device_now"],
+                data.validated_data["scans"],
+                waiting=data.validated_data.get("waiting"),
             )
         except ValidationError as exc:
             raise serializers.ValidationError({"device_now": exc.messages}) from exc

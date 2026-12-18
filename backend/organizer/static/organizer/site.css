@@ -91,3 +91,11 @@ input[type="search"] { min-height: 2.6rem; font: inherit; padding: 0 0.5rem; }
 .dashboard-table .row-danger td:first-child { border-left: 8px solid var(--danger); }
 .dashboard-table .row-warn td:first-child { border-left: 8px solid var(--warn); }
 .stale-banner { padding: 1rem 1.2rem; margin: 0 0 1rem; border-radius: 10px; background: var(--danger); color: var(--paper); font-size: 1.3rem; font-weight: 700; }
+
+/* Device panel (P4-11, REQ-OFF-06): a phone that isn't syncing may hold scans we can't see. */
+.phone-warnings { border: 4px solid var(--warn); border-radius: 10px; padding: 0.6rem 1rem; margin: 0 0 1rem; color: var(--warn); font-weight: 600; }
+.phone-warnings ul { margin: 0.3rem 0; }
+.row-warn-text td { color: var(--warn); }
+
+/* Event Swimmers page (P4-09a): the not-confirmed-safe section stands out. */
+tr.section-not-safe th { background: var(--danger); color: var(--paper); }
