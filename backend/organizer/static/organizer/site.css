@@ -99,3 +99,10 @@ input[type="search"] { min-height: 2.6rem; font: inherit; padding: 0 0.5rem; }
 
 /* Event Swimmers page (P4-09a): the not-confirmed-safe section stands out. */
 tr.section-not-safe th { background: var(--danger); color: var(--paper); }
+
+/* Event summary print view (P4-15, REQ-RPT-02): keep rows and headings together. */
+@media print {
+  .table tr { break-inside: avoid; }
+  h2 { break-after: avoid; }
+  a { color: inherit; text-decoration: none; }
+}

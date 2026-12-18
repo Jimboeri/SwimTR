@@ -1,0 +1,138 @@
+{% extends "base.html" %}
+{% block title %}Summary · {{ event.name }}{% endblock %}
+{% block content %}
+<p class="no-print"><a href="{% url 'organizer:event' event.id %}">← {{ event.name }}</a></p>
+<h1>{{ event.name }} · summary</h1>
+<p>
+  {{ event.date|date:"j F Y" }}{% if event.site %} · {{ event.site }}{% endif %} · {{ event.group.name }} · {{ event.get_mode_display }}
+</p>
+<p class="muted">
+  Created by {{ event.created_by|default:"—" }}{% if event.started_at %} · started {{ event.started_at|date:"H:i" }} by {% if event.started_by %}{{ event.started_by }}{% elif event.started_by_device %}phone {{ event.started_by_device.label }}{% else %}—{% endif %}{% endif %}{% if event.closed_at %} · closed {{ event.closed_at|date:"j M H:i" }} by {{ event.closed_by|default:"—" }}{% endif %}
+</p>
+{% if not summary.final %}
+  <p class="warning">Provisional: the event is {{ event.get_state_display|lower }}, so these figures will change.</p>
+{% endif %}
+<p class="row-actions no-print">
+  <button type="button" onclick="window.print()">Print</button>
+  <a class="button secondary" href="{% url 'organizer:event_summary_csv' event.id %}">Download CSV</a>
+  <span class="muted">The CSV has no email addresses or emergency contacts.</span>
+</p>
+
+<dl class="counts">
+  <div><dt>Registered</dt><dd>{{ summary.registered }}</dd></div>
+  <div><dt>Did not start</dt><dd>{{ summary.did_not_start }}</dd></div>
+  <div><dt>Tagged in</dt><dd>{{ summary.tagged_in }}</dd></div>
+  <div><dt>Tagged out</dt><dd>{{ summary.tagged_out }}</dd></div>
+  <div{% if summary.not_safe_now %} class="count-danger"{% endif %}><dt>Not confirmed safe now</dt><dd>{{ summary.not_safe_now }}</dd></div>
+  <div{% if summary.anomalies %} class="count-warn"{% endif %}><dt>Anomalies</dt><dd>{{ summary.anomalies|length }}</dd></div>
+  <div{% if summary.unknown_scans %} class="count-warn"{% endif %}><dt>Unknown band scans</dt><dd>{{ summary.unknown_scans|length }}</dd></div>
+  <div{% if summary.uncollected %} class="count-warn"{% endif %}><dt>Pool bands not collected</dt><dd>{{ summary.uncollected|length }}</dd></div>
+</dl>
+
+{% if summary.final %}
+  <h2>At close</h2>
+  {% if summary.not_safe_at_close %}
+    <p class="warning">{{ summary.not_safe_at_close|length }} swimmer{{ summary.not_safe_at_close|pluralize }} not confirmed safe at close, acknowledged by {{ event.closed_by|default:"—" }}: {{ event.close_not_safe_reason }}</p>
+    <ul>
+      {% for item in summary.not_safe_at_close %}
+        <li>{{ item.entry.swimmer.full_name }}: {{ item.get_status_display }}{% if item.needs_review %}, needs review{% endif %}{% if item.entry.is_confirmed_safe %} <span class="muted">· confirmed safe after close</span>{% endif %}</li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p>Everyone was confirmed safe at close.</p>
+  {% endif %}
+  {% if event.close_phones_reason %}<p class="warning">Closed with phones that may have held unsent scans: {{ event.close_phones_reason }}</p>{% endif %}
+{% endif %}
+
+<h2>Swimmers</h2>
+<table class="table">
+  <thead>
+    <tr>
+      <th>Name</th><th>Bands</th><th>Status</th><th>Time in the water</th>
+      {% for phase in summary.phases %}<th>Phase {{ phase.number }}</th>{% endfor %}
+    </tr>
+  </thead>
+  <tbody>
+    {% for row in summary.rows %}
+      <tr>
+        <td>{{ row.entry.swimmer.last_name }}, {{ row.entry.swimmer.first_name }}{% if not row.entry.active %} <span class="muted">· did not start</span>{% endif %}</td>
+        <td>{{ row.bands|join:", "|default:"—" }}</td>
+        <td>{{ row.entry.get_status_display }}{% if row.entry.needs_review %} · <strong>needs review</strong>{% endif %}</td>
+        <td>
+          {% if row.times.intervals %}{{ row.times.total_text }}{% if row.times.approximate %} <span class="muted">(approx.)</span>{% endif %}{% else %}—{% endif %}
+          {% if row.times.in_water_since %}<div><strong>In the water since {{ row.times.in_water_since|date:"H:i" }}</strong></div>{% endif %}
+        </td>
+        {% for text in row.phase_times %}<td>{{ text|default:"—" }}</td>{% endfor %}
+      </tr>
+    {% empty %}
+      <tr><td colspan="4" class="muted">No swimmers entered.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+<p class="muted">Time in the water counts finished stretches only. "Approx." means a time was set by a review, so it is when the organizer acted, not when the swimmer moved.</p>
+
+<h2>Anomalies and resolutions</h2>
+{% if summary.anomalies %}
+  <table class="table">
+    <thead><tr><th>Time</th><th>Swimmer</th><th>What happened</th><th>Resolution</th></tr></thead>
+    <tbody>
+      {% for item in summary.anomalies %}
+        <tr>
+          <td>{{ item.time|date:"H:i:s" }}</td>
+          <td>{{ item.entry.swimmer.full_name }}</td>
+          <td>{{ item.reason }}{% if item.scan %} <span class="muted">· {{ item.scan.get_action_display }} on {{ item.scan.device.label }}</span>{% endif %}</td>
+          <td>{% if item.resolution %}Set to {{ item.resolution.get_new_status_display }} by {{ item.resolution.reviewer|default:"—" }} at {{ item.resolution.created_at|date:"H:i" }}{% if item.resolution.post_close %} (after close){% endif %}: {{ item.resolution.reason }}{% else %}<strong>Not resolved</strong>{% endif %}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% else %}
+  <p>None.</p>
+{% endif %}
+
+<h2>All reviews</h2>
+{% if summary.reviews %}
+  <table class="table">
+    <thead><tr><th>When</th><th>Swimmer</th><th>Change</th><th>By</th><th>Reason</th></tr></thead>
+    <tbody>
+      {% for review in summary.reviews %}
+        <tr>
+          <td>{{ review.created_at|date:"j M H:i" }}{% if review.post_close %} <strong>· after close</strong>{% endif %}</td>
+          <td>{{ review.entry.swimmer.full_name }}</td>
+          <td>{{ review.get_previous_status_display }} → {{ review.get_new_status_display }}</td>
+          <td>{{ review.reviewer|default:"—" }}</td>
+          <td>{{ review.reason }}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% else %}
+  <p>None.</p>
+{% endif %}
+
+<h2>Unknown band scans</h2>
+{% if summary.unknown_scans %}
+  <table class="table">
+    <thead><tr><th>Time</th><th>Tag UID</th><th>What</th><th>Phone</th></tr></thead>
+    <tbody>
+      {% for tag in summary.unknown_scans %}
+        <tr><td>{{ tag.device_time|date:"H:i:s" }}</td><td>{{ tag.tag_uid }}</td><td>{{ tag.get_action_display }} · {{ tag.get_outcome_display }}</td><td>{{ tag.device.label }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% else %}
+  <p>None.</p>
+{% endif %}
+
+<h2>Pool bands not collected</h2>
+{% if summary.uncollected %}
+  <ul>
+    {% for entry in summary.uncollected %}
+      <li>{{ entry.pool_band.label|default:entry.pool_band.tag_uid }}: {{ entry.swimmer.full_name }}</li>
+    {% endfor %}
+  </ul>
+  <p class="no-print"><a href="{% url 'organizer:event_pool_bands' event.id %}">Collect, mark lost or email swimmers</a></p>
+{% else %}
+  <p>None.</p>
+{% endif %}
+{% endblock %}
