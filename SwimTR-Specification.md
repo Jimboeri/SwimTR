@@ -318,7 +318,7 @@ This is the number the dashboard leads with and the number checked at close.
 - **REQ-TIM-02** Total time in the water per swimmer, and per phase for multi-leg events, is calculated from the finished intervals; an interval counts for the phase it started in. A total that includes a time set by a review is marked approximate, and a swimmer still in the water is shown as such rather than given a total. It is shown on the summary; prominent display during the event is not required.
 - **REQ-RPT-01** The event summary contains: event name, date, site, group, the organizers who ran it (created, started, closed); total registered; tagged in; tagged out; not confirmed safe at close (with the acknowledgement reason, if any); anomalies and their resolutions; unknown-band scans; pool bands not collected (REQ-WRB-07); per-swimmer times; per-phase breakdown for multi-leg events.
 - **REQ-RPT-02** The summary can be viewed in the browser, printed, and exported as CSV. The CSV has one row per swimmer (bands, status, tagged in/out, first in and last out, total and per-phase minutes, approximate, not confirmed safe at close) and no email, emergency contact or birth details (REQ-PRV-02). Text that a spreadsheet could run as a formula is escaped.
-- **REQ-RPT-03** Past events and their summaries can be browsed by group and date.
+- **REQ-RPT-03** Past events and their summaries can be browsed by group and date: each group has a Past events page listing its closed events, newest first, filtered by year, with the number of swimmers, how many were not confirmed safe at close, and links to the summary and CSV. The group page shows events not yet closed and the five most recent closed ones.
 
 ## 12. Security and access
 
