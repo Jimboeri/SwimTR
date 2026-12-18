@@ -53,6 +53,10 @@ class Event(models.Model):
     )
     closed_at = models.DateTimeField(null=True, blank=True)
     closed_by = _who()
+    # Written acknowledgements given at close (REQ-EVT-09/10), recorded with closed_by
+    # and closed_at. Blank when nothing needed acknowledging.
+    close_not_safe_reason = models.TextField(blank=True)
+    close_phones_reason = models.TextField(blank=True)
     # In the event's QR code (REQ-DEV-02). Kept readable because the QR page shows it
     # again; regenerate it if a photo of the QR leaks (REQ-SEC-05).
     pairing_secret = models.CharField(max_length=64, default=new_pairing_secret, editable=False)
@@ -227,3 +231,34 @@ class EntryActiveChange(models.Model):
 
     def delete(self, *args, **kwargs):
         raise ValueError("EntryActiveChange records are append-only.")
+
+
+class NotSafeAtClose(models.Model):
+    """A swimmer who was not confirmed safe when the event closed, acknowledged by the
+    organizer who closed it (REQ-EVT-09, REQ-RPT-01). A snapshot: later post-close
+    reviews don't change it.
+
+    Append-only, like TagEvents and Reviews (model check and database trigger).
+    """
+
+    entry = models.OneToOneField(
+        EventEntry, on_delete=models.PROTECT, related_name="not_safe_at_close"
+    )
+    status = models.CharField(max_length=15, choices=EventEntry.Status.choices)
+    needs_review = models.BooleanField()
+    recorded_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["entry__event", "id"]
+        verbose_name_plural = "not safe at close"
+
+    def __str__(self) -> str:
+        return f"{self.entry} not confirmed safe at close"
+
+    def save(self, *args, **kwargs):
+        if self.pk is not None and not self._state.adding:
+            raise ValueError("NotSafeAtClose records are append-only.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValueError("NotSafeAtClose records are append-only.")

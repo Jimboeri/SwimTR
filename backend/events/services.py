@@ -109,11 +109,11 @@ def start_next_phase(event: Event, user, device=None, expected_phase: int | None
 
 
 @transaction.atomic
-def close_event(event: Event, user) -> Event:
-    """Running → Closed.
+def close_event(event: Event, user, *, not_safe_reason: str = "", phones_reason: str = "") -> Event:
+    """Running → Closed: the bare transition, without the safety check.
 
-    The close safety check (REQ-EVT-08 to 10) is added in card P4-13 and must run
-    before this transition.
+    Organizers and the admin close through tagging.closing.close, which runs the close
+    safety check (REQ-EVT-08 to 10) under the same lock and passes its reasons here.
     """
     event = _lock(event)
     _check(event, State.CLOSED)
@@ -125,5 +125,7 @@ def close_event(event: Event, user) -> Event:
     event.state = State.CLOSED
     event.closed_at = now
     event.closed_by = user
+    event.close_not_safe_reason = not_safe_reason
+    event.close_phones_reason = phones_reason
     event.save()
     return event
