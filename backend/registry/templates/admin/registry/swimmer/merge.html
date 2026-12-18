@@ -1,0 +1,58 @@
+{% extends "admin/base_site.html" %}
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+  <a href="{% url 'admin:index' %}">Home</a>
+  &rsaquo; <a href="{% url 'admin:registry_swimmer_changelist' %}">Swimmers</a>
+  &rsaquo; Merge
+</div>
+{% endblock %}
+{% block content %}
+<h1>Merge swimmer {{ a.id }} and swimmer {{ b.id }}</h1>
+
+{% if check.problems %}
+  <ul class="errorlist">{% for p in check.problems %}<li>{{ p }}</li>{% endfor %}</ul>
+{% endif %}
+
+{% if check.conflicts %}
+  <h2>Entered in the same event</h2>
+  <table>
+    <tr><th>Event</th><th>State</th><th>What happens</th></tr>
+    {% for c in check.conflicts %}
+      <tr>
+        <td>{{ c.event.name }} ({{ c.event.date }})</td>
+        <td>{{ c.event.get_state_display }}</td>
+        <td>{% if c.blocking %}<strong>Can't merge:</strong> both entries have history (scans, reviews, status changes or a pool band), or the event has started.
+            {% else %}The empty entry of swimmer {{ c.remove.swimmer_id }} is removed.{% endif %}</td>
+      </tr>
+    {% endfor %}
+  </table>
+  {% if check.blocking %}<p class="errornote">These records can't be merged while this conflict remains.</p>{% endif %}
+{% endif %}
+
+<h2>Details</h2>
+<p>Only the kept swimmer's details stay. Edit them afterwards if the other record had better ones, such as a newer phone number.</p>
+<table>
+  <tr><th></th><th>Swimmer {{ a.id }}</th><th>Swimmer {{ b.id }}</th></tr>
+  {% for label, va, vb in rows %}
+    <tr><th>{{ label }}</th><td>{{ va|default_if_none:"–" }}</td><td{% if va != vb %} style="font-weight:bold"{% endif %}>{{ vb|default_if_none:"–" }}</td></tr>
+  {% endfor %}
+  <tr><th>Groups</th>{% for s, memberships, entries, bands in summary %}<td>{% for m in memberships %}{{ m.group }}{% if not forloop.last %}, {% endif %}{% empty %}–{% endfor %}</td>{% endfor %}</tr>
+  <tr><th>Event entries</th>{% for s, memberships, entries, bands in summary %}<td>{{ entries }}</td>{% endfor %}</tr>
+  <tr><th>Personal bands</th>{% for s, memberships, entries, bands in summary %}<td>{{ bands }}</td>{% endfor %}</tr>
+</table>
+
+{% if not check.problems and not check.blocking %}
+<h2>Merge</h2>
+<p>Group memberships (notes combined), event entries with their scans and reviews, personal bands and the change history all move to the kept swimmer.
+   The other record stays only as "Merged into swimmer …", with its details cleared. This can't be undone.</p>
+<form method="post">
+  {% csrf_token %}
+  <input type="hidden" name="a" value="{{ a.id }}">
+  <input type="hidden" name="b" value="{{ b.id }}">
+  <p><label><input type="radio" name="keep" value="{{ a.id }}" {% if keep.id == a.id %}checked{% endif %}> Keep swimmer {{ a.id }} ({{ a }})</label><br>
+     <label><input type="radio" name="keep" value="{{ b.id }}" {% if keep.id == b.id %}checked{% endif %}> Keep swimmer {{ b.id }} ({{ b }})</label></p>
+  <input type="submit" class="default" value="Merge" onclick="return confirm('Merge these swimmers? This cannot be undone.')">
+  <a href="{% url 'admin:registry_swimmer_changelist' %}">Cancel</a>
+</form>
+{% endif %}
+{% endblock %}

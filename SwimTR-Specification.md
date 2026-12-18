@@ -96,6 +96,7 @@ erDiagram
     EventEntry ||--o{ EntryActiveChange : "history"
     EventEntry ||--o| NotSafeAtClose : "acknowledged at close"
     Swimmer ||--o{ SwimmerChange : "history"
+    Swimmer |o--o{ Swimmer : "merged into"
     Wristband ||--o{ BandChange : "history"
     SwimGroup ||--o{ OrganizerInvite : "invites"
     SwimGroup ||--o{ OrganizerRemoval : "history"
@@ -112,7 +113,7 @@ When a tag is scanned, SwimTR looks up both and resolves the tag UID to one entr
 |---|---|---|
 | SwimGroup | name, default location | One club or organization |
 | Organizer | user account, groups (many-to-many) | A group has one or more organizers (REQ-ROL-01) |
-| Swimmer | SwimTR swimmer ID, name, email, emergency contact name + phone, birth month/year (optional), "only my groups" flag (REQ-REG-17), personal bands (none, one or several — REQ-WRB-10), anonymised at / by (REQ-PRV-04) | **One shared record per person across all groups** (§5.1). Full date of birth is **not** collected |
+| Swimmer | SwimTR swimmer ID, name, email, emergency contact name + phone, birth month/year (optional), "only my groups" flag (REQ-REG-17), personal bands (none, one or several — REQ-WRB-10), anonymised at / by (REQ-PRV-04), merged into (REQ-REG-15: a merged duplicate stays as a stub with its details cleared) | **One shared record per person across all groups** (§5.1). Full date of birth is **not** collected |
 | GroupMembership | swimmer, group, group notes (optional), date added | Links a swimmer to each group they swim with. Notes are visible only to that group |
 | Wristband | issuing group, tag UID (unique), label printed on band (unique in the group), kind (personal / pool), allocated swimmer (personal only), status (REQ-WRB-08) | §5.3. A personal band is allocated to a swimmer here; a pool band is never allocated to a swimmer, only handed out on an EventEntry |
 | Event | name, date, location, mode (single-leg tag-in required / single-leg mass start / multi-leg), state, created by, closed by, close acknowledgement reasons (not confirmed safe; phones not synced) | One QR code per event; reasons REQ-EVT-09/10 |
@@ -143,6 +144,10 @@ A swimmer joins a group (gets a GroupMembership) the first time one of that grou
 - **REQ-REG-13** Before a new swimmer is created (manually, on-site or by CSV), SwimTR shows possible existing matches (similar name, or the same email) so the organizer can pick one instead of creating a duplicate. A match on email is shown with the limited details of REQ-REG-11; the stored email is not revealed.
 - **REQ-REG-14** Any organizer of a group the swimmer belongs to can update the shared details (name, email, emergency contact, birth month/year). Each change records who made it and when, and the previous value is kept.
 - **REQ-REG-15** A super user can merge two swimmer records that turn out to be the same person; all memberships, entries and tag events move to the kept record.
+  Entries move with their tag events, reviews and status changes; group notes are combined; personal bands are reallocated (recorded in band history); the change history moves; "only my groups" stays if either record had it.
+  If both are entered in the same event, the merge page lists that first: an entry with no history in an event not yet running is removed, otherwise the merge is refused.
+  The other record stays as a stub, "Merged into swimmer <ID>", with its personal details cleared, and is hidden like an anonymised swimmer.
+  It is done from Django admin (select two swimmers, compare, choose which to keep) and can't be undone.
 - **REQ-REG-16** Event data stays with the group that ran the event: an organizer sees a swimmer's events only for their own groups.
 - **REQ-REG-17** On the swimmer's request, an organizer of one of their groups can tick **only my groups**. The swimmer then doesn't appear in other groups' search (REQ-REG-10) or match check (REQ-REG-13); groups they already belong to are unaffected.
 

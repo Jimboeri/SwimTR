@@ -17,6 +17,8 @@ from .access_requests import (
 from .anonymise import AnonymiseRefused, anonymise, open_events
 from .forms import ApproveForm, DeclineForm, OrganizerInviteForm
 from .invites import cancel_invite, create_invite, send_invite_email
+from .merge import MergeRefused, merge
+from .merge import check as merge_check
 from .models import (
     AccessRequest,
     BandChange,
@@ -73,6 +75,16 @@ class SwimmerAdmin(admin.ModelAdmin):
     fields = [*SHARED_FIELDS, "created_at", "updated_at", "anonymise_link"]
     readonly_fields = ["created_at", "updated_at", "anonymise_link"]
     inlines = [MembershipInline, SwimmerChangeInline]
+    actions = ["merge_two"]
+
+    @admin.action(description="Merge two swimmers…")
+    def merge_two(self, request, queryset):
+        ids = sorted(queryset.values_list("pk", flat=True))
+        if len(ids) != 2:
+            self.message_user(request, "Select exactly two swimmers to merge.", messages.ERROR)
+            return None
+        url = reverse("admin:registry_swimmer_merge")
+        return redirect(f"{url}?a={ids[0]}&b={ids[1]}")
 
     @admin.display(boolean=True, ordering="anonymised_at")
     def anonymised(self, obj):
@@ -82,6 +94,9 @@ class SwimmerAdmin(admin.ModelAdmin):
     def anonymise_link(self, obj):
         if obj is None or obj.pk is None:
             return "-"
+        if obj.merged_into_id:
+            url = reverse("admin:registry_swimmer_change", args=[obj.merged_into_id])
+            return format_html('Merged into <a href="{}">swimmer {}</a>', url, obj.merged_into_id)
         if obj.is_anonymised:
             by = obj.anonymised_by or "a removed user"
             return f"Anonymised {obj.anonymised_at:%d %b %Y} by {by}"
@@ -99,7 +114,66 @@ class SwimmerAdmin(admin.ModelAdmin):
             self.admin_site.admin_view(self.anonymise_view),
             name="registry_swimmer_anonymise",
         )
-        return [view, *super().get_urls()]
+        merge_view = path(
+            "merge/",
+            self.admin_site.admin_view(self.merge_view),
+            name="registry_swimmer_merge",
+        )
+        return [view, merge_view, *super().get_urls()]
+
+    def merge_view(self, request):
+        """Compare two swimmers, choose the one to keep, then merge (REQ-REG-15)."""
+        if not request.user.is_superuser:
+            raise PermissionDenied
+        data = request.POST if request.method == "POST" else request.GET
+        try:
+            a = Swimmer.objects.get(pk=int(data.get("a", "")))
+            b = Swimmer.objects.get(pk=int(data.get("b", "")))
+        except (ValueError, Swimmer.DoesNotExist):
+            self.message_user(request, "Select two swimmers to merge.", messages.ERROR)
+            return redirect("admin:registry_swimmer_changelist")
+        keep_id = data.get("keep", "")
+        keep, drop = (b, a) if keep_id == str(b.pk) else (a, b)
+        if request.method == "POST" and keep_id in (str(a.pk), str(b.pk)):
+            try:
+                merge(request.user, keep, drop)
+            except MergeRefused as error:
+                self.message_user(request, " ".join(error.messages), messages.ERROR)
+            else:
+                self.message_user(
+                    request,
+                    f"Swimmer {drop.pk} merged into swimmer {keep.pk}.",
+                    messages.SUCCESS,
+                )
+                return redirect("admin:registry_swimmer_change", keep.pk)
+        rows = [
+            (
+                Swimmer._meta.get_field(name).verbose_name.capitalize(),
+                getattr(a, name),
+                getattr(b, name),
+            )
+            for name in SHARED_FIELDS
+        ]
+        context = {
+            **self.admin_site.each_context(request),
+            "title": "Merge swimmers",
+            "opts": self.model._meta,
+            "a": a,
+            "b": b,
+            "keep": keep,
+            "rows": rows,
+            "check": merge_check(keep, drop),
+            "summary": [
+                (
+                    s,
+                    s.memberships.select_related("group"),
+                    s.entries.count(),
+                    s.personal_bands.count(),
+                )
+                for s in (a, b)
+            ],
+        }
+        return TemplateResponse(request, "admin/registry/swimmer/merge.html", context)
 
     def anonymise_view(self, request, pk):
         """Confirm, then anonymise (REQ-PRV-04). Super users only."""

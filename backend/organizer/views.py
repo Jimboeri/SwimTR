@@ -527,6 +527,8 @@ def _my_membership(request, group_id: int, swimmer_id: int) -> GroupMembership:
 
 
 def _field_label(field: str) -> str:
+    if field == "merged_from":
+        return "Merged from swimmer"  # REQ-REG-15: new value is the merged record's ID
     label = SwimmerDetailsForm.Meta.labels.get(field) or Swimmer._meta.get_field(field).verbose_name
     return str(label).capitalize()
 
