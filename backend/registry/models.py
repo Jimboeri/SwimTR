@@ -67,6 +67,17 @@ class Swimmer(models.Model):
         related_name="+",
         editable=False,
     )
+    # Set when a super user merged this duplicate into another record (REQ-REG-15).
+    # The stub keeps its ID for history that can't be changed (BandChange); its
+    # personal details are cleared and anonymised_at is set, so it is hidden too.
+    merged_into = models.ForeignKey(
+        "self",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="merged_from",
+        editable=False,
+    )
     groups = models.ManyToManyField(SwimGroup, through="GroupMembership", related_name="swimmers")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
