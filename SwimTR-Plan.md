@@ -19,8 +19,8 @@ Requirements are in [SwimTR-Specification.md](SwimTR-Specification.md); day-to-d
 | 0 | NFC proof of concept | In progress — tags read on a real phone |
 | 1 | Field test and spec sign-off | Not started |
 | 2 | Backend foundation and status engine | **Done** 2026-12-13 — 231 tests passing |
-| 3 | Android tagging app | Device API done (P3-01 to P3-04); app waits for the hardware |
-| 4 | Organizer web app | In progress (started early, 2026-12-15) — login, invites, email foundation, sent mail list, access requests, approval, emailed invites, group organizers page, password reset and swimmer list done (P4-01, 01a, 01c, 01g, 01d, 01e, 01h, 01b, 01f, 02) |
+| 3 | Android tagging app | Device API done (P3-01 to P3-04); app cards on the board from 2026-12-19, needs an Android build toolchain first (P3-00) |
+| 4 | Organizer web app | **Built** 2026-12-19 — all P4 cards done (P4-01 to P4-18); two browser checks open (P4-10a, P4-16) |
 | 5 | Rehearsal and deployment (MVP acceptance) | Not started |
 | 6 | First live event and review | Not started |
 | 7 | Look and feel, branding | Not started |
@@ -152,12 +152,18 @@ Built ahead of Phases 0–1 while the PoC phone and bands are away (decision 202
 
 **Cards — app**
 
-- P3-05 New `android/` project (Kotlin, min API 26) with the reader-mode NFC code from the PoC.
-- P3-06 QR scan and pairing screen. The QR holds `swimtr://pair?v=1&server=…&event=…&secret=…` (REQ-DEV-02, P4-08).
-- P3-07 Room database: roster and pending-scan tables.
+- P3-00 Android build toolchain on the dev laptop, so app builds and unit tests can run from the command line like `make check`.
+- P3-05 New `android/` project (Kotlin, min API 26): builds, one unit test, placeholder screen, `make android-check`.
+- P3-05a Reader-mode NFC from the PoC, tag UID normalised (upper-case hex, no separators), beep/vibrate on read (REQ-TAG-02).
+- P3-06a Pairing: parse the QR link `swimtr://pair?v=1&server=…&event=…&secret=…` and call the pairing endpoint; unit tests (REQ-DEV-02, P4-08).
+- P3-06b QR scan screen and secure storage of the device token (REQ-SEC-03/04).
+- P3-07 Room database: roster and pending-scan tables, with DAO tests.
+- P3-07a Roster download into Room from the roster endpoint (REQ-OFF-01).
 - P3-08 Tagging screen: mode switch with clear colour/text, large buttons (REQ-TAG-01).
-- P3-09 Scan handling: look up roster, save scan locally, show name + result, sound/vibrate (REQ-TAG-02/03/04).
-- P3-10 WorkManager sync: upload pending scans, refresh roster, show unsent count (REQ-OFF-02/03). Send `waiting` (scans still queued) with each upload, and an empty upload at least once a minute while Running, so the dashboard can warn about phones that stop syncing (REQ-OFF-06, REQ-MON-05, P4-11).
+- P3-09a Scan logic: look up the roster, build the scan (UUID, device time), result text; unit tests (REQ-TAG-02/03/04).
+- P3-09b Wire NFC to the scan logic: save locally first, show name + result, sound/vibrate.
+- P3-10a Scan upload client: send pending scans, mark them sent, idempotent on scan UUID; unit tests (REQ-OFF-02/04).
+- P3-10b WorkManager sync: upload and roster refresh when online, unsent count on screen, `waiting` with each upload and an empty upload at least once a minute while Running (REQ-OFF-03/06, REQ-MON-05, P4-11).
 - P3-11 Start event / phase with confirmation (REQ-TAG-05). Needs a connection (not queued offline); sends `expected_phase` and, on 409, shows the current state from the reply instead of retrying.
 - P3-11a Collect bands mode (REQ-TAG-06, REQ-WRB-05/06).
 - P3-12 Airplane-mode test: tag 20 scans offline, reconnect, check all arrive once.
