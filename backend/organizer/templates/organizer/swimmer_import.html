@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Import swimmers · {{ group.name }}{% endblock %}
+{% block content %}
+<p><a href="{% url 'organizer:group_swimmers' group.id %}">← Swimmers</a></p>
+<h1>Import swimmers into {{ group.name }}</h1>
+<p>Upload a CSV file with one swimmer per row and these columns in the first row:</p>
+<ul>
+  {% for column in columns %}<li><code>{{ column }}</code>{% if forloop.counter > 5 %} <span class="muted">(optional)</span>{% endif %}</li>{% endfor %}
+</ul>
+<p class="muted">Notes are seen only by your group's organizers. Birth month is 1 to 12 and needs the birth year too.
+   <a href="{% url 'organizer:swimmer_import_template' group.id %}">Download an empty file with these columns</a>.</p>
+<p>Nothing is saved yet: the next page shows what will happen to each row, including swimmers who may already be on SwimTR.</p>
+{% if upload_error %}<p class="error">{{ upload_error }}</p>{% endif %}
+<form method="post" enctype="multipart/form-data" class="stack">
+  {% csrf_token %}
+  <input type="file" name="file" accept=".csv,text/csv" required>
+  <button type="submit">Preview import</button>
+</form>
+{% endblock %}

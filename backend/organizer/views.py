@@ -45,6 +45,7 @@ from events.pool_bands import (
 from events.services import InvalidTransition, open_event, start_event, start_next_phase
 from events.visibility import events_for_user
 from registry import bands as band_changes
+from registry import csv_import
 from registry.access_requests import notify_access_request
 from registry.invites import InviteNotUsable, accept_invite, cancel_invite, find_invite
 from registry.models import GroupMembership, Swimmer, Wristband
@@ -433,6 +434,82 @@ def swimmer_add_existing(request, group_id: int):
     else:
         messages.info(request, f"{swimmer.full_name} is already in {group.name}.")
     return redirect("organizer:group_swimmers", group_id=group.pk)
+
+
+# --- CSV import (P4-03) ---------------------------------------------------------
+
+
+@login_required
+@require_http_methods(["GET", "POST"])
+def swimmer_import(request, group_id: int):
+    """Import swimmers from CSV (REQ-REG-02). Uploading shows a preview with errors,
+    duplicates within the file and possible matches (REQ-REG-13); "confirm" re-posts
+    the file text with the organizer's choices and saves. Nothing is saved before."""
+    group = _my_group(request, group_id)
+    context = {"group": group, "columns": csv_import.COLUMNS, "labels": csv_import.LABELS}
+    if request.method == "GET":
+        return render(request, "organizer/swimmer_import.html", context)
+
+    if "confirm" in request.POST:
+        text = request.POST.get("csv", "")
+        decisions = {}
+        for key, value in request.POST.items():
+            if key.startswith("row_") and key[4:].isdigit():
+                decisions[int(key[4:])] = value
+        try:
+            result = csv_import.apply(request.user, group, text, decisions)
+        except csv_import.ImportRefused as error:
+            for message in error.messages:
+                messages.error(request, message)
+            checked = csv_import.preview(request.user, group, text)
+            return _import_preview(request, context, checked, text, decisions)
+        parts = [f"{result.created} new swimmer{'s' if result.created != 1 else ''} created"]
+        if result.added:
+            parts.append(f"{result.added} existing swimmer{'s' if result.added != 1 else ''} added")
+        if result.unchanged:
+            parts.append(f"{result.unchanged} already in {group.name}")
+        if result.skipped:
+            parts.append(f"{result.skipped} row{'s' if result.skipped != 1 else ''} skipped")
+        messages.success(request, "Import done: " + ", ".join(parts) + ".")
+        return redirect("organizer:group_swimmers", group_id=group.pk)
+
+    upload = request.FILES.get("file")
+    if upload is None:
+        context["upload_error"] = "Choose a CSV file to import."
+        return render(request, "organizer/swimmer_import.html", context)
+    if upload.size > csv_import.MAX_BYTES:
+        context["upload_error"] = "The file is too big: the limit is 1 MB."
+        return render(request, "organizer/swimmer_import.html", context)
+    text = csv_import.decode(upload.read())
+    checked = csv_import.preview(request.user, group, text)
+    if checked.file_errors:
+        context["upload_error"] = " ".join(checked.file_errors)
+        return render(request, "organizer/swimmer_import.html", context)
+    return _import_preview(request, context, checked, text, {})
+
+
+def _import_preview(request, context, checked, text: str, decisions: dict[int, str]):
+    rows = [
+        {
+            "row": row,
+            "decision": decisions.get(row.line) or row.default,
+            "options": [(m, f"{csv_import.USE}{m.swimmer_id}") for m in row.matches],
+        }
+        for row in checked.rows
+    ]
+    context.update(preview=checked, rows=rows, csv_text=text)
+    return render(request, "organizer/swimmer_import_preview.html", context)
+
+
+@login_required
+def swimmer_import_template(request, group_id: int):
+    """An empty CSV with the expected columns."""
+    _my_group(request, group_id)
+    response = HttpResponse(
+        "\ufeff" + csv_import.template_csv(), content_type="text/csv; charset=utf-8"
+    )
+    response["Content-Disposition"] = 'attachment; filename="swimtr-swimmers.csv"'
+    return response
 
 
 # --- Swimmer page (P4-02b) ------------------------------------------------------

@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}Import preview · {{ group.name }}{% endblock %}
+{% block content %}
+<p><a href="{% url 'organizer:swimmer_import' group.id %}">← Choose another file</a></p>
+<h1>Import preview</h1>
+<p>{{ preview.rows|length }} row{{ preview.rows|length|pluralize }}:
+  {{ preview.new }} new,
+  {{ preview.matched }} possible match{{ preview.matched|pluralize:"es" }},
+  {{ preview.duplicates }} duplicate{{ preview.duplicates|pluralize }} in the file,
+  {{ preview.errors }} with errors.
+  Nothing has been saved yet.</p>
+{% if preview.ignored_columns %}<p class="muted">Ignored columns: {{ preview.ignored_columns|join:", " }}.</p>{% endif %}
+{% if preview.errors %}<p class="warning">Rows with errors are not imported. Fix them in the file and import it again, or add those swimmers by hand.</p>{% endif %}
+{% if preview.matched %}<p>A possible match has the same name or email as someone already on SwimTR. Use the existing record if it is the same person, so their details stay in one place.</p>{% endif %}
+<form method="post" class="stack">
+  {% csrf_token %}
+  {# The parser drops one newline after <textarea>: this one, so line numbers stay put. #}
+  <textarea name="csv" hidden>
+{{ csv_text }}</textarea>
+  <table class="table">
+    <thead><tr><th>Line</th><th>Swimmer</th><th>Result</th></tr></thead>
+    <tbody>
+      {% for item in rows %}{% with row=item.row %}
+        <tr>
+          <td>{{ row.line }}</td>
+          <td>{{ row.name|default:"(no name)" }}{% if row.values.email %}<br><span class="muted">{{ row.values.email }}</span>{% endif %}</td>
+          <td>
+            {% if row.status == "error" %}
+              <span class="error">Not imported:</span> {{ row.errors|join:" " }}
+            {% elif row.status == "duplicate" %}
+              <span class="muted">Not imported: same as line {{ row.duplicate_of }}.</span>
+            {% elif row.status == "new" %}
+              New swimmer
+            {% else %}
+              <fieldset>
+                <legend>Possible match{{ row.matches|length|pluralize:"es" }}: choose one</legend>
+                {% for match, value in item.options %}
+                  <label><input type="radio" name="row_{{ row.line }}" value="{{ value }}" {% if item.decision == value %}checked{% endif %}>
+                    Use {{ match.name }} <span class="muted">#{{ match.swimmer_id }}</span>
+                    {% if match.birth_year %}· born {% if match.birth_month %}{{ match.birth_month }}/{% endif %}{{ match.birth_year }}{% endif %}
+                    {% if match.phone_last3 %}· phone ends {{ match.phone_last3 }}{% endif %}
+                    {% if match.swimmer_id in row.exact_ids %}· same name and email{% endif %}
+                    {% if match.swimmer_id in row.member_ids %}· already in {{ group.name }}{% endif %}</label><br>
+                {% endfor %}
+                <label><input type="radio" name="row_{{ row.line }}" value="new" {% if item.decision == "new" %}checked{% endif %}> Create a new swimmer</label><br>
+                <label><input type="radio" name="row_{{ row.line }}" value="skip" {% if item.decision == "skip" %}checked{% endif %}> Skip this row</label>
+              </fieldset>
+            {% endif %}
+          </td>
+        </tr>
+      {% endwith %}{% endfor %}
+    </tbody>
+  </table>
+  <button type="submit" name="confirm" value="1">Import into {{ group.name }}</button>
+</form>
+{% endblock %}

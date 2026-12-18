@@ -5,6 +5,7 @@
 <h1>Swimmers</h1>
 <p class="row-actions">
   <a class="button" href="{% url 'organizer:swimmer_add' group.id %}">Add swimmer</a>
+  <a class="button" href="{% url 'organizer:swimmer_import' group.id %}">Import CSV</a>
   <span class="muted">{{ total }} swimmer{{ total|pluralize }} in {{ group.name }}</span>
 </p>
 <form method="get" class="row-actions">
