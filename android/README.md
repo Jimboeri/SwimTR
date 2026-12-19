@@ -7,7 +7,8 @@ Requirements are in [SwimTR-Specification.md](../SwimTR-Specification.md) (§7 t
 ## Status
 
 P3-05a: a placeholder screen that reads bands and shows the tag UID, with a beep and a buzz.
-Pairing, the local database and sync arrive in the next Phase 3 cards.
+P3-06a: the pairing link parser and the pairing API call (no screen yet).
+The QR scan screen, the local database and sync arrive in the next Phase 3 cards.
 
 ## Build and test
 
@@ -45,5 +46,10 @@ android/
 - Tag UIDs: upper-case hex, no separators, 4 to 10 bytes, as on the server (see CLAUDE.md).
   `TagUid` applies the same rules as `backend/registry/tag_uid.py`; use it on every input path.
 - NFC uses reader mode (`NfcAdapter.enableReaderMode`) while a screen is in front, so a tap never opens a system pop-up.
+- Server calls go through `DeviceApi` (OkHttp, decided 2026-12-19; JSON with Android's built-in org.json).
+  Calls block, so run them off the main thread. Errors are `ApiException`s with messages worded for staff.
+  Unit tests use OkHttp `MockWebServer`.
+- `PairingLink` parses the event QR (REQ-DEV-02). Plain `http://` servers are allowed only in debug builds.
+- Never log or display the pairing secret or the device token; `toString()` hides them.
 - `ScanFeedback` gives the sound and vibration for a tap (REQ-TAG-02): `ok()` or `problem()`.
 - NFC behaviour is checked by hand on a real phone: record the phone model and result on the Deck card.
