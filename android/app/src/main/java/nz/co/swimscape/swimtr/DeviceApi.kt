@@ -1,6 +1,8 @@
 package nz.co.swimscape.swimtr
 
 import java.io.IOException
+import java.time.Instant
+import nz.co.swimscape.swimtr.data.PendingScan
 import nz.co.swimscape.swimtr.data.RosterBand
 import nz.co.swimscape.swimtr.data.RosterEntry
 import nz.co.swimscape.swimtr.data.RosterMember
@@ -12,6 +14,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
+import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 
@@ -36,6 +39,12 @@ data class Roster(
     val members: List<RosterMember> = emptyList(),
     val memberBands: List<RosterMemberBand> = emptyList(),
 )
+
+/** The server's answer for one uploaded scan: "stored", "duplicate" or "rejected". */
+data class ScanReply(val scanUuid: String, val result: String, val outcome: String?, val error: String?)
+
+/** The server's answer to a batch upload (REQ-OFF-04/05). */
+data class UploadReply(val serverTime: String, val clockOffsetMs: Long, val results: List<ScanReply>)
 
 /** The result of pairing. The token is shown once by the server and must be kept secret. */
 data class Pairing(val token: String, val deviceId: Int, val label: String, val event: EventInfo) {
@@ -141,6 +150,52 @@ class DeviceApi(private val client: OkHttpClient = defaultClient()) {
             )
         }
     }
+
+    /**
+     * Send a batch of saved scans (REQ-OFF-02/04). [waiting] is how many scans the phone
+     * still holds after this batch (REQ-MON-05). An empty batch is a heartbeat.
+     */
+    fun uploadScans(server: String, token: String, deviceNowMs: Long, scans: List<PendingScan>, waiting: Int): UploadReply {
+        val url = server.toHttpUrl().resolve("api/v1/scans/")
+            ?: throw ApiException.BadResponse("Bad server address.")
+        val batch = JSONArray()
+        for (scan in scans) {
+            batch.put(
+                JSONObject()
+                    .put("scan_uuid", scan.scanUuid)
+                    .put("tag_uid", scan.tagUid)
+                    .put("action", scan.action)
+                    .put("device_time", iso(scan.deviceTimeMs))
+                    .put("phase", scan.phase ?: JSONObject.NULL),
+            )
+        }
+        val body = JSONObject()
+            .put("device_now", iso(deviceNowMs))
+            .put("scans", batch)
+            .put("waiting", waiting)
+            .toString()
+            .toRequestBody(JSON)
+        val request = Request.Builder().url(url).header("Authorization", "Device $token").post(body).build()
+        val json = call(request)
+        return parse {
+            val results = json.getJSONArray("results")
+            UploadReply(
+                serverTime = json.getString("server_time"),
+                clockOffsetMs = json.getLong("clock_offset_ms"),
+                results = (0 until results.length()).map { i ->
+                    val r = results.getJSONObject(i)
+                    ScanReply(
+                        scanUuid = r.getString("scan_uuid"),
+                        result = r.getString("result"),
+                        outcome = r.optString("outcome").takeIf { it.isNotEmpty() },
+                        error = r.optString("error").takeIf { it.isNotEmpty() },
+                    )
+                },
+            )
+        }
+    }
+
+    private fun iso(epochMs: Long): String = Instant.ofEpochMilli(epochMs).toString()
 
     private fun event(json: JSONObject) = EventInfo(
         id = json.getInt("id"),
