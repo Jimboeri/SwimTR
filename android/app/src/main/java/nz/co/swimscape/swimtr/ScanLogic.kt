@@ -1,0 +1,106 @@
+package nz.co.swimscape.swimtr
+
+import java.util.UUID
+import nz.co.swimscape.swimtr.data.BandOwner
+import nz.co.swimscape.swimtr.data.PendingScan
+
+/** What happened on a tap, for the screen (REQ-TAG-02). */
+data class TapResult(
+    val kind: Kind,
+    /** The swimmer's name, if the band belongs to someone on this phone. */
+    val name: String? = null,
+    val bandLabel: String? = null,
+    val tagUid: String? = null,
+    /** The swimmer was marked "did not start" but has just tapped. */
+    val markedDidNotStart: Boolean = false,
+) {
+    enum class Kind {
+        TAGGED_IN,
+        /** Tag-in by a group member who wasn't entered: the server enters them (REQ-TAG-07). */
+        TAGGED_IN_ADDED,
+        TAGGED_OUT,
+        COLLECTED,
+        /** Collect mode, personal band: the swimmer keeps it; nothing is collected. */
+        PERSONAL_NOT_COLLECTED,
+        UNKNOWN_BAND,
+        UNREADABLE,
+    }
+
+    /** Large text: the swimmer's name, or what went wrong. */
+    val headline: String
+        get() = name ?: when (kind) {
+            Kind.UNREADABLE -> "Unreadable band"
+            else -> "Unknown band"
+        }
+
+    /** The action, under the name. */
+    val action: String
+        get() = when (kind) {
+            Kind.TAGGED_IN -> "Tagged in"
+            Kind.TAGGED_IN_ADDED -> "Tagged in · added to the event"
+            Kind.TAGGED_OUT -> "Tagged out"
+            Kind.COLLECTED -> "Band collected"
+            Kind.PERSONAL_NOT_COLLECTED -> "Personal band: they keep it"
+            Kind.UNKNOWN_BAND -> "Recorded for the organizer to check"
+            Kind.UNREADABLE -> "Not recorded. Tap again."
+        } + if (markedDidNotStart) " · was marked did not start" else ""
+
+    /** Small text: band label and tag UID. */
+    val detail: String
+        get() = listOfNotNull(bandLabel?.let { "Band $it" }, tagUid).joinToString(" · ")
+
+    /** A normal beep, or the problem sound so staff look at the screen. */
+    val good: Boolean
+        get() = !markedDidNotStart && kind in setOf(Kind.TAGGED_IN, Kind.TAGGED_IN_ADDED, Kind.TAGGED_OUT, Kind.COLLECTED)
+}
+
+/** A tap: the scan to save first (REQ-OFF-02), if any, and what to show. */
+data class Tap(val scan: PendingScan?, val result: TapResult)
+
+/**
+ * Turns a tap into a scan and a result (REQ-TAG-02/03/04/07). Plain Kotlin, no Android
+ * types: the clock and UUID maker can be replaced in tests.
+ */
+class ScanLogic(
+    private val clock: () -> Long = System::currentTimeMillis,
+    private val newUuid: () -> String = { UUID.randomUUID().toString() },
+) {
+    /**
+     * [tagUid]: normalised UID, or null if the band's ID couldn't be read (wrong length).
+     * [owner]: the roster lookup for that UID, before the mode is applied.
+     * [phase]: the phone's current phase in a multi-leg event, if any.
+     */
+    fun tap(tagUid: String?, mode: TagMode, owner: BandOwner?, eventId: Int, phase: Int?): Tap {
+        if (tagUid == null) return Tap(null, TapResult(TapResult.Kind.UNREADABLE))
+
+        // Every readable tap is recorded, even an unknown band (REQ-TAG-04): the
+        // organizer sees it, and the server may know the band better than this phone.
+        val scan = PendingScan(
+            scanUuid = newUuid(),
+            eventId = eventId,
+            tagUid = tagUid,
+            action = mode.action,
+            deviceTimeMs = clock(),
+            phase = phase,
+        )
+        val who = bandOwnerFor(owner, mode)
+            ?: return Tap(scan, TapResult(TapResult.Kind.UNKNOWN_BAND, tagUid = tagUid))
+
+        val kind = when (mode) {
+            TagMode.TAG_IN -> if (who.entered) TapResult.Kind.TAGGED_IN else TapResult.Kind.TAGGED_IN_ADDED
+            TagMode.TAG_OUT -> TapResult.Kind.TAGGED_OUT
+            TagMode.COLLECT ->
+                if (who.kind == "pool") TapResult.Kind.COLLECTED else TapResult.Kind.PERSONAL_NOT_COLLECTED
+        }
+        return Tap(
+            scan,
+            TapResult(
+                kind = kind,
+                name = who.name,
+                bandLabel = who.label,
+                tagUid = tagUid,
+                markedDidNotStart = !who.active && mode != TagMode.COLLECT,
+            ),
+        )
+    }
+}
