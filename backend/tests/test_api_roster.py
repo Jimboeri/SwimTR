@@ -153,3 +153,81 @@ def test_current_phase_is_reported(event, org):
 
 def test_roster_needs_a_device_token(event):
     assert APIClient().get(reverse("api-roster")).status_code == 401
+
+
+# --- Group members not entered (P3-02a, REQ-TAG-07) --------------------------------
+
+
+@pytest.fixture
+def anonymiser(make_organizer):
+    admin = make_organizer("admin")
+    admin.is_superuser = True
+    admin.save()
+    return admin
+
+
+def members(event):
+    return {m["last_name"]: m for m in roster(event)["members"]}
+
+
+def test_req_off_01_members_not_entered_are_listed_with_personal_bands(
+    event, group_a, group_b, make_swimmer, join
+):
+    mo = make_swimmer("Mo", "Member", birth_month=4, birth_year=1985)
+    join(mo, group_a)
+    band(group_a, "AAAA0011", "11", "personal", mo)
+    band(group_b, "BBBB0012", "B12", "personal", mo)  # another group's band (REQ-REG-06)
+    band(group_a, "AAAA0013", "13", "personal", mo, status="lost")
+    nb = make_swimmer("No", "Band")
+    join(nb, group_a)
+
+    listed = members(event)
+
+    assert set(listed) == {"Member"}  # a member with no band can't be recognised anyway
+    assert listed["Member"]["swimmer_id"] == mo.id
+    assert uids(listed["Member"]) == ["AAAA0011", "BBBB0012"]
+    assert roster(event)["swimmers"] == []
+
+
+def test_req_off_01_entered_members_are_not_repeated_in_members(event, group_a, make_swimmer, join):
+    mo = make_swimmer("Mo", "Member")
+    join(mo, group_a)
+    band(group_a, "AAAA0011", "11", "personal", mo)
+    EventEntry.objects.create(event=event, swimmer=mo)
+
+    body = roster(event)
+    assert body["members"] == []
+    assert uids(body["swimmers"][0]) == ["AAAA0011"]
+
+
+def test_req_off_01_non_members_are_not_listed(event, group_b, make_swimmer, join):
+    oz = make_swimmer("Oz", "Outsider")
+    join(oz, group_b)
+    band(group_b, "BBBB0021", "21", "personal", oz)
+
+    assert roster(event)["members"] == []
+
+
+def test_req_off_01_anonymised_members_are_not_listed(
+    event, group_a, make_swimmer, join, anonymiser
+):
+    from registry.anonymise import anonymise
+
+    mo = make_swimmer("Mo", "Member")
+    join(mo, group_a)
+    band(group_a, "AAAA0011", "11", "personal", mo)
+    anonymise(anonymiser, mo)
+
+    assert roster(event)["members"] == []
+
+
+def test_req_prv_02_members_carry_names_only(event, group_a, make_swimmer, join):
+    mo = make_swimmer("Mo", "Member", phone="000 000 0999", birth_month=4, birth_year=1985)
+    join(mo, group_a, notes="Fake note")
+    band(group_a, "AAAA0011", "11", "personal", mo)
+
+    response = device_client(event).get(reverse("api-roster"))
+    text = response.content.decode()
+    assert set(response.json()["members"][0]) == {"swimmer_id", "first_name", "last_name", "bands"}
+    for private in ("000 000 0999", "Test Contact", "mo.member@example.com", "1985", "Fake note"):
+        assert private not in text

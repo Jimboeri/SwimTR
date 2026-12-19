@@ -252,7 +252,7 @@ The app has four actions, large enough to use with wet hands:
 
 ### 7.3 Offline operation
 
-- **REQ-OFF-01** The app downloads the event roster (names, swimmer IDs, every tag UID that identifies each swimmer — **not** emergency contacts) when it pairs, and refreshes it on every sync.
+- **REQ-OFF-01** The app downloads the event roster (names, swimmer IDs, every tag UID that identifies each swimmer — **not** emergency contacts) when it pairs, and refreshes it on every sync. The roster also lists the event group's members who aren't entered, with every personal band allocated to them (from any group), so a tag-in with their band works offline (REQ-TAG-07). Lost and retired bands, and anonymised or merged swimmers, are left out.
 - **REQ-OFF-02** Scans are saved on the phone first, then sent to the server. Tagging works with no signal.
 - **REQ-OFF-03** Unsent scans are retried automatically. The app always shows how many scans are waiting to send.
 - **REQ-OFF-04** The server ignores a scan whose UUID it already has (safe to resend).

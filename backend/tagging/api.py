@@ -12,7 +12,7 @@ from events import services
 from events.models import Event
 
 from .models import Device
-from .roster import band_owners
+from .roster import band_owners, member_bands
 from .sync import MAX_BATCH, store_scans
 
 
@@ -73,7 +73,8 @@ class DeviceView(APIView):
 
 class RosterView(APIView):
     """The event roster for a paired phone (REQ-OFF-01): who is entered and every tag
-    UID that identifies them. Names only: no email, emergency contact or birth details
+    UID that identifies them, plus the group's members who aren't entered and their
+    personal bands (REQ-TAG-07). Names only: no email, emergency contact or birth details
     (REQ-PRV-02). Inactive entries are included so a did-not-start swimmer who taps
     is still recognised."""
 
@@ -87,6 +88,26 @@ class RosterView(APIView):
         entries = event.entries.select_related("swimmer").order_by(
             "swimmer__last_name", "swimmer__first_name", "id"
         )
+        # REQ-OFF-01 / REQ-TAG-07: group members not entered yet, so a tag-in with
+        # their personal band can be recognised offline. A separate list keeps older
+        # apps, which expect an entry_id on every swimmer, working.
+        members: dict[int, dict] = {}
+        for band in member_bands(event).values():
+            swimmer = band.allocated_swimmer
+            member = members.setdefault(
+                swimmer.id,
+                {
+                    "swimmer_id": swimmer.id,
+                    "first_name": swimmer.first_name,
+                    "last_name": swimmer.last_name,
+                    "bands": [],
+                },
+            )
+            member["bands"].append(
+                {"tag_uid": band.tag_uid, "label": band.label, "kind": band.kind}
+            )
+        for member in members.values():
+            member["bands"].sort(key=lambda b: b["tag_uid"])
         phase = event.current_phase
         return Response(
             {
@@ -103,6 +124,10 @@ class RosterView(APIView):
                     }
                     for entry in entries
                 ],
+                "members": sorted(
+                    members.values(),
+                    key=lambda m: (m["last_name"], m["first_name"], m["swimmer_id"]),
+                ),
             }
         )
 

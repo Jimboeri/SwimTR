@@ -19,7 +19,7 @@ from registry.models import BandChange, Wristband
 from registry.tag_uid import normalise_tag_uid
 
 from .models import Device, TagEvent
-from .roster import INACTIVE_BAND_STATUSES, band_owners, collected_pool_bands
+from .roster import INACTIVE_BAND_STATUSES, band_owners, collected_pool_bands, member_bands
 from .status import recalculate_entry
 
 STORED, DUPLICATE, REJECTED = "stored", "duplicate", "rejected"
@@ -69,6 +69,7 @@ class _Bands:
     def refresh(self) -> None:
         self.owners = band_owners(self.event)
         self.collected = collected_pool_bands(self.event)
+        self.members = member_bands(self.event)  # REQ-TAG-07
 
     def resolve(self, tag_uid: str, action: str, when: datetime.datetime):
         """Return (entry, band) or None."""
@@ -104,23 +105,6 @@ def _collect(entry: EventEntry, band: Wristband, when: datetime.datetime) -> boo
         new_value=band.status,
     )
     return True
-
-
-def _member_band(event: Event, tag_uid: str) -> Wristband | None:
-    """REQ-TAG-07: an allocated personal band of a member of the event's group who
-    isn't entered. Anonymised and merged swimmers don't count."""
-    members = event.group.swimmers.filter(anonymised_at__isnull=True)
-    return (
-        Wristband.objects.filter(
-            tag_uid=tag_uid,
-            kind=Wristband.Kind.PERSONAL,
-            status=Wristband.Status.ALLOCATED,
-            allocated_swimmer__in=members,
-        )
-        .exclude(allocated_swimmer__entries__event=event)
-        .select_related("allocated_swimmer")
-        .first()
-    )
 
 
 def _enter_at_waterside(event: Event, band: Wristband, device: Device) -> EventEntry:
@@ -177,7 +161,7 @@ def store_scans(
         outcome, entry = _outcome(tag_uid, owner)
         # Tag-in only: a tag-out or collect by someone never entered needs a person.
         joining = (
-            _member_band(event, tag_uid)
+            bands.members.get(tag_uid)
             if owner is None and action == TagEvent.Action.TAG_IN
             else None
         )
