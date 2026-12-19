@@ -1,4 +1,4 @@
-"""Storing scans uploaded by a phone (REQ-TAG-03/04, REQ-OFF-04/05).
+"""Storing scans uploaded by a phone (REQ-TAG-03/04/07, REQ-OFF-04/05).
 
 Each scan in a batch is handled on its own: stored, recognised as a duplicate of one
 the server already has, or rejected as malformed. A bad scan never blocks the rest,
@@ -106,6 +106,34 @@ def _collect(entry: EventEntry, band: Wristband, when: datetime.datetime) -> boo
     return True
 
 
+def _member_band(event: Event, tag_uid: str) -> Wristband | None:
+    """REQ-TAG-07: an allocated personal band of a member of the event's group who
+    isn't entered. Anonymised and merged swimmers don't count."""
+    members = event.group.swimmers.filter(anonymised_at__isnull=True)
+    return (
+        Wristband.objects.filter(
+            tag_uid=tag_uid,
+            kind=Wristband.Kind.PERSONAL,
+            status=Wristband.Status.ALLOCATED,
+            allocated_swimmer__in=members,
+        )
+        .exclude(allocated_swimmer__entries__event=event)
+        .select_related("allocated_swimmer")
+        .first()
+    )
+
+
+def _enter_at_waterside(event: Event, band: Wristband, device: Device) -> EventEntry:
+    """Enter the band's swimmer in the event, marked as added by this phone (REQ-TAG-07).
+    The unique event+swimmer constraint means two phones syncing at once share one entry."""
+    swimmer = band.allocated_swimmer
+    try:
+        with transaction.atomic():
+            return EventEntry.objects.create(event=event, swimmer=swimmer, added_by_device=device)
+    except IntegrityError:
+        return EventEntry.objects.get(event=event, swimmer=swimmer)
+
+
 def _outcome(tag_uid: str, owner) -> tuple[str, EventEntry | None]:
     if owner is not None:
         return TagEvent.Outcome.MATCHED, owner[0]
@@ -147,8 +175,18 @@ def store_scans(
         corrected = device_time + datetime.timedelta(milliseconds=offset)
         owner = bands.resolve(tag_uid, action, corrected)
         outcome, entry = _outcome(tag_uid, owner)
+        # Tag-in only: a tag-out or collect by someone never entered needs a person.
+        joining = (
+            _member_band(event, tag_uid)
+            if owner is None and action == TagEvent.Action.TAG_IN
+            else None
+        )
         try:
             with transaction.atomic():
+                if joining is not None:
+                    # Same transaction as the scan: a duplicate scan adds nobody.
+                    entry = _enter_at_waterside(event, joining, device)
+                    owner, outcome = (entry, joining), TagEvent.Outcome.MATCHED
                 TagEvent.objects.create(
                     scan_uuid=parsed_uuid,
                     device=device,
@@ -165,6 +203,8 @@ def store_scans(
             results.append(ScanResult(scan_uuid, DUPLICATE))
             continue
         results.append(ScanResult(scan_uuid, STORED, outcome=outcome))
+        if joining is not None:
+            bands.refresh()  # later scans in this batch now find the new entry
         if entry is not None:
             touched.add(entry.id)
             if action == TagEvent.Action.COLLECT and _collect(entry, owner[1], corrected):
