@@ -8,8 +8,8 @@ Requirements are in [SwimTR-Specification.md](../SwimTR-Specification.md) (§7 t
 
 P3-05a: a placeholder screen that reads bands and shows the tag UID, with a beep and a buzz.
 P3-06a/b: pairing with the event QR code; the paired screen shows the event and still shows band UIDs.
-P3-07: the local Room database (roster and pending scans), not yet used by the screens.
-Roster download, tagging and sync arrive in the next Phase 3 cards.
+P3-07/07a: the local Room database. The roster is downloaded after pairing and whenever the main screen opens;
+a tapped band shows the swimmer's name or "Unknown band". Tagging and scan sync arrive in the next Phase 3 cards.
 
 ## Build and test
 
@@ -56,7 +56,8 @@ android/
   (`app/src/debug/AndroidManifest.xml` allows cleartext for the development server).
 - `PairActivity` scans the QR with the Google code scanner (decided 2026-12-19) or opens from a `swimtr://pair` link.
 - `TokenStore` keeps the pairing; the device token is encrypted with an Android Keystore key (`KeystoreCipher`).
-  On start, `checkPairing` asks the server: a revoked token or closed event returns to pairing; no signal keeps the pairing.
+- `RosterSync` downloads the roster (REQ-OFF-01) and replaces it in one transaction. The same call checks the token:
+  a 401 (revoked or closed) clears the pairing and roster and returns to pairing; anything else keeps both.
 - Never log or display the pairing secret or the device token; `toString()` hides them.
 - Local data lives in Room (`data/SwimDatabase`), version 1. Any schema change needs a version bump and a migration,
   because unsent scans must survive an app update. Room exports each version's schema to `app/schemas/`.
