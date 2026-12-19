@@ -10,13 +10,27 @@ import androidx.room.Transaction
 @Dao
 abstract class RosterDao {
 
-    /** Who a tapped band belongs to, or null for an unknown band (REQ-TAG-04). */
+    /**
+     * Who a tapped band belongs to, or null for an unknown band (REQ-TAG-04): an entered
+     * swimmer, or a group member who isn't entered (REQ-TAG-07). Entered wins if both.
+     */
     @Query(
-        """SELECT b.tag_uid, b.label, b.kind, e.entry_id, e.first_name, e.last_name, e.active
+        """SELECT b.tag_uid, b.label, b.kind, e.entry_id, e.first_name, e.last_name, e.active,
+                  1 AS entered
            FROM roster_band b JOIN roster_entry e ON e.entry_id = b.entry_id
-           WHERE b.tag_uid = :tagUid""",
+           WHERE b.tag_uid = :tagUid
+           UNION ALL
+           SELECT mb.tag_uid, mb.label, mb.kind, NULL AS entry_id, m.first_name, m.last_name,
+                  1 AS active, 0 AS entered
+           FROM roster_member_band mb JOIN roster_member m ON m.swimmer_id = mb.swimmer_id
+           WHERE mb.tag_uid = :tagUid
+           ORDER BY entered DESC
+           LIMIT 1""",
     )
     abstract fun findByTagUid(tagUid: String): BandOwner?
+
+    @Query("SELECT COUNT(*) FROM roster_member")
+    abstract fun countMembers(): Int
 
     @Query("SELECT * FROM roster_entry ORDER BY last_name, first_name, entry_id")
     abstract fun entries(): List<RosterEntry>
@@ -26,18 +40,38 @@ abstract class RosterDao {
 
     /** Swap in a freshly downloaded roster in one go, so a lookup never sees half of it. */
     @Transaction
-    open fun replaceRoster(entries: List<RosterEntry>, bands: List<RosterBand>) {
-        clearBands()
-        clearEntries()
+    open fun replaceRoster(
+        entries: List<RosterEntry>,
+        bands: List<RosterBand>,
+        members: List<RosterMember> = emptyList(),
+        memberBands: List<RosterMemberBand> = emptyList(),
+    ) {
+        clear()
         insertEntries(entries)
         insertBands(bands)
+        insertMembers(members)
+        insertMemberBands(memberBands)
     }
 
     @Transaction
     open fun clear() {
         clearBands()
         clearEntries()
+        clearMemberBands()
+        clearMembers()
     }
+
+    @Insert
+    protected abstract fun insertMembers(members: List<RosterMember>)
+
+    @Insert
+    protected abstract fun insertMemberBands(bands: List<RosterMemberBand>)
+
+    @Query("DELETE FROM roster_member_band")
+    protected abstract fun clearMemberBands()
+
+    @Query("DELETE FROM roster_member")
+    protected abstract fun clearMembers()
 
     @Insert
     protected abstract fun insertEntries(entries: List<RosterEntry>)

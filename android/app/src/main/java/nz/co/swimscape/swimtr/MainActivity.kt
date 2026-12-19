@@ -214,7 +214,7 @@ class MainActivity : AppCompatActivity(), NfcAdapter.ReaderCallback {
     /** Called on a background thread for each tap. */
     override fun onTagDiscovered(tag: Tag) {
         val uid = TagUid.fromBytes(tag.id)
-        val owner = uid?.let { db.roster().findByTagUid(it) }
+        val owner = bandOwnerFor(uid?.let { db.roster().findByTagUid(it) }, modeState.mode)
         runOnUiThread {
             when {
                 uid == null -> {
@@ -227,7 +227,11 @@ class MainActivity : AppCompatActivity(), NfcAdapter.ReaderCallback {
                 }
                 else -> {
                     feedback.ok()
-                    showResult(owner.name, getString(R.string.tag_owner_detail, owner.label, uid))
+                    val detail = getString(R.string.tag_owner_detail, owner.label, uid)
+                    showResult(
+                        owner.name,
+                        if (owner.entered) detail else getString(R.string.tag_member_detail, detail),
+                    )
                 }
             }
         }

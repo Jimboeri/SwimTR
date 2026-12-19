@@ -56,6 +56,10 @@ kotlin {
     }
 }
 
+// Room migration tests read the exported schemas as assets. Robolectric only sees the
+// app variant's assets, so they go in debug builds (a few KB; release builds don't have them).
+android.sourceSets.getByName("debug").assets.srcDir("$projectDir/schemas")
+
 ksp {
     // Room writes each schema version here; keep them in git for migrations.
     arg("room.schemaLocation", "$projectDir/schemas")
@@ -76,6 +80,7 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.14.1")
     testImplementation("androidx.test:core:1.6.1")
+    testImplementation("androidx.room:room-testing:2.6.1")
     testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
     // The real org.json for JVM tests; Android's copy is only a stub there.
     testImplementation("org.json:json:20240303")

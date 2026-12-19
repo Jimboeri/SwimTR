@@ -1,5 +1,6 @@
 package nz.co.swimscape.swimtr
 
+import nz.co.swimscape.swimtr.data.BandOwner
 import nz.co.swimscape.swimtr.data.ScanAction
 
 /** What a tap means right now (REQ-TAG-01). Each mode records one scan action. */
@@ -35,3 +36,11 @@ class ModeState(private val store: KeyValueStore) {
         const val KEY = "mode"
     }
 }
+
+/**
+ * Who a tap counts as in [mode]. A group member who isn't entered counts only on a
+ * tag-in, which enters them (REQ-TAG-07); in Tag out or Collect their band is an
+ * unknown band for a person to check, as on the server.
+ */
+fun bandOwnerFor(owner: BandOwner?, mode: TagMode): BandOwner? =
+    if (owner != null && !owner.entered && mode != TagMode.TAG_IN) null else owner

@@ -42,6 +42,37 @@ data class RosterBand(
     val kind: String,
 )
 
+/**
+ * A member of the event's group who isn't entered (REQ-TAG-07). A tag-in with one of
+ * their personal bands enters them; the server does it when the scan syncs.
+ */
+@Entity(tableName = "roster_member")
+data class RosterMember(
+    @PrimaryKey @ColumnInfo(name = "swimmer_id") val swimmerId: Int,
+    @ColumnInfo(name = "first_name") val firstName: String,
+    @ColumnInfo(name = "last_name") val lastName: String,
+)
+
+/** A personal band of a [RosterMember], from any issuing group (REQ-REG-06). */
+@Entity(
+    tableName = "roster_member_band",
+    foreignKeys = [
+        ForeignKey(
+            entity = RosterMember::class,
+            parentColumns = ["swimmer_id"],
+            childColumns = ["swimmer_id"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index("swimmer_id")],
+)
+data class RosterMemberBand(
+    @PrimaryKey @ColumnInfo(name = "tag_uid") val tagUid: String,
+    @ColumnInfo(name = "swimmer_id") val swimmerId: Int,
+    val label: String,
+    val kind: String,
+)
+
 /** What a scan means. Values match the server's TagEvent.Action. */
 object ScanAction {
     const val TAG_IN = "in"
@@ -74,10 +105,13 @@ data class BandOwner(
     @ColumnInfo(name = "tag_uid") val tagUid: String,
     val label: String,
     val kind: String,
-    @ColumnInfo(name = "entry_id") val entryId: Int,
+    /** Null for a group member who isn't entered yet ([entered] false). */
+    @ColumnInfo(name = "entry_id") val entryId: Int?,
     @ColumnInfo(name = "first_name") val firstName: String,
     @ColumnInfo(name = "last_name") val lastName: String,
     val active: Boolean,
+    /** False: a group member a tag-in would enter (REQ-TAG-07). */
+    val entered: Boolean = true,
 ) {
     val name get() = "$firstName $lastName"
 }

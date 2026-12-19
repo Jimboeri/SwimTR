@@ -1,8 +1,10 @@
 package nz.co.swimscape.swimtr
 
+import nz.co.swimscape.swimtr.data.BandOwner
 import nz.co.swimscape.swimtr.data.ScanAction
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -40,5 +42,21 @@ class ModeStateTest {
         assertEquals(ScanAction.TAG_OUT, TagMode.TAG_OUT.action)
         assertEquals(ScanAction.COLLECT, TagMode.COLLECT.action)
         assertEquals(listOf("in", "out", "collect"), TagMode.entries.map { it.action })
+    }
+
+    private fun owner(entered: Boolean) =
+        BandOwner("0BADF00D", "M1", "personal", if (entered) 5 else null, "Test", "Member", true, entered)
+
+    @Test
+    fun bandOwnerFor_memberNotEntered_countsOnlyOnTagIn() {
+        assertEquals(owner(false), bandOwnerFor(owner(false), TagMode.TAG_IN))
+        assertNull(bandOwnerFor(owner(false), TagMode.TAG_OUT))
+        assertNull(bandOwnerFor(owner(false), TagMode.COLLECT))
+    }
+
+    @Test
+    fun bandOwnerFor_enteredSwimmer_countsInEveryMode() {
+        for (mode in TagMode.entries) assertEquals(owner(true), bandOwnerFor(owner(true), mode))
+        assertNull(bandOwnerFor(null, TagMode.TAG_IN))
     }
 }

@@ -11,6 +11,7 @@ P3-06a/b: pairing with the event QR code; the paired screen shows the event and 
 P3-07/07a: the local Room database. The roster is downloaded after pairing and whenever the main screen opens;
 a tapped band shows the swimmer's name or "Unknown band".
 P3-08: the tagging screen: mode banner in colour and words, big Tag in / Tag out / Collect buttons, unsent count.
+P3-07b: the roster also holds the group's members who aren't entered; in Tag in their band shows "Not entered yet · tag in adds them".
 Taps are not recorded yet; scan logic and sync arrive in P3-09.
 
 ## Build and test
@@ -61,8 +62,10 @@ android/
 - `RosterSync` downloads the roster (REQ-OFF-01) and replaces it in one transaction. The same call checks the token:
   a 401 (revoked or closed) clears the pairing and roster and returns to pairing; anything else keeps both.
 - Never log or display the pairing secret or the device token; `toString()` hides them.
-- Local data lives in Room (`data/SwimDatabase`), version 1. Any schema change needs a version bump and a migration,
-  because unsent scans must survive an app update. Room exports each version's schema to `app/schemas/`.
+- Local data lives in Room (`data/SwimDatabase`), version 2. Any schema change needs a version bump and a migration
+  (an `AutoMigration` where Room can work it out), because unsent scans must survive an app update.
+  Room exports each version's schema to `app/schemas/`; `MigrationTest` checks each step keeps the scans.
+  Debug builds carry the schemas as assets so Robolectric can read them.
 - Room DAO tests run on the JVM with Robolectric and an in-memory database.
   The first run downloads Robolectric's Android jar (about 300 MB) into the Gradle cache.
 - Modes change on a long press only, so a wet hand can't change mode by brushing a button.

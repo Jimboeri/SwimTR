@@ -39,6 +39,10 @@ class RosterSyncTest {
                       {"tag_uid": "DEADBEEF", "label": "P3", "kind": "pool"}]},
            {"entry_id": 2, "swimmer_id": 12, "first_name": "Test", "last_name": "Swimmer-B",
             "active": false, "bands": []}
+         ],
+         "members": [
+           {"swimmer_id": 13, "first_name": "Test", "last_name": "Member-C",
+            "bands": [{"tag_uid": "0BADF00D", "label": "M1", "kind": "personal"}]}
          ]}
     """.trimIndent()
 
@@ -78,6 +82,9 @@ class RosterSyncTest {
         assertEquals(listOf("Swimmer-A", "Swimmer-B"), db.roster().entries().map { it.lastName })
         assertNull(db.roster().findByTagUid("CAFEF00D"))
         assertEquals("Test Swimmer-A", db.roster().findByTagUid("DEADBEEF")!!.name)
+        val member = db.roster().findByTagUid("0BADF00D")!!
+        assertEquals("Test Member-C", member.name)
+        assertEquals(false, member.entered)
 
         val stored = store.load()!!
         assertEquals("running", stored.pairing.event.state)
