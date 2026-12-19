@@ -37,6 +37,7 @@ GRADLE = ./gradlew --no-daemon -Dorg.gradle.jvmargs=-Xmx1536m \
 	-Pkotlin.compiler.execution.strategy=in-process
 ANDROID_RUN = mkdir -p $(GRADLE_CACHE) && docker run --rm --memory=$(ANDROID_MEMORY) \
 	--user "$$(id -u):$$(id -g)" \
+	-e HOME=/gradle -e JAVA_TOOL_OPTIONS=-Duser.home=/gradle \
 	-v "$(CURDIR)/$(DIR):/work" -v "$(GRADLE_CACHE):/gradle"
 
 android-image:  ## Build the Android toolchain image
