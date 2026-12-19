@@ -51,7 +51,7 @@ def not_confirmed_safe_entries(event: Event) -> QuerySet[EventEntry]:
     in the water first, then flagged; by name within each."""
     return (
         event.entries.filter(_NOT_SAFE)
-        .select_related("swimmer", "pool_band")
+        .select_related("swimmer", "pool_band", "added_by_device")
         .order_by(
             Case(
                 When(status=EventEntry.Status.IN_WATER, then=Value(0)),

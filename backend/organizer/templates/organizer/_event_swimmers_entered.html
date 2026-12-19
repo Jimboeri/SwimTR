@@ -29,7 +29,7 @@
         {% endif %}
       {% endifchanged %}
       <tr id="entry-{{ entry.id }}">
-        <td>{{ entry.swimmer.last_name }}, {{ entry.swimmer.first_name }}</td>
+        <td>{{ entry.swimmer.last_name }}, {{ entry.swimmer.first_name }}{% include "organizer/_added_by.html" %}</td>
         <td>
           {% for band in entry.bands %}
             <div>{{ band.label|default:band.tag_uid }} <span class="muted">{{ band.get_kind_display|lower }}</span>
