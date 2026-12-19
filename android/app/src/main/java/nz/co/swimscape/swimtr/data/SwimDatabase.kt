@@ -1,6 +1,7 @@
 package nz.co.swimscape.swimtr.data
 
 import android.content.Context
+import androidx.room.AutoMigration
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
@@ -12,9 +13,17 @@ import androidx.room.RoomDatabase
  * survive an app update.
  */
 @Database(
-    entities = [RosterEntry::class, RosterBand::class, PendingScan::class],
-    version = 1,
+    entities = [
+        RosterEntry::class,
+        RosterBand::class,
+        RosterMember::class,
+        RosterMemberBand::class,
+        PendingScan::class,
+    ],
+    // 2: group members not entered (P3-07b). New tables only; unsent scans are kept.
+    version = 2,
     exportSchema = true,
+    autoMigrations = [AutoMigration(from = 1, to = 2)],
 )
 abstract class SwimDatabase : RoomDatabase() {
     abstract fun roster(): RosterDao

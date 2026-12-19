@@ -24,7 +24,7 @@ class RosterSync(private val api: DeviceApi, private val store: TokenStore, priv
         val stored = store.load() ?: return RosterRefresh.Unpaired("")
         return try {
             val result = api.roster(stored.server, stored.pairing.token)
-            roster.replaceRoster(result.entries, result.bands)
+            roster.replaceRoster(result.entries, result.bands, result.members, result.memberBands)
             store.updateEvent(result.event, result.currentPhase)
             RosterRefresh.Updated(result.event, result.currentPhase, result.entries.size)
         } catch (e: ApiException.NotPaired) {

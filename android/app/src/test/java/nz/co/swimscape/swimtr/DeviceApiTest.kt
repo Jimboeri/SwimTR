@@ -138,6 +138,36 @@ class DeviceApiRosterTest {
     }
 
     @Test
+    fun roster_parsesGroupMembersNotEntered() {
+        server.enqueue(
+            MockResponse().setBody(
+                """{"event": {"id": 3, "name": "Test swim", "date": "2026-12-20", "site": "",
+                   "mode": "single_auto", "state": "open"}, "current_phase": null, "swimmers": [],
+                   "members": [{"swimmer_id": 9, "first_name": "Test", "last_name": "Member",
+                   "bands": [{"tag_uid": "0badf00d", "label": "M1", "kind": "personal"}]}]}""",
+            ),
+        )
+        val roster = api.roster(server.url("/").toString(), "fake-token")
+
+        assertEquals(listOf(nz.co.swimscape.swimtr.data.RosterMember(9, "Test", "Member")), roster.members)
+        assertEquals(
+            listOf(nz.co.swimscape.swimtr.data.RosterMemberBand("0BADF00D", 9, "M1", "personal")),
+            roster.memberBands,
+        )
+    }
+
+    @Test
+    fun roster_withoutMembersList_hasNoMembers() {
+        server.enqueue(
+            MockResponse().setBody(
+                """{"event": {"id": 3, "name": "Test swim", "date": "2026-12-20", "site": "",
+                   "mode": "single_auto", "state": "open"}, "current_phase": null, "swimmers": []}""",
+            ),
+        )
+        assertEquals(emptyList<Any>(), api.roster(server.url("/").toString(), "t").members)
+    }
+
+    @Test
     fun roster_revokedToken_isNotPaired() {
         server.enqueue(MockResponse().setResponseCode(401).setBody("""{"detail": "Unknown device token."}"""))
         val e = assertThrows(ApiException.NotPaired::class.java) {

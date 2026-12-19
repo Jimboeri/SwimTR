@@ -132,4 +132,45 @@ class SwimDatabaseTest {
         scans.add(scan("b", 2_000))
         assertEquals(listOf(2, null), scans.unsent().map { it.phase })
     }
+
+    private val mo = RosterMember(swimmerId = 30, firstName = "Test", lastName = "Member-M")
+
+    @Test
+    fun findByTagUid_groupMemberNotEntered_isFoundAsNotEntered() {
+        roster.replaceRoster(
+            listOf(ada),
+            listOf(RosterBand("04A23B1C", 1, "17", "personal")),
+            listOf(mo),
+            listOf(RosterMemberBand("0BADF00D", 30, "M1", "personal")),
+        )
+        val owner = roster.findByTagUid("0BADF00D")!!
+        assertEquals("Test Member-M", owner.name)
+        assertFalse(owner.entered)
+        assertNull(owner.entryId)
+        assertTrue(roster.findByTagUid("04A23B1C")!!.entered)
+        assertEquals(1, roster.countMembers())
+    }
+
+    @Test
+    fun findByTagUid_enteredWinsOverMember() {
+        roster.replaceRoster(
+            listOf(ada),
+            listOf(RosterBand("04A23B1C", 1, "17", "personal")),
+            listOf(mo),
+            listOf(RosterMemberBand("04A23B1C", 30, "M1", "personal")),
+        )
+        assertEquals(1, roster.findByTagUid("04A23B1C")!!.entryId)
+    }
+
+    @Test
+    fun replaceAndClear_includeMembers() {
+        roster.replaceRoster(listOf(ada), emptyList(), listOf(mo), listOf(RosterMemberBand("0BADF00D", 30, "M1", "personal")))
+        roster.replaceRoster(listOf(ada), emptyList())
+        assertNull(roster.findByTagUid("0BADF00D"))
+        assertEquals(0, roster.countMembers())
+
+        roster.replaceRoster(listOf(ada), emptyList(), listOf(mo), listOf(RosterMemberBand("0BADF00D", 30, "M1", "personal")))
+        roster.clear()
+        assertEquals(0, roster.countMembers())
+    }
 }

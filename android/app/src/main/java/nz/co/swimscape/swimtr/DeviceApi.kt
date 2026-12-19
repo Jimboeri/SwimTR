@@ -3,6 +3,8 @@ package nz.co.swimscape.swimtr
 import java.io.IOException
 import nz.co.swimscape.swimtr.data.RosterBand
 import nz.co.swimscape.swimtr.data.RosterEntry
+import nz.co.swimscape.swimtr.data.RosterMember
+import nz.co.swimscape.swimtr.data.RosterMemberBand
 import java.util.concurrent.TimeUnit
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
@@ -30,6 +32,9 @@ data class Roster(
     val currentPhase: Int?,
     val entries: List<RosterEntry>,
     val bands: List<RosterBand>,
+    /** Group members not entered, and their personal bands (REQ-TAG-07). */
+    val members: List<RosterMember> = emptyList(),
+    val memberBands: List<RosterMemberBand> = emptyList(),
 )
 
 /** The result of pairing. The token is shown once by the server and must be kept secret. */
@@ -110,11 +115,29 @@ class DeviceApi(private val client: OkHttpClient = defaultClient()) {
                     bands += RosterBand(uid, entryId, b.getString("label"), b.getString("kind"))
                 }
             }
+            // Group members not entered (P3-02a). Older servers don't send the list.
+            val members = mutableListOf<RosterMember>()
+            val memberBands = mutableListOf<RosterMemberBand>()
+            val listed = json.optJSONArray("members")
+            for (i in 0 until (listed?.length() ?: 0)) {
+                val m = listed!!.getJSONObject(i)
+                val swimmerId = m.getInt("swimmer_id")
+                members += RosterMember(swimmerId, m.getString("first_name"), m.getString("last_name"))
+                val owned = m.getJSONArray("bands")
+                for (j in 0 until owned.length()) {
+                    val b = owned.getJSONObject(j)
+                    val uid = TagUid.normalise(b.getString("tag_uid"))
+                        ?: throw ApiException.BadResponse("The swimmer list has a bad band ID.")
+                    memberBands += RosterMemberBand(uid, swimmerId, b.getString("label"), b.getString("kind"))
+                }
+            }
             Roster(
                 event = event(json.getJSONObject("event")),
                 currentPhase = if (json.isNull("current_phase")) null else json.getInt("current_phase"),
                 entries = entries,
                 bands = bands,
+                members = members,
+                memberBands = memberBands,
             )
         }
     }

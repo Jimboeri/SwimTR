@@ -44,6 +44,7 @@
     <string name="nfc_missing">This phone has no NFC reader.</string>
     <string name="tag_unknown">Unknown band</string>
     <string name="tag_owner_detail">Band %1$s · %2$s</string>
+    <string name="tag_member_detail">Not entered yet · tag in adds them\n%1$s</string>
     <plurals name="roster_count">
         <item quantity="one">%d swimmer on this phone</item>
         <item quantity="other">%d swimmers on this phone</item>
