@@ -12,7 +12,8 @@ P3-07/07a: the local Room database. The roster is downloaded after pairing and w
 a tapped band shows the swimmer's name or "Unknown band".
 P3-08: the tagging screen: mode banner in colour and words, big Tag in / Tag out / Collect buttons, unsent count.
 P3-07b: the roster also holds the group's members who aren't entered; in Tag in their band shows "Not entered yet · tag in adds them".
-Taps are not recorded yet; scan logic and sync arrive in P3-09.
+P3-09a: `ScanLogic` turns a tap into a scan and a result (pure Kotlin, not wired to the screen yet).
+Taps are not recorded yet; saving and sync arrive in P3-09b and P3-10.
 
 ## Build and test
 
