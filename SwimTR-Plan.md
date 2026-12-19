@@ -61,6 +61,7 @@ Requirements are in [SwimTR-Specification.md](SwimTR-Specification.md); day-to-d
 | 2026-12-19 | The app calls the server with **OkHttp** 4.12; JSON with Android's built-in org.json. Tests use OkHttp MockWebServer. Retrofit not used: only about 4 endpoints (P3-06a). |
 | 2026-12-19 | The app scans the event QR with the **Google code scanner** (Play services, ML Kit; no camera permission) and also opens from `swimtr://pair` links in the camera app. The device token is encrypted with an Android Keystore AES key; EncryptedSharedPreferences is deprecated so not used (P3-06b). |
 | 2026-12-19 | The app's Room database uses Room 2.6 with KSP; Room 2.7 waits for compileSdk 35 (P3-05b). DAO tests run with Robolectric on the JVM (P3-07). |
+| 2026-12-19 | A tag-in with the personal band of an event group member who isn't entered adds them to the event, marked as added by tag-in; tag-out and collect don't. Phones download all the group's members and their personal bands (P4-19, P4-20, P3-02a, P3-07b). The tagging screen changes mode on a long press only (P3-08). |
 | 2026-12-17 | Event QR codes are made server-side with **segno** (pure Python, no dependencies, SVG output). The QR holds `swimtr://pair?v=1&server=…&event=…&secret=…`, so the app can later open from the phone camera (REQ-DEV-02, P4-08). |
 | 2026-12-17 | Two phases added at Jim's request: Phase 7 look and feel / branding, Phase 8 organizer and sysadmin documentation. |
 | 2026-12-17 | Organizers add bands by tapping them on a USB NFC reader that types the tag UID into the band form (keyboard emulation), or by typing it. No app mode or import for registering bands, to keep it simple (REQ-WRB-01). Reader to be bought and tested (P1-06). |
@@ -153,6 +154,7 @@ Built ahead of Phases 0–1 while the PoC phone and bands are away (decision 202
 - P3-03 Scan upload endpoint: batch upload, idempotent on scan UUID, records the clock offset on the Device and on each TagEvent (`clock_offset_ms`), then recalculates affected entries (REQ-OFF-04/05); tests.
 - P3-03a Collect scans return pool bands (REQ-TAG-06, REQ-WRB-05): a matched collect scan marks the entry's pool band collected and available; scans of a pool band made before it was collected still resolve to that entry, even when they sync later; tests.
 - P3-04 Start event / start phase endpoint (REQ-EVT-06); tests.
+- P3-02a Roster endpoint also lists the event group's members who aren't entered, with their personal bands (REQ-OFF-01).
 
 **Cards — app**
 
@@ -163,6 +165,7 @@ Built ahead of Phases 0–1 while the PoC phone and bands are away (decision 202
 - P3-06b QR scan screen and secure storage of the device token (REQ-SEC-03/04).
 - P3-07 Room database: roster and pending-scan tables, with DAO tests.
 - P3-07a Roster download into Room from the roster endpoint (REQ-OFF-01).
+- P3-07b App roster stores group members not yet entered, so a tag-in with their personal band works offline (after P3-02a).
 - P3-08 Tagging screen: mode switch with clear colour/text, large buttons (REQ-TAG-01).
 - P3-09a Scan logic: look up the roster, build the scan (UUID, device time), result text; unit tests (REQ-TAG-02/03/04).
 - P3-09b Wire NFC to the scan logic: save locally first, show name + result, sound/vibrate.
@@ -216,6 +219,8 @@ Working order on Deck: P4-01, 01a, 01c, 01g, 01d, 01e, 01h, 01b, 01f, 02, 02b, 0
 - P4-16 Past events list (REQ-RPT-03).
 - P4-17 Anonymise swimmer, super user only (REQ-PRV-04).
 - P4-18 Merge duplicate swimmers, super user only (REQ-REG-15).
+- P4-19 Tag-in with a personal band adds a group member who isn't entered to the event (new REQ, spec + server; decided 2026-12-19).
+- P4-20 Show "added by tag-in" on the event swimmers page and dashboard.
 
 **Exit criteria**
 

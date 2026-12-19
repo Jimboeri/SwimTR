@@ -32,5 +32,10 @@ class ScanFeedback(context: Context) {
         vibrator.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 150, 100, 150), -1))
     }
 
+    /** A short tick when staff switch mode, so a change by mistake is noticed. */
+    fun modeChanged() {
+        vibrator.vibrate(VibrationEffect.createOneShot(40, VibrationEffect.DEFAULT_AMPLITUDE))
+    }
+
     fun release() = tones.release()
 }

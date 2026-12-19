@@ -241,9 +241,9 @@ The app has four actions, large enough to use with wet hands:
 3. **Tag-out mode**
 4. **Collect bands mode** — for pool bands handed back after the swim
 
-- **REQ-TAG-01** The current mode is always shown clearly (colour + text) so staff can't confuse tag-in, tag-out and collect.
+- **REQ-TAG-01** The current mode is always shown clearly (colour + text) so staff can't confuse tag-in, tag-out and collect. Changing mode needs a long press on the mode button, so it can't happen by accident. The mode is remembered when the app is reopened.
 - **REQ-TAG-06** In Collect bands mode a scan records the band as returned (REQ-WRB-05) and shows "Collected: band 23 (A. Smith)". It is stored as a TagEvent with action *collect* and synced like any other scan. Collect mode is available while the event is Open or Running; after close, bands are collected on the dashboard.
-- **REQ-TAG-02** Every tap gives immediate feedback: swimmer name and result ("Tagged in: A. Smith"), sound and vibration. Unknown bands give a different sound and "Unknown band". The app reads tags in NFC reader mode, so a tap never opens a system pop-up, and normalises the tag UID as the server does (upper-case hex, 4 to 10 bytes).
+- **REQ-TAG-02** Every tap gives immediate feedback: swimmer name and result ("Tagged in: A. Smith") in large text, sound and vibration. The band label and tag UID are shown small underneath. Unknown bands give a different sound and "Unknown band". The app reads tags in NFC reader mode, so a tap never opens a system pop-up, and normalises the tag UID as the server does (upper-case hex, 4 to 10 bytes).
 - **REQ-TAG-03** Each scan creates a TagEvent with: scan UUID, device, tag UID, action, device timestamp, phase (if any).
 - **REQ-TAG-04** A scan of a tag UID not assigned in this event is stored with outcome *unknown band* and shown to the organizer; it does not change any swimmer's status.
 - **REQ-TAG-05** Starting the event or a phase from the app asks for confirmation.

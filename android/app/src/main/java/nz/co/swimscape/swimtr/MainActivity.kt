@@ -4,15 +4,19 @@ import android.content.Intent
 import android.nfc.NfcAdapter
 import android.nfc.Tag
 import android.os.Bundle
+import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
+import com.google.android.material.button.MaterialButton
 import java.util.concurrent.Executors
 import nz.co.swimscape.swimtr.data.SwimDatabase
 import nz.co.swimscape.swimtr.databinding.ActivityMainBinding
 
 /**
- * The paired screen: which event this phone belongs to. Tagging arrives in P3-08/09;
- * for now a tapped band shows its UID and who it belongs to in the downloaded roster.
+ * The tagging screen (REQ-TAG-01): the current mode in colour and words, big mode
+ * buttons, the last tap and the event status. Recording scans arrives in P3-09; for
+ * now a tapped band shows who it belongs to in the downloaded roster.
  * With no pairing it hands over to [PairActivity].
  */
 class MainActivity : AppCompatActivity(), NfcAdapter.ReaderCallback {
@@ -21,6 +25,7 @@ class MainActivity : AppCompatActivity(), NfcAdapter.ReaderCallback {
     private lateinit var store: TokenStore
     private lateinit var db: SwimDatabase
     private lateinit var rosterSync: RosterSync
+    private lateinit var modeState: ModeState
     private val background = Executors.newSingleThreadExecutor()
     private var nfcAdapter: NfcAdapter? = null
 
@@ -41,6 +46,21 @@ class MainActivity : AppCompatActivity(), NfcAdapter.ReaderCallback {
             BuildConfig.DEBUG,
         )
         binding.unpairButton.setOnClickListener { confirmUnpair() }
+        modeState = ModeState(PrefsStore(this, "tagging"))
+        // Press and hold to change mode, so a wet hand can't change it by brushing a button.
+        for ((button, mode) in listOf(
+            binding.modeIn to TagMode.TAG_IN,
+            binding.modeOut to TagMode.TAG_OUT,
+            binding.modeCollect to TagMode.COLLECT,
+        )) {
+            button.setOnLongClickListener { selectMode(mode); true }
+            button.setOnClickListener {
+                if (modeState.mode != mode) {
+                    Toast.makeText(this, R.string.mode_hold_hint, Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+        showMode()
         feedback = ScanFeedback(this)
         nfcAdapter = NfcAdapter.getDefaultAdapter(this)
     }
@@ -50,6 +70,8 @@ class MainActivity : AppCompatActivity(), NfcAdapter.ReaderCallback {
         if (isFinishing) return
         val stored = store.load() ?: return toPairing(null)
         showPairing(stored.pairing.label, stored.pairing.event)
+        showMode()
+        showUnsent()
         refreshRoster()
 
         val adapter = nfcAdapter
@@ -73,6 +95,64 @@ class MainActivity : AppCompatActivity(), NfcAdapter.ReaderCallback {
         super.onDestroy()
         background.shutdownNow()
         if (::feedback.isInitialized) feedback.release()
+    }
+
+    private fun selectMode(mode: TagMode) {
+        if (modeState.select(mode)) {
+            feedback.modeChanged()
+            showResult(getString(R.string.tap_prompt), "")
+            showMode()
+        }
+    }
+
+    /** The whole top of the screen says which mode the phone is in (REQ-TAG-01). */
+    private fun showMode() {
+        val mode = modeState.mode
+        val (strong, light, title, help) = when (mode) {
+            TagMode.TAG_IN -> listOf(R.color.mode_in, R.color.mode_in_light, R.string.mode_in_title, R.string.mode_in_help)
+            TagMode.TAG_OUT -> listOf(R.color.mode_out, R.color.mode_out_light, R.string.mode_out_title, R.string.mode_out_help)
+            TagMode.COLLECT -> listOf(
+                R.color.mode_collect, R.color.mode_collect_light,
+                R.string.mode_collect_title, R.string.mode_collect_help,
+            )
+        }
+        binding.modeBanner.setBackgroundColor(getColor(strong))
+        binding.root.setBackgroundColor(getColor(light))
+        binding.modeTitle.setText(title)
+        binding.modeHelp.setText(help)
+        binding.modeTitle.contentDescription = getString(R.string.mode_selected, getString(title))
+
+        styleModeButton(binding.modeIn, TagMode.TAG_IN, R.color.mode_in)
+        styleModeButton(binding.modeOut, TagMode.TAG_OUT, R.color.mode_out)
+        styleModeButton(binding.modeCollect, TagMode.COLLECT, R.color.mode_collect)
+    }
+
+    /** The selected mode's button is filled in its colour; the others are outlined. */
+    private fun styleModeButton(button: MaterialButton, mode: TagMode, color: Int) {
+        val selected = modeState.mode == mode
+        val modeColor = ContextCompat.getColorStateList(this, color)
+        button.isSelected = selected
+        button.backgroundTintList = if (selected) modeColor else ContextCompat.getColorStateList(this, android.R.color.white)
+        button.setTextColor(if (selected) getColor(android.R.color.white) else getColor(color))
+        button.strokeColor = modeColor
+        button.strokeWidth = resources.getDimensionPixelSize(R.dimen.mode_button_stroke)
+    }
+
+    /** The swimmer's name (or the problem) large; band label and UID small underneath. */
+    private fun showResult(headline: String, detail: String) {
+        binding.result.text = headline
+        binding.resultDetail.text = detail
+    }
+
+    private fun showUnsent() {
+        background.execute {
+            val count = db.scans().countUnsent()
+            runOnUiThread {
+                if (!isDestroyed) {
+                    binding.unsent.text = resources.getQuantityString(R.plurals.unsent_count, count, count)
+                }
+            }
+        }
     }
 
     private fun showPairing(label: String, event: EventInfo) {
@@ -139,15 +219,15 @@ class MainActivity : AppCompatActivity(), NfcAdapter.ReaderCallback {
             when {
                 uid == null -> {
                     feedback.problem()
-                    binding.lastTag.text = getString(R.string.tag_unreadable, tag.id.size)
+                    showResult(getString(R.string.tag_unreadable), getString(R.string.tag_unreadable_detail, tag.id.size))
                 }
                 owner == null -> {
                     feedback.problem()
-                    binding.lastTag.text = getString(R.string.tag_unknown, uid)
+                    showResult(getString(R.string.tag_unknown), uid)
                 }
                 else -> {
                     feedback.ok()
-                    binding.lastTag.text = getString(R.string.tag_owner, owner.name, owner.label, uid)
+                    showResult(owner.name, getString(R.string.tag_owner_detail, owner.label, uid))
                 }
             }
         }

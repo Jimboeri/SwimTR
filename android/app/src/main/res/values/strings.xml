@@ -8,6 +8,23 @@
     <string name="server_checking">Checking with the server…</string>
     <string name="server_ok">Connected to the server</string>
     <string name="server_offline">No connection to the server. Scans will still be kept on this phone.</string>
+    <string name="mode_in_title">TAG IN</string>
+    <string name="mode_in_help">Swimmers going into the water</string>
+    <string name="mode_in_button">Tag in</string>
+    <string name="mode_out_title">TAG OUT</string>
+    <string name="mode_out_help">Swimmers coming out of the water</string>
+    <string name="mode_out_button">Tag out</string>
+    <string name="mode_collect_title">COLLECT BANDS</string>
+    <string name="mode_collect_help">Pool bands handed back after the swim</string>
+    <string name="mode_collect_button">Collect</string>
+    <string name="mode_selected">%1$s mode</string>
+    <string name="mode_hold_hint">Press and hold to change mode</string>
+    <string name="tap_prompt">Tap a band</string>
+    <string name="not_recorded_yet">Test version: taps are not recorded yet.</string>
+    <plurals name="unsent_count">
+        <item quantity="one">%d scan waiting to send</item>
+        <item quantity="other">%d scans waiting to send</item>
+    </plurals>
     <string name="unpair">Unpair</string>
     <string name="unpair_title">Unpair this phone?</string>
     <string name="unpair_message">This phone will stop working for this event until it is paired again with the event QR code.</string>
@@ -22,14 +39,15 @@
     <string name="pair_failed">Pairing failed. Try again.</string>
     <string name="pair_scanner_failed">The QR scanner could not start. Check Google Play services is up to date, or scan the code with the camera app.</string>
     <string name="pair_already">This phone is already paired to %1$s. Unpair it first.</string>
-    <string name="nfc_ready">Tap a band to read it</string>
+    <string name="nfc_ready">NFC ready</string>
     <string name="nfc_off">NFC is turned off. Turn it on in Settings to read bands.</string>
     <string name="nfc_missing">This phone has no NFC reader.</string>
-    <string name="tag_unknown">Unknown band\n%1$s</string>
-    <string name="tag_owner">%1$s\nBand %2$s · %3$s</string>
+    <string name="tag_unknown">Unknown band</string>
+    <string name="tag_owner_detail">Band %1$s · %2$s</string>
     <plurals name="roster_count">
         <item quantity="one">%d swimmer on this phone</item>
         <item quantity="other">%d swimmers on this phone</item>
     </plurals>
-    <string name="tag_unreadable">Unreadable band (%1$d-byte ID)</string>
+    <string name="tag_unreadable">Unreadable band</string>
+    <string name="tag_unreadable_detail">%1$d-byte ID</string>
 </resources>
