@@ -6,8 +6,8 @@ Requirements are in [SwimTR-Specification.md](../SwimTR-Specification.md) (§7 t
 
 ## Status
 
-P3-05: an empty project with a placeholder screen.
-NFC reading, pairing, the local database and sync arrive in the next Phase 3 cards.
+P3-05a: a placeholder screen that reads bands and shows the tag UID, with a beep and a buzz.
+Pairing, the local database and sync arrive in the next Phase 3 cards.
 
 ## Build and test
 
@@ -42,5 +42,8 @@ android/
 - Kotlin, Android Studio default style. Views with view binding, not Compose.
 - minSdk 26, targetSdk 34.
 - Keep logic in plain Kotlin classes with no Android types, so it can be unit-tested on the JVM.
-- Tag UIDs: upper-case hex, no separators, as on the server (see CLAUDE.md).
+- Tag UIDs: upper-case hex, no separators, 4 to 10 bytes, as on the server (see CLAUDE.md).
+  `TagUid` applies the same rules as `backend/registry/tag_uid.py`; use it on every input path.
+- NFC uses reader mode (`NfcAdapter.enableReaderMode`) while a screen is in front, so a tap never opens a system pop-up.
+- `ScanFeedback` gives the sound and vibration for a tap (REQ-TAG-02): `ok()` or `problem()`.
 - NFC behaviour is checked by hand on a real phone: record the phone model and result on the Deck card.

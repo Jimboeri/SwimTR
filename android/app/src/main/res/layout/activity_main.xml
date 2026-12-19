@@ -31,6 +31,22 @@
         android:text="@string/not_paired_help" />
 
     <TextView
+        android:id="@+id/nfcState"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="32dp"
+        android:gravity="center" />
+
+    <TextView
+        android:id="@+id/lastTag"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:gravity="center"
+        android:textAppearance="?attr/textAppearanceHeadline6"
+        android:textIsSelectable="true" />
+
+    <TextView
         android:id="@+id/version"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"

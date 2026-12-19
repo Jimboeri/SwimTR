@@ -3,4 +3,9 @@
     <string name="app_name">SwimTR</string>
     <string name="not_paired">Not paired to an event yet</string>
     <string name="not_paired_help">Pairing with the event QR code comes in a later version.</string>
+    <string name="nfc_ready">Tap a band to read it</string>
+    <string name="nfc_off">NFC is turned off. Turn it on in Settings to read bands.</string>
+    <string name="nfc_missing">This phone has no NFC reader.</string>
+    <string name="tag_read">Band %1$s</string>
+    <string name="tag_unreadable">Unreadable band (%1$d-byte ID)</string>
 </resources>
