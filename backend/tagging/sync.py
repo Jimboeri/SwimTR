@@ -49,13 +49,11 @@ def _parse_time(value) -> datetime.datetime:
     return parsed
 
 
-def _phase(event: Event, number, when: datetime.datetime):
-    phases = list(event.phases.order_by("number"))
-    if number is not None:
-        for phase in phases:
-            if phase.number == number:
-                return phase
-    started = [p for p in phases if p.started_at <= when]
+def _phase(event: Event, when: datetime.datetime):
+    """The phase running at the scan's corrected device time (REQ-TAG-03). The phase
+    number a phone sends is ignored: a phone that was offline when a phase started
+    still reports the old one, while phase starts are always recorded here (card 894)."""
+    started = [p for p in event.phases.order_by("number") if p.started_at <= when]
     return started[-1] if started else None
 
 
@@ -181,7 +179,7 @@ def store_scans(
                     outcome=outcome,
                     device_time=device_time,
                     clock_offset_ms=offset,
-                    phase=_phase(event, raw.get("phase"), corrected),
+                    phase=_phase(event, corrected),
                 )
         except IntegrityError:  # the same scan arriving twice at once
             results.append(ScanResult(scan_uuid, DUPLICATE))

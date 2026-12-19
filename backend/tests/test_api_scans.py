@@ -210,7 +210,9 @@ def test_req_off_05_offset_puts_scans_from_a_fast_phone_in_order(event, entry):
 # --- Phase (REQ-TAG-03) -----------------------------------------------------------
 
 
-def test_phase_is_worked_out_from_the_corrected_time(group_b, make_organizer, make_swimmer):
+def test_req_tag_03_phase_is_worked_out_from_the_corrected_time(
+    group_b, make_organizer, make_swimmer
+):
     org = make_organizer("org_b", group_b)
     with mock.patch("django.utils.timezone.now", return_value=at(-60)):
         event = start_event(
@@ -227,10 +229,14 @@ def test_phase_is_worked_out_from_the_corrected_time(group_b, make_organizer, ma
 
     api = phone(event)
     upload(api, [scan("in", -45, tag="0BADBAD0"), scan("in", -10, tag="0BADBAD1")])
-    upload(api, [scan("in", -45, tag="0BADBAD2", phase=2)])  # phone's own phase wins
+    # The phone's own phase number is ignored (decided 2026-12-20, card 894): a phone
+    # offline when phase 2 started still says 1, and one ahead of itself says 2.
+    upload(
+        api, [scan("in", -45, tag="0BADBAD2", phase=2), scan("in", -10, tag="0BADBAD3", phase=1)]
+    )
 
     phases = {t.tag_uid: t.phase.number for t in TagEvent.objects.all()}
-    assert phases == {"0BADBAD0": 1, "0BADBAD1": 2, "0BADBAD2": 2}
+    assert phases == {"0BADBAD0": 1, "0BADBAD1": 2, "0BADBAD2": 1, "0BADBAD3": 2}
 
 
 def test_closed_event_rejects_uploads(event, entry, org):
