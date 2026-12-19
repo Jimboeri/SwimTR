@@ -1,7 +1,8 @@
 """Which bands identify which swimmer at an event (REQ-REG-05/06, REQ-WRB-03).
 
 Used for the device roster (REQ-OFF-01) and, on upload, to resolve each scan to an
-entry (P3-03), so the phone and the server always agree.
+entry (P3-03) or to enter a group member (REQ-TAG-07), so the phone and the server
+always agree.
 """
 
 import datetime
@@ -41,6 +42,20 @@ def band_owners(event: Event) -> dict[str, tuple[EventEntry, Wristband]]:
         ):
             owners[band.tag_uid] = (entry, band)
     return owners
+
+
+def member_bands(event: Event) -> dict[str, Wristband]:
+    """REQ-TAG-07: tag UID → personal band for members of the event's group who aren't
+    entered. Every allocated personal band counts, whichever group issued it
+    (REQ-REG-06); lost and retired bands don't (they aren't allocated). Anonymised and
+    merged swimmers are left out. A tag-in with one of these bands enters the swimmer."""
+    members = event.group.swimmers.filter(anonymised_at__isnull=True).exclude(entries__event=event)
+    bands = Wristband.objects.filter(
+        kind=Wristband.Kind.PERSONAL,
+        status=Wristband.Status.ALLOCATED,
+        allocated_swimmer__in=members,
+    ).select_related("allocated_swimmer")
+    return {band.tag_uid: band for band in bands}
 
 
 def collected_pool_bands(
