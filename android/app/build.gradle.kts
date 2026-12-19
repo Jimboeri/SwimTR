@@ -52,5 +52,10 @@ dependencies {
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("com.google.android.material:material:1.12.0")
     implementation("androidx.constraintlayout:constraintlayout:2.1.4")
+    // HTTP client, decided 2026-12-19 (P3-06a). JSON uses org.json, built into Android.
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
     testImplementation("junit:junit:4.13.2")
+    testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
+    // The real org.json for JVM tests; Android's copy is only a stub there.
+    testImplementation("org.json:json:20240303")
 }
