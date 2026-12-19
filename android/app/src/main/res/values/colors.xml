@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="error">#B00020</color>
+    <color name="result_ok">#212121</color>
     <!-- Mode colours (REQ-TAG-01). Blue / orange / purple: no red-green pair, so
          colour-blind staff can still tell them apart; the text says the mode too.
          Branding is Phase 7. -->

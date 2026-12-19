@@ -26,6 +26,11 @@ class MainActivity : AppCompatActivity(), NfcAdapter.ReaderCallback {
     private lateinit var db: SwimDatabase
     private lateinit var rosterSync: RosterSync
     private lateinit var modeState: ModeState
+    private lateinit var recorder: TapRecorder
+
+    /** The pairing as last loaded, for the NFC thread (event id and phase). */
+    @Volatile
+    private var pairing: StoredPairing? = null
     private val background = Executors.newSingleThreadExecutor()
     private var nfcAdapter: NfcAdapter? = null
 
@@ -34,6 +39,7 @@ class MainActivity : AppCompatActivity(), NfcAdapter.ReaderCallback {
         store = tokenStore(this)
         db = SwimDatabase.get(this)
         rosterSync = RosterSync(DeviceApi(), store, db.roster())
+        recorder = TapRecorder(db.scans())
         if (store.load() == null) {
             toPairing(null)
             return
@@ -69,6 +75,7 @@ class MainActivity : AppCompatActivity(), NfcAdapter.ReaderCallback {
         super.onResume()
         if (isFinishing) return
         val stored = store.load() ?: return toPairing(null)
+        pairing = stored
         showPairing(stored.pairing.label, stored.pairing.event)
         showMode()
         showUnsent()
@@ -100,7 +107,7 @@ class MainActivity : AppCompatActivity(), NfcAdapter.ReaderCallback {
     private fun selectMode(mode: TagMode) {
         if (modeState.select(mode)) {
             feedback.modeChanged()
-            showResult(getString(R.string.tap_prompt), "")
+            showResult(getString(R.string.tap_prompt), "", "")
             showMode()
         }
     }
@@ -138,21 +145,23 @@ class MainActivity : AppCompatActivity(), NfcAdapter.ReaderCallback {
         button.strokeWidth = resources.getDimensionPixelSize(R.dimen.mode_button_stroke)
     }
 
-    /** The swimmer's name (or the problem) large; band label and UID small underneath. */
-    private fun showResult(headline: String, detail: String) {
+    /** The swimmer's name (or the problem) large, the action under it, band and UID small. */
+    private fun showResult(headline: String, action: String, detail: String, good: Boolean = true) {
         binding.result.text = headline
+        binding.resultAction.text = action
+        binding.resultAction.setTextColor(getColor(if (good) R.color.result_ok else R.color.error))
         binding.resultDetail.text = detail
     }
 
     private fun showUnsent() {
         background.execute {
             val count = db.scans().countUnsent()
-            runOnUiThread {
-                if (!isDestroyed) {
-                    binding.unsent.text = resources.getQuantityString(R.plurals.unsent_count, count, count)
-                }
-            }
+            runOnUiThread { if (!isDestroyed) showUnsent(count) }
         }
+    }
+
+    private fun showUnsent(count: Int) {
+        binding.unsent.text = resources.getQuantityString(R.plurals.unsent_count, count, count)
     }
 
     private fun showPairing(label: String, event: EventInfo) {
@@ -178,7 +187,10 @@ class MainActivity : AppCompatActivity(), NfcAdapter.ReaderCallback {
                 if (isDestroyed) return@runOnUiThread
                 when (result) {
                     is RosterRefresh.Updated -> {
-                        store.load()?.let { showPairing(it.pairing.label, result.event) }
+                        store.load()?.let {
+                            pairing = it // fresh phase for new scans
+                            showPairing(it.pairing.label, result.event)
+                        }
                         binding.connection.setText(R.string.server_ok)
                     }
                     is RosterRefresh.Unpaired -> return@runOnUiThread toPairing(result.reason.ifEmpty { null })
@@ -211,29 +223,32 @@ class MainActivity : AppCompatActivity(), NfcAdapter.ReaderCallback {
         finish()
     }
 
-    /** Called on a background thread for each tap. */
+    /**
+     * Called on the NFC thread for each tap. Save first, then feedback (REQ-OFF-02):
+     * the result is only shown once the scan is on the phone.
+     */
     override fun onTagDiscovered(tag: Tag) {
+        val paired = pairing ?: return
         val uid = TagUid.fromBytes(tag.id)
-        val owner = bandOwnerFor(uid?.let { db.roster().findByTagUid(it) }, modeState.mode)
+        val tap = recorder.record(
+            tagUid = uid,
+            mode = modeState.mode,
+            owner = uid?.let { db.roster().findByTagUid(it) },
+            eventId = paired.pairing.event.id,
+            phase = paired.currentPhase,
+        )
+        val waiting = db.scans().countUnsent()
         runOnUiThread {
-            when {
-                uid == null -> {
-                    feedback.problem()
-                    showResult(getString(R.string.tag_unreadable), getString(R.string.tag_unreadable_detail, tag.id.size))
-                }
-                owner == null -> {
-                    feedback.problem()
-                    showResult(getString(R.string.tag_unknown), uid)
-                }
-                else -> {
-                    feedback.ok()
-                    val detail = getString(R.string.tag_owner_detail, owner.label, uid)
-                    showResult(
-                        owner.name,
-                        if (owner.entered) detail else getString(R.string.tag_member_detail, detail),
-                    )
-                }
-            }
+            if (isDestroyed) return@runOnUiThread
+            val result = tap.result
+            if (result.good) feedback.ok() else feedback.problem()
+            showResult(
+                result.headline,
+                result.action,
+                if (uid == null) getString(R.string.tag_unreadable_detail, tag.id.size) else result.detail,
+                result.good,
+            )
+            showUnsent(waiting)
         }
     }
 
