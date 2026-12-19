@@ -7,8 +7,8 @@ Requirements are in [SwimTR-Specification.md](../SwimTR-Specification.md) (§7 t
 ## Status
 
 P3-05a: a placeholder screen that reads bands and shows the tag UID, with a beep and a buzz.
-P3-06a: the pairing link parser and the pairing API call (no screen yet).
-The QR scan screen, the local database and sync arrive in the next Phase 3 cards.
+P3-06a/b: pairing with the event QR code; the paired screen shows the event and still shows band UIDs.
+The local database, roster and tagging arrive in the next Phase 3 cards.
 
 ## Build and test
 
@@ -49,7 +49,11 @@ android/
 - Server calls go through `DeviceApi` (OkHttp, decided 2026-12-19; JSON with Android's built-in org.json).
   Calls block, so run them off the main thread. Errors are `ApiException`s with messages worded for staff.
   Unit tests use OkHttp `MockWebServer`.
-- `PairingLink` parses the event QR (REQ-DEV-02). Plain `http://` servers are allowed only in debug builds.
+- `PairingLink` parses the event QR (REQ-DEV-02). Plain `http://` servers are allowed only in debug builds
+  (`app/src/debug/AndroidManifest.xml` allows cleartext for the development server).
+- `PairActivity` scans the QR with the Google code scanner (decided 2026-12-19) or opens from a `swimtr://pair` link.
+- `TokenStore` keeps the pairing; the device token is encrypted with an Android Keystore key (`KeystoreCipher`).
+  On start, `checkPairing` asks the server: a revoked token or closed event returns to pairing; no signal keeps the pairing.
 - Never log or display the pairing secret or the device token; `toString()` hides them.
 - `ScanFeedback` gives the sound and vibration for a tap (REQ-TAG-02): `ok()` or `problem()`.
 - NFC behaviour is checked by hand on a real phone: record the phone model and result on the Deck card.

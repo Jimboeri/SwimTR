@@ -1,8 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">SwimTR</string>
-    <string name="not_paired">Not paired to an event yet</string>
-    <string name="not_paired_help">Pairing with the event QR code comes in a later version.</string>
+    <string name="paired_to">%1$s</string>
+    <string name="paired_details">This phone: %1$s · Event %2$s</string>
+    <string name="state_open">open</string>
+    <string name="state_running">running</string>
+    <string name="server_checking">Checking with the server…</string>
+    <string name="server_ok">Connected to the server</string>
+    <string name="server_offline">No connection to the server. Scans will still be kept on this phone.</string>
+    <string name="unpair">Unpair</string>
+    <string name="unpair_title">Unpair this phone?</string>
+    <string name="unpair_message">This phone will stop working for this event until it is paired again with the event QR code.</string>
+
+    <string name="pair_title">Pair with an event</string>
+    <string name="pair_help">Enter a name for this phone, such as Exit 1, then scan the QR code on the event page.</string>
+    <string name="pair_label_hint">Name for this phone</string>
+    <string name="pair_scan">Scan event QR code</string>
+    <string name="pair_now">Pair</string>
+    <string name="pair_link_ready">Event code read. Enter a name for this phone, then tap Pair.</string>
+    <string name="pair_working">Pairing…</string>
+    <string name="pair_failed">Pairing failed. Try again.</string>
+    <string name="pair_scanner_failed">The QR scanner could not start. Check Google Play services is up to date, or scan the code with the camera app.</string>
+    <string name="pair_already">This phone is already paired to %1$s. Unpair it first.</string>
     <string name="nfc_ready">Tap a band to read it</string>
     <string name="nfc_off">NFC is turned off. Turn it on in Settings to read bands.</string>
     <string name="nfc_missing">This phone has no NFC reader.</string>

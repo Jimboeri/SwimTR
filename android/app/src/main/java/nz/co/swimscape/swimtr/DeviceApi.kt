@@ -21,6 +21,9 @@ data class EventInfo(
     val state: String,
 )
 
+/** Which event a paired phone belongs to, from GET /api/v1/device/. */
+data class DeviceInfo(val deviceId: Int, val label: String, val event: EventInfo)
+
 /** The result of pairing. The token is shown once by the server and must be kept secret. */
 data class Pairing(val token: String, val deviceId: Int, val label: String, val event: EventInfo) {
     override fun toString() = "Pairing(token=***, deviceId=$deviceId, label=$label, event=$event)"
@@ -31,8 +34,11 @@ sealed class ApiException(message: String, cause: Throwable? = null) : Exception
     /** No answer: no signal, wrong address, server down. Worth retrying. */
     class Network(cause: Throwable) : ApiException("Can't reach the SwimTR server. Check the signal and try again.", cause)
 
-    /** The server said no (wrong or old code, event not open, token revoked). */
+    /** The server said no (wrong or old code, event not open). */
     class Refused(message: String) : ApiException(message)
+
+    /** The device token no longer works: revoked, or the event closed (REQ-SEC-04). Pair again. */
+    class NotPaired(message: String) : ApiException(message)
 
     /** The server answered with something this app doesn't understand. */
     class BadResponse(message: String) : ApiException(message)
@@ -40,7 +46,7 @@ sealed class ApiException(message: String, cause: Throwable? = null) : Exception
 
 /**
  * The SwimTR device API, version 1 (backend/tagging/api.py). Calls block, so run
- * them off the main thread. Only pairing for now; roster and sync come in P3-07a/P3-09.
+ * them off the main thread. Roster and sync calls come in P3-07a/P3-09.
  */
 class DeviceApi(private val client: OkHttpClient = defaultClient()) {
 
@@ -57,24 +63,47 @@ class DeviceApi(private val client: OkHttpClient = defaultClient()) {
         val request = Request.Builder().url(url).post(body).build()
 
         val json = call(request)
-        return try {
-            val event = json.getJSONObject("event")
+        return parse {
             Pairing(
                 token = json.getString("token"),
                 deviceId = json.getInt("device_id"),
                 label = json.getString("label"),
-                event = EventInfo(
-                    id = event.getInt("id"),
-                    name = event.getString("name"),
-                    date = event.getString("date"),
-                    site = event.optString("site", ""),
-                    mode = event.getString("mode"),
-                    state = event.getString("state"),
-                ),
+                event = event(json.getJSONObject("event")),
             )
-        } catch (e: JSONException) {
-            throw ApiException.BadResponse("The server's answer was not understood.")
         }
+    }
+
+    /**
+     * Check a stored token still works and get the event's current details.
+     * Throws [ApiException.NotPaired] if the token was revoked or the event closed.
+     */
+    fun device(server: String, token: String): DeviceInfo {
+        val url = server.toHttpUrl().resolve("api/v1/device/")
+            ?: throw ApiException.BadResponse("Bad server address.")
+        val request = Request.Builder().url(url).header("Authorization", "Device $token").get().build()
+        val json = call(request)
+        return parse {
+            DeviceInfo(
+                deviceId = json.getInt("device_id"),
+                label = json.getString("label"),
+                event = event(json.getJSONObject("event")),
+            )
+        }
+    }
+
+    private fun event(json: JSONObject) = EventInfo(
+        id = json.getInt("id"),
+        name = json.getString("name"),
+        date = json.getString("date"),
+        site = json.optString("site", ""),
+        mode = json.getString("mode"),
+        state = json.getString("state"),
+    )
+
+    private fun <T> parse(block: () -> T): T = try {
+        block()
+    } catch (e: JSONException) {
+        throw ApiException.BadResponse("The server's answer was not understood.")
     }
 
     private fun call(request: Request): JSONObject {
@@ -107,7 +136,9 @@ class DeviceApi(private val client: OkHttpClient = defaultClient()) {
         }
         return when (response.code) {
             400 -> ApiException.Refused(detail ?: "The server rejected the request.")
-            401, 403 -> ApiException.Refused(detail ?: "The server refused this phone.")
+            // 401 only comes from device token checks (tagging/authentication.py).
+            401 -> ApiException.NotPaired(detail ?: "This phone is no longer paired to the event.")
+            403 -> ApiException.Refused(detail ?: "The server refused this phone.")
             in 500..599 -> ApiException.Refused("The SwimTR server had a problem (${response.code}). Try again shortly.")
             else -> ApiException.BadResponse("Unexpected answer from the server (${response.code}).")
         }

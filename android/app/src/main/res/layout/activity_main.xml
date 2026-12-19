@@ -19,7 +19,6 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="16dp"
         android:gravity="center"
-        android:text="@string/not_paired"
         android:textAppearance="?attr/textAppearanceHeadline6" />
 
     <TextView
@@ -27,8 +26,16 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
+        android:gravity="center" />
+
+    <TextView
+        android:id="@+id/connection"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
         android:gravity="center"
-        android:text="@string/not_paired_help" />
+        android:text="@string/server_checking"
+        android:textAppearance="?attr/textAppearanceCaption" />
 
     <TextView
         android:id="@+id/nfcState"
@@ -45,6 +52,14 @@
         android:gravity="center"
         android:textAppearance="?attr/textAppearanceHeadline6"
         android:textIsSelectable="true" />
+
+    <Button
+        android:id="@+id/unpairButton"
+        style="@style/Widget.MaterialComponents.Button.TextButton"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="32dp"
+        android:text="@string/unpair" />
 
     <TextView
         android:id="@+id/version"
