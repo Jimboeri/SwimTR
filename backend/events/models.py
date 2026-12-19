@@ -159,6 +159,16 @@ class EventEntry(models.Model):
     in_water_since = models.DateTimeField(null=True, blank=True)
     added_at = models.DateTimeField(auto_now_add=True)
     added_by = _who()
+    # REQ-TAG-07: set when a tag-in with a group member's personal band entered the
+    # swimmer at the waterside; added_by (an organizer) is then empty.
+    added_by_device = models.ForeignKey(
+        "tagging.Device",
+        null=True,
+        blank=True,
+        editable=False,
+        on_delete=models.PROTECT,
+        related_name="entries_added",
+    )
 
     class Meta:
         verbose_name_plural = "event entries"
