@@ -25,6 +25,11 @@
     <string name="nfc_ready">Tap a band to read it</string>
     <string name="nfc_off">NFC is turned off. Turn it on in Settings to read bands.</string>
     <string name="nfc_missing">This phone has no NFC reader.</string>
-    <string name="tag_read">Band %1$s</string>
+    <string name="tag_unknown">Unknown band\n%1$s</string>
+    <string name="tag_owner">%1$s\nBand %2$s · %3$s</string>
+    <plurals name="roster_count">
+        <item quantity="one">%d swimmer on this phone</item>
+        <item quantity="other">%d swimmers on this phone</item>
+    </plurals>
     <string name="tag_unreadable">Unreadable band (%1$d-byte ID)</string>
 </resources>

@@ -1,12 +1,7 @@
 package nz.co.swimscape.swimtr
 
-import okhttp3.mockwebserver.MockResponse
-import okhttp3.mockwebserver.MockWebServer
-import okhttp3.mockwebserver.SocketPolicy
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -82,11 +77,21 @@ class TokenStoreTest {
     @Test
     fun updateEvent_keepsTokenAndChangesEvent() {
         store.save(server, pairing)
-        store.updateEvent(event.copy(state = "RUNNING", name = "Renamed swim"))
+        store.updateEvent(event.copy(state = "RUNNING", name = "Renamed swim"), currentPhase = 2)
         val loaded = store.load()!!
+        assertEquals(2, loaded.currentPhase)
         assertEquals("fake-token-abc", loaded.pairing.token)
         assertEquals("RUNNING", loaded.pairing.event.state)
         assertEquals("Renamed swim", loaded.pairing.event.name)
+    }
+
+    @Test
+    fun phase_isOptional() {
+        store.save(server, pairing)
+        assertNull(store.load()!!.currentPhase)
+        store.updateEvent(event, currentPhase = 1)
+        store.updateEvent(event, currentPhase = null)
+        assertNull(store.load()!!.currentPhase)
     }
 
     @Test
@@ -94,67 +99,5 @@ class TokenStoreTest {
         store.save(server, pairing)
         store.clear()
         assertNull(store.load())
-    }
-}
-
-class CheckPairingTest {
-    private val web = MockWebServer().apply { start() }
-    private val store = TokenStore(FakeStore(), FakeCipher())
-    private val api = DeviceApi()
-    private val event = EventInfo(12, "Test swim", "2026-12-20", "", "MASS", "OPEN")
-    private val stored = StoredPairing(web.url("/").toString(), Pairing("fake-token", 7, "Exit 1", event))
-
-    init {
-        store.save(stored.server, stored.pairing)
-    }
-
-    @After
-    fun tearDown() = web.shutdown()
-
-    @Test
-    fun stillPaired_refreshesEventDetails() {
-        web.enqueue(
-            MockResponse().setBody(
-                """{"device_id": 7, "label": "Exit 1", "event": {"id": 12, "name": "Test swim",
-                   "date": "2026-12-20", "site": "", "mode": "MASS", "state": "RUNNING"}}""",
-            ),
-        )
-        val result = checkPairing(api, store, stored)
-
-        assertEquals(PairingCheck.Paired(event.copy(state = "RUNNING")), result)
-        assertEquals("Device fake-token", web.takeRequest().getHeader("Authorization"))
-        assertEquals("RUNNING", store.load()!!.pairing.event.state)
-    }
-
-    @Test
-    fun revoked_clearsPairing() {
-        web.enqueue(MockResponse().setResponseCode(401).setBody("""{"detail": "This device has been revoked."}"""))
-        val result = checkPairing(api, store, stored)
-
-        assertEquals(PairingCheck.Unpaired("This device has been revoked."), result)
-        assertNull(store.load())
-    }
-
-    @Test
-    fun eventClosed_clearsPairing() {
-        web.enqueue(MockResponse().setResponseCode(401).setBody("""{"detail": "This event is closed."}"""))
-        assertTrue(checkPairing(api, store, stored) is PairingCheck.Unpaired)
-        assertNull(store.load())
-    }
-
-    @Test
-    fun noSignal_staysPaired() {
-        web.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AT_START))
-        assertEquals(PairingCheck.Offline, checkPairing(api, store, stored))
-        assertNotNull(store.load())
-    }
-
-    @Test
-    fun serverErrorOrCaptivePortal_staysPaired() {
-        web.enqueue(MockResponse().setResponseCode(500))
-        assertEquals(PairingCheck.Offline, checkPairing(api, store, stored))
-        web.enqueue(MockResponse().setBody("<html>Sign in to Wi-Fi</html>"))
-        assertEquals(PairingCheck.Offline, checkPairing(api, store, stored))
-        assertNotNull(store.load())
     }
 }

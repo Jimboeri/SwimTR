@@ -9,6 +9,7 @@ import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import java.util.concurrent.Executors
+import nz.co.swimscape.swimtr.data.SwimDatabase
 import nz.co.swimscape.swimtr.databinding.ActivityPairBinding
 
 /**
@@ -94,6 +95,8 @@ class PairActivity : AppCompatActivity() {
             val outcome: Result<Pairing> = try {
                 val pairing = api.pair(link, label)
                 store.save(link.server, pairing)
+                // First roster download. If it fails the main screen tries again.
+                RosterSync(api, store, SwimDatabase.get(this).roster()).refresh()
                 Result.success(pairing)
             } catch (e: ApiException) {
                 Result.failure(e)

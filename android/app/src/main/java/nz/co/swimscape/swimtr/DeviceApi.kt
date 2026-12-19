@@ -1,6 +1,8 @@
 package nz.co.swimscape.swimtr
 
 import java.io.IOException
+import nz.co.swimscape.swimtr.data.RosterBand
+import nz.co.swimscape.swimtr.data.RosterEntry
 import java.util.concurrent.TimeUnit
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
@@ -21,8 +23,14 @@ data class EventInfo(
     val state: String,
 )
 
-/** Which event a paired phone belongs to, from GET /api/v1/device/. */
-data class DeviceInfo(val deviceId: Int, val label: String, val event: EventInfo)
+/** The event roster (REQ-OFF-01): names and bands only, no contact details. */
+data class Roster(
+    val event: EventInfo,
+    /** Multi-leg events: the phase now running, if any. */
+    val currentPhase: Int?,
+    val entries: List<RosterEntry>,
+    val bands: List<RosterBand>,
+)
 
 /** The result of pairing. The token is shown once by the server and must be kept secret. */
 data class Pairing(val token: String, val deviceId: Int, val label: String, val event: EventInfo) {
@@ -73,20 +81,40 @@ class DeviceApi(private val client: OkHttpClient = defaultClient()) {
         }
     }
 
-    /**
-     * Check a stored token still works and get the event's current details.
-     * Throws [ApiException.NotPaired] if the token was revoked or the event closed.
-     */
-    fun device(server: String, token: String): DeviceInfo {
-        val url = server.toHttpUrl().resolve("api/v1/device/")
+    /** The event roster for this phone (REQ-OFF-01). */
+    fun roster(server: String, token: String): Roster {
+        val url = server.toHttpUrl().resolve("api/v1/roster/")
             ?: throw ApiException.BadResponse("Bad server address.")
         val request = Request.Builder().url(url).header("Authorization", "Device $token").get().build()
         val json = call(request)
         return parse {
-            DeviceInfo(
-                deviceId = json.getInt("device_id"),
-                label = json.getString("label"),
+            val entries = mutableListOf<RosterEntry>()
+            val bands = mutableListOf<RosterBand>()
+            val swimmers = json.getJSONArray("swimmers")
+            for (i in 0 until swimmers.length()) {
+                val s = swimmers.getJSONObject(i)
+                val entryId = s.getInt("entry_id")
+                entries += RosterEntry(
+                    entryId = entryId,
+                    swimmerId = s.getInt("swimmer_id"),
+                    firstName = s.getString("first_name"),
+                    lastName = s.getString("last_name"),
+                    active = s.getBoolean("active"),
+                )
+                val owned = s.getJSONArray("bands")
+                for (j in 0 until owned.length()) {
+                    val b = owned.getJSONObject(j)
+                    // The server stores UIDs normalised; anything else means a bad reply.
+                    val uid = TagUid.normalise(b.getString("tag_uid"))
+                        ?: throw ApiException.BadResponse("The swimmer list has a bad band ID.")
+                    bands += RosterBand(uid, entryId, b.getString("label"), b.getString("kind"))
+                }
+            }
+            Roster(
                 event = event(json.getJSONObject("event")),
+                currentPhase = if (json.isNull("current_phase")) null else json.getInt("current_phase"),
+                entries = entries,
+                bands = bands,
             )
         }
     }

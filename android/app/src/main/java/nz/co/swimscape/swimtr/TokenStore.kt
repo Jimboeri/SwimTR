@@ -18,7 +18,12 @@ interface SecretCipher {
 }
 
 /** A pairing as kept on the phone, with the server it belongs to. */
-data class StoredPairing(val server: String, val pairing: Pairing)
+data class StoredPairing(
+    val server: String,
+    val pairing: Pairing,
+    /** Multi-leg events: the phase running at the last roster download, if any. */
+    val currentPhase: Int? = null,
+)
 
 /**
  * Keeps this phone's pairing (REQ-SEC-04). The device token is stored encrypted;
@@ -29,7 +34,7 @@ data class StoredPairing(val server: String, val pairing: Pairing)
  */
 class TokenStore(private val store: KeyValueStore, private val cipher: SecretCipher) {
 
-    fun save(server: String, pairing: Pairing) {
+    fun save(server: String, pairing: Pairing, currentPhase: Int? = null) {
         val token = Base64.getEncoder().encodeToString(cipher.encrypt(pairing.token.toByteArray()))
         store.replaceAll(
             mapOf(
@@ -38,7 +43,7 @@ class TokenStore(private val store: KeyValueStore, private val cipher: SecretCip
                 TOKEN to token,
                 DEVICE_ID to pairing.deviceId.toString(),
                 LABEL to pairing.label,
-            ) + eventValues(pairing.event),
+            ) + eventValues(pairing.event) + phaseValue(currentPhase),
         )
     }
 
@@ -63,6 +68,7 @@ class TokenStore(private val store: KeyValueStore, private val cipher: SecretCip
                         state = required(EVENT_STATE),
                     ),
                 ),
+                currentPhase = store.get(CURRENT_PHASE)?.toInt(),
             )
         } catch (e: Exception) {
             // Missing field, bad number, bad Base64 or a lost key: start again.
@@ -71,10 +77,10 @@ class TokenStore(private val store: KeyValueStore, private val cipher: SecretCip
         }
     }
 
-    /** Keep the event details the server last sent (name, state…). */
-    fun updateEvent(event: EventInfo) {
+    /** Keep the event details and phase the server last sent (name, state…). */
+    fun updateEvent(event: EventInfo, currentPhase: Int?) {
         val current = load() ?: return
-        save(current.server, current.pairing.copy(event = event))
+        save(current.server, current.pairing.copy(event = event), currentPhase)
     }
 
     fun clear() = store.clear()
@@ -90,6 +96,9 @@ class TokenStore(private val store: KeyValueStore, private val cipher: SecretCip
         EVENT_STATE to event.state,
     )
 
+    private fun phaseValue(phase: Int?) =
+        if (phase == null) emptyMap() else mapOf(CURRENT_PHASE to phase.toString())
+
     private companion object {
         const val VERSION = "v"
         const val SERVER = "server"
@@ -102,31 +111,6 @@ class TokenStore(private val store: KeyValueStore, private val cipher: SecretCip
         const val EVENT_SITE = "event_site"
         const val EVENT_MODE = "event_mode"
         const val EVENT_STATE = "event_state"
+        const val CURRENT_PHASE = "current_phase"
     }
 }
-
-/** What the start-up token check found. */
-sealed class PairingCheck {
-    /** Still paired; the event details are fresh from the server. */
-    data class Paired(val event: EventInfo) : PairingCheck()
-
-    /** Revoked or event closed: the pairing has been cleared. */
-    data class Unpaired(val reason: String) : PairingCheck()
-
-    /** No answer. Stay paired: the app must work with no signal. */
-    object Offline : PairingCheck()
-}
-
-/** Ask the server whether the stored token still works, and act on the answer. */
-fun checkPairing(api: DeviceApi, store: TokenStore, stored: StoredPairing): PairingCheck =
-    try {
-        val info = api.device(stored.server, stored.pairing.token)
-        store.updateEvent(info.event)
-        PairingCheck.Paired(info.event)
-    } catch (e: ApiException.NotPaired) {
-        store.clear()
-        PairingCheck.Unpaired(e.message ?: "")
-    } catch (e: ApiException) {
-        // Network trouble, a server error or a captive portal: don't unpair on a guess.
-        PairingCheck.Offline
-    }

@@ -111,3 +111,44 @@ class DeviceApiTest {
         assertThrows(ApiException.Network::class.java) { api.pair(link(), "Exit 1") }
     }
 }
+
+class DeviceApiRosterTest {
+    private val server = MockWebServer().apply { start() }
+    private val api = DeviceApi()
+
+    @After
+    fun tearDown() = server.shutdown()
+
+    @Test
+    fun roster_parsesEntriesAndNormalisesBandIds() {
+        server.enqueue(
+            MockResponse().setBody(
+                """{"event": {"id": 3, "name": "Test swim", "date": "2026-12-20", "site": "",
+                   "mode": "single_auto", "state": "open"}, "current_phase": null,
+                   "swimmers": [{"entry_id": 5, "swimmer_id": 8, "first_name": "Test",
+                   "last_name": "Swimmer", "active": true,
+                   "bands": [{"tag_uid": "04:a2:3b:1c", "label": "17", "kind": "personal"}]}]}""",
+            ),
+        )
+        val roster = api.roster(server.url("/").toString(), "fake-token")
+
+        assertEquals(null, roster.currentPhase)
+        assertEquals(listOf(nz.co.swimscape.swimtr.data.RosterEntry(5, 8, "Test", "Swimmer", true)), roster.entries)
+        assertEquals(listOf(nz.co.swimscape.swimtr.data.RosterBand("04A23B1C", 5, "17", "personal")), roster.bands)
+    }
+
+    @Test
+    fun roster_revokedToken_isNotPaired() {
+        server.enqueue(MockResponse().setResponseCode(401).setBody("""{"detail": "Unknown device token."}"""))
+        val e = assertThrows(ApiException.NotPaired::class.java) {
+            api.roster(server.url("/").toString(), "fake-token")
+        }
+        assertEquals("Unknown device token.", e.message)
+    }
+
+    @Test
+    fun roster_missingSwimmers_isBadResponse() {
+        server.enqueue(MockResponse().setBody("""{"event": {}}"""))
+        assertThrows(ApiException.BadResponse::class.java) { api.roster(server.url("/").toString(), "t") }
+    }
+}
