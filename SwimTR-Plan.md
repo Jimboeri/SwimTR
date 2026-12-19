@@ -60,6 +60,7 @@ Requirements are in [SwimTR-Specification.md](SwimTR-Specification.md); day-to-d
 | 2026-12-19 | Android builds run in a Docker toolchain image through make, not Android Studio (P3-00). The app's ID is `nz.co.swimscape.swimtr`; it uses Views with view binding rather than Compose, minSdk 26, targetSdk 34 (P3-05). |
 | 2026-12-19 | The app calls the server with **OkHttp** 4.12; JSON with Android's built-in org.json. Tests use OkHttp MockWebServer. Retrofit not used: only about 4 endpoints (P3-06a). |
 | 2026-12-19 | The app scans the event QR with the **Google code scanner** (Play services, ML Kit; no camera permission) and also opens from `swimtr://pair` links in the camera app. The device token is encrypted with an Android Keystore AES key; EncryptedSharedPreferences is deprecated so not used (P3-06b). |
+| 2026-12-19 | The app's Room database uses Room 2.6 with KSP; Room 2.7 waits for compileSdk 35 (P3-05b). DAO tests run with Robolectric on the JVM (P3-07). |
 | 2026-12-17 | Event QR codes are made server-side with **segno** (pure Python, no dependencies, SVG output). The QR holds `swimtr://pair?v=1&server=…&event=…&secret=…`, so the app can later open from the phone camera (REQ-DEV-02, P4-08). |
 | 2026-12-17 | Two phases added at Jim's request: Phase 7 look and feel / branding, Phase 8 organizer and sysadmin documentation. |
 | 2026-12-17 | Organizers add bands by tapping them on a USB NFC reader that types the tag UID into the band form (keyboard emulation), or by typing it. No app mode or import for registering bands, to keep it simple (REQ-WRB-01). Reader to be bought and tested (P1-06). |
@@ -165,6 +166,7 @@ Built ahead of Phases 0–1 while the PoC phone and bands are away (decision 202
 - P3-08 Tagging screen: mode switch with clear colour/text, large buttons (REQ-TAG-01).
 - P3-09a Scan logic: look up the roster, build the scan (UUID, device time), result text; unit tests (REQ-TAG-02/03/04).
 - P3-09b Wire NFC to the scan logic: save locally first, show name + result, sound/vibrate.
+- P3-09c Unpair with unsent scans: warn, keep them, and sync only the paired event's scans (REQ-OFF-02/03; found in P3-07).
 - P3-10a Scan upload client: send pending scans, mark them sent, idempotent on scan UUID; unit tests (REQ-OFF-02/04).
 - P3-10b WorkManager sync: upload and roster refresh when online, unsent count on screen, `waiting` with each upload and an empty upload at least once a minute while Running (REQ-OFF-03/06, REQ-MON-05, P4-11).
 - P3-11 Start event / phase with confirmation (REQ-TAG-05). Needs a connection (not queued offline); sends `expected_phase` and, on 409, shows the current state from the reply instead of retrying.

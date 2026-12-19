@@ -8,7 +8,8 @@ Requirements are in [SwimTR-Specification.md](../SwimTR-Specification.md) (§7 t
 
 P3-05a: a placeholder screen that reads bands and shows the tag UID, with a beep and a buzz.
 P3-06a/b: pairing with the event QR code; the paired screen shows the event and still shows band UIDs.
-The local database, roster and tagging arrive in the next Phase 3 cards.
+P3-07: the local Room database (roster and pending scans), not yet used by the screens.
+Roster download, tagging and sync arrive in the next Phase 3 cards.
 
 ## Build and test
 
@@ -31,8 +32,10 @@ Android Studio can also open this folder, but it isn't needed.
 android/
 ├── settings.gradle.kts     # plugin versions (Android Gradle Plugin, Kotlin)
 ├── app/build.gradle.kts    # SDK levels, dependencies
+├── app/schemas/            # Room schema per database version (commit these)
 └── app/src/
     ├── main/java/nz/co/swimscape/swimtr/   # app code
+    ├── main/java/nz/co/swimscape/swimtr/data/  # Room database: roster, pending scans
     ├── main/res/                            # layouts, strings, theme
     └── test/java/nz/co/swimscape/swimtr/   # JVM unit tests (JUnit)
 ```
@@ -55,5 +58,9 @@ android/
 - `TokenStore` keeps the pairing; the device token is encrypted with an Android Keystore key (`KeystoreCipher`).
   On start, `checkPairing` asks the server: a revoked token or closed event returns to pairing; no signal keeps the pairing.
 - Never log or display the pairing secret or the device token; `toString()` hides them.
+- Local data lives in Room (`data/SwimDatabase`), version 1. Any schema change needs a version bump and a migration,
+  because unsent scans must survive an app update. Room exports each version's schema to `app/schemas/`.
+- Room DAO tests run on the JVM with Robolectric and an in-memory database.
+  The first run downloads Robolectric's Android jar (about 300 MB) into the Gradle cache.
 - `ScanFeedback` gives the sound and vibration for a tap (REQ-TAG-02): `ok()` or `problem()`.
 - NFC behaviour is checked by hand on a real phone: record the phone model and result on the Deck card.
