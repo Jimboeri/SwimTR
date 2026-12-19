@@ -54,6 +54,8 @@ dependencies {
     implementation("androidx.constraintlayout:constraintlayout:2.1.4")
     // HTTP client, decided 2026-12-19 (P3-06a). JSON uses org.json, built into Android.
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    // QR scanning, decided 2026-12-19 (P3-06b): Google's scanner screen, no camera permission.
+    implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
     testImplementation("junit:junit:4.13.2")
     testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
     // The real org.json for JVM tests; Android's copy is only a stub there.
