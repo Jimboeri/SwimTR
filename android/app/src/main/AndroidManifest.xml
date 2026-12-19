@@ -2,8 +2,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- NFC reading arrives in P3-05a. The app is useless without NFC, so it is required. -->
+    <!-- Bands are read in NFC reader mode. The app is useless without NFC, so it is required. -->
     <uses-permission android:name="android.permission.NFC" />
+    <!-- Vibrate on every tap (REQ-TAG-02). -->
+    <uses-permission android:name="android.permission.VIBRATE" />
     <uses-feature
         android:name="android.hardware.nfc"
         android:required="true"
