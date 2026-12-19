@@ -13,7 +13,8 @@ a tapped band shows the swimmer's name or "Unknown band".
 P3-08: the tagging screen: mode banner in colour and words, big Tag in / Tag out / Collect buttons, unsent count.
 P3-07b: the roster also holds the group's members who aren't entered; in Tag in their band shows "Not entered yet · tag in adds them".
 P3-09a/b: each tap becomes a scan (`ScanLogic`), saved on the phone by `TapRecorder` before the result is shown.
-The "waiting to send" count goes up with each tap; sending to the server arrives in P3-10.
+P3-10a: `ScanSync` sends the waiting scans (this event's only) when the main screen opens; a scan is marked sent only
+when the server's reply lists it as stored or duplicate. Background sync every minute arrives in P3-10b.
 
 ## Build and test
 

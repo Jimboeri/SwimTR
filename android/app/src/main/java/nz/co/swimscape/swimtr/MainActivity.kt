@@ -27,6 +27,7 @@ class MainActivity : AppCompatActivity(), NfcAdapter.ReaderCallback {
     private lateinit var rosterSync: RosterSync
     private lateinit var modeState: ModeState
     private lateinit var recorder: TapRecorder
+    private lateinit var scanSync: ScanSync
 
     /** The pairing as last loaded, for the NFC thread (event id and phase). */
     @Volatile
@@ -40,6 +41,7 @@ class MainActivity : AppCompatActivity(), NfcAdapter.ReaderCallback {
         db = SwimDatabase.get(this)
         rosterSync = RosterSync(DeviceApi(), store, db.roster())
         recorder = TapRecorder(db.scans())
+        scanSync = ScanSync(DeviceApi(), store, db.scans())
         if (store.load() == null) {
             toPairing(null)
             return
@@ -176,13 +178,16 @@ class MainActivity : AppCompatActivity(), NfcAdapter.ReaderCallback {
     }
 
     /**
-     * Fresh roster (REQ-OFF-01). This also checks the token: a revoked or closed
-     * pairing goes back to the pairing screen (REQ-SEC-04).
+     * Fresh roster (REQ-OFF-01), then send the saved scans (REQ-OFF-02). The roster call
+     * also checks the token: a revoked or closed pairing goes back to the pairing screen
+     * (REQ-SEC-04). Runs when the screen opens; P3-10b adds background sync.
      */
     private fun refreshRoster() {
         background.execute {
             val result = rosterSync.refresh()
+            if (result is RosterRefresh.Updated) scanSync.syncOnce()
             val swimmers = db.roster().countEntries()
+            val waiting = db.scans().countUnsent()
             runOnUiThread {
                 if (isDestroyed) return@runOnUiThread
                 when (result) {
@@ -197,6 +202,7 @@ class MainActivity : AppCompatActivity(), NfcAdapter.ReaderCallback {
                     RosterRefresh.Offline -> binding.connection.setText(R.string.server_offline)
                 }
                 binding.rosterCount.text = resources.getQuantityString(R.plurals.roster_count, swimmers, swimmers)
+                showUnsent(waiting)
             }
         }
     }

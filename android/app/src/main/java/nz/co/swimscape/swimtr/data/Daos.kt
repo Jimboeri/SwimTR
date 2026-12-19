@@ -100,6 +100,16 @@ interface ScanDao {
     @Query("SELECT * FROM pending_scan WHERE sent = 0 ORDER BY device_time_ms, scan_uuid LIMIT :limit")
     fun unsent(limit: Int = 100): List<PendingScan>
 
+    /** Unsent scans of one event, oldest first: only these go with that event's token. */
+    @Query(
+        """SELECT * FROM pending_scan WHERE sent = 0 AND event_id = :eventId
+           ORDER BY device_time_ms, scan_uuid LIMIT :limit""",
+    )
+    fun unsentFor(eventId: Int, limit: Int = 100): List<PendingScan>
+
+    @Query("SELECT COUNT(*) FROM pending_scan WHERE sent = 0 AND event_id = :eventId")
+    fun countUnsentFor(eventId: Int): Int
+
     /** After the server has accepted them (REQ-OFF-04 makes a resend harmless). */
     @Query("UPDATE pending_scan SET sent = 1 WHERE scan_uuid IN (:scanUuids)")
     fun markSent(scanUuids: List<String>): Int
