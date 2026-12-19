@@ -13,6 +13,8 @@ data class TapResult(
     val tagUid: String? = null,
     /** The swimmer was marked "did not start" but has just tapped. */
     val markedDidNotStart: Boolean = false,
+    /** The scan couldn't be saved on the phone: it isn't recorded (REQ-OFF-02). */
+    val notSaved: Boolean = false,
 ) {
     enum class Kind {
         TAGGED_IN,
@@ -35,7 +37,7 @@ data class TapResult(
 
     /** The action, under the name. */
     val action: String
-        get() = when (kind) {
+        get() = if (notSaved) "NOT SAVED · tap again" else when (kind) {
             Kind.TAGGED_IN -> "Tagged in"
             Kind.TAGGED_IN_ADDED -> "Tagged in · added to the event"
             Kind.TAGGED_OUT -> "Tagged out"
@@ -51,7 +53,7 @@ data class TapResult(
 
     /** A normal beep, or the problem sound so staff look at the screen. */
     val good: Boolean
-        get() = !markedDidNotStart && kind in setOf(Kind.TAGGED_IN, Kind.TAGGED_IN_ADDED, Kind.TAGGED_OUT, Kind.COLLECTED)
+        get() = !notSaved && !markedDidNotStart && kind in setOf(Kind.TAGGED_IN, Kind.TAGGED_IN_ADDED, Kind.TAGGED_OUT, Kind.COLLECTED)
 }
 
 /** A tap: the scan to save first (REQ-OFF-02), if any, and what to show. */

@@ -20,7 +20,6 @@
     <string name="mode_selected">%1$s mode</string>
     <string name="mode_hold_hint">Press and hold to change mode</string>
     <string name="tap_prompt">Tap a band</string>
-    <string name="not_recorded_yet">Test version: taps are not recorded yet.</string>
     <plurals name="unsent_count">
         <item quantity="one">%d scan waiting to send</item>
         <item quantity="other">%d scans waiting to send</item>
@@ -42,13 +41,9 @@
     <string name="nfc_ready">NFC ready</string>
     <string name="nfc_off">NFC is turned off. Turn it on in Settings to read bands.</string>
     <string name="nfc_missing">This phone has no NFC reader.</string>
-    <string name="tag_unknown">Unknown band</string>
-    <string name="tag_owner_detail">Band %1$s · %2$s</string>
-    <string name="tag_member_detail">Not entered yet · tag in adds them\n%1$s</string>
     <plurals name="roster_count">
         <item quantity="one">%d swimmer on this phone</item>
         <item quantity="other">%d swimmers on this phone</item>
     </plurals>
-    <string name="tag_unreadable">Unreadable band</string>
     <string name="tag_unreadable_detail">%1$d-byte ID</string>
 </resources>

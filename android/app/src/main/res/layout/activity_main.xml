@@ -59,6 +59,14 @@
                 android:textStyle="bold" />
 
             <TextView
+                android:id="@+id/resultAction"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:textSize="22sp"
+                android:textStyle="bold" />
+
+            <TextView
                 android:id="@+id/resultDetail"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -72,15 +80,6 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
                 android:gravity="center" />
-
-            <TextView
-                android:id="@+id/notRecorded"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:gravity="center"
-                android:text="@string/not_recorded_yet"
-                android:textAppearance="?attr/textAppearanceCaption" />
 
             <TextView
                 android:id="@+id/unsent"
