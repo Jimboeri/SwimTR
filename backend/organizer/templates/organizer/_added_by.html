@@ -1,0 +1,2 @@
+{# REQ-TAG-07: entered at the waterside by a tag-in with their personal band. Expects `entry`. #}
+{% if entry.added_by_device_id %}<div class="muted added-by-tag-in">Added by tag-in · {{ entry.added_by_device.label }} · {{ entry.added_at|time:"H:i" }}</div>{% endif %}

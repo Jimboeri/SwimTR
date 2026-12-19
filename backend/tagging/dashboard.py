@@ -62,7 +62,7 @@ def build(event: Event, now: datetime.datetime) -> Dashboard:
     others = (
         counted_entries(event)
         .exclude(pk__in=not_safe_ids)
-        .select_related("swimmer")
+        .select_related("swimmer", "added_by_device")
         .order_by("swimmer__last_name", "swimmer__first_name", "id")
     )
 

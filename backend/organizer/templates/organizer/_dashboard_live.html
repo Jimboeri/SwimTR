@@ -30,7 +30,7 @@
       <tbody>
         {% for row in board.not_safe %}{% with entry=row.entry swimmer=row.entry.swimmer %}
           <tr class="{% if entry.status == 'in_water' %}row-danger{% else %}row-warn{% endif %}">
-            <td><strong>{{ swimmer.last_name }}, {{ swimmer.first_name }}</strong> <span class="muted">#{{ swimmer.id }}</span>{% if not entry.active %} <span class="muted">(marked did not start)</span>{% endif %}</td>
+            <td><strong>{{ swimmer.last_name }}, {{ swimmer.first_name }}</strong> <span class="muted">#{{ swimmer.id }}</span>{% if not entry.active %} <span class="muted">(marked did not start)</span>{% endif %}{% include "organizer/_added_by.html" %}</td>
             <td>{{ entry.get_status_display }}{% if entry.needs_review %} · <strong>needs review</strong>{% endif %}</td>
             <td>{% for band in row.bands %}{{ band.label|default:band.tag_uid }}{% if not forloop.last %}, {% endif %}{% empty %}<span class="muted">None</span>{% endfor %}</td>
             <td>{{ row.time_in_water|default:"–" }}{% if entry.in_water_since and entry.status == 'in_water' %} <span class="muted">since {{ entry.in_water_since|time:"H:i" }}</span>{% endif %}</td>
@@ -50,7 +50,7 @@
       <tbody>
         {% for row in board.others %}
           <tr>
-            <td>{{ row.entry.swimmer.last_name }}, {{ row.entry.swimmer.first_name }} <span class="muted">#{{ row.entry.swimmer.id }}</span></td>
+            <td>{{ row.entry.swimmer.last_name }}, {{ row.entry.swimmer.first_name }} <span class="muted">#{{ row.entry.swimmer.id }}</span>{% include "organizer/_added_by.html" with entry=row.entry %}</td>
             <td>{{ row.entry.get_status_display }}</td>
             <td>{% for band in row.bands %}{{ band.label|default:band.tag_uid }}{% if not forloop.last %}, {% endif %}{% empty %}<span class="muted">None</span>{% endfor %}</td>
           </tr>

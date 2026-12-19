@@ -742,7 +742,7 @@ def event_close(request, event_id: int):
 def _entered(event) -> dict:
     """The entered list (REQ-REG-09), on the page and in its 10-second refresh."""
     entries = list(
-        event.entries.select_related("swimmer", "pool_band")
+        event.entries.select_related("swimmer", "pool_band", "added_by_device")
         .prefetch_related("active_changes__changed_by", "reviews__reviewer")
         .order_by("swimmer__last_name", "swimmer__first_name", "swimmer_id")
     )
