@@ -1,4 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="error">#B00020</color>
+    <!-- Mode colours (REQ-TAG-01). Blue / orange / purple: no red-green pair, so
+         colour-blind staff can still tell them apart; the text says the mode too.
+         Branding is Phase 7. -->
+    <color name="mode_in">#0D47A1</color>
+    <color name="mode_in_light">#E3F2FD</color>
+    <color name="mode_out">#BF360C</color>
+    <color name="mode_out_light">#FBE9E7</color>
+    <color name="mode_collect">#4A148C</color>
+    <color name="mode_collect_light">#F3E5F5</color>
 </resources>

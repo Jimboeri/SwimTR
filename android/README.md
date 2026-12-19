@@ -9,7 +9,9 @@ Requirements are in [SwimTR-Specification.md](../SwimTR-Specification.md) (§7 t
 P3-05a: a placeholder screen that reads bands and shows the tag UID, with a beep and a buzz.
 P3-06a/b: pairing with the event QR code; the paired screen shows the event and still shows band UIDs.
 P3-07/07a: the local Room database. The roster is downloaded after pairing and whenever the main screen opens;
-a tapped band shows the swimmer's name or "Unknown band". Tagging and scan sync arrive in the next Phase 3 cards.
+a tapped band shows the swimmer's name or "Unknown band".
+P3-08: the tagging screen: mode banner in colour and words, big Tag in / Tag out / Collect buttons, unsent count.
+Taps are not recorded yet; scan logic and sync arrive in P3-09.
 
 ## Build and test
 
@@ -63,5 +65,8 @@ android/
   because unsent scans must survive an app update. Room exports each version's schema to `app/schemas/`.
 - Room DAO tests run on the JVM with Robolectric and an in-memory database.
   The first run downloads Robolectric's Android jar (about 300 MB) into the Gradle cache.
+- Modes change on a long press only, so a wet hand can't change mode by brushing a button.
+- `ModeState` holds the tagging mode (`TagMode`) and remembers it across restarts. Mode colours are blue (in),
+  orange (out) and purple (collect): no red-green pair, and the banner always says the mode in words (REQ-TAG-01).
 - `ScanFeedback` gives the sound and vibration for a tap (REQ-TAG-02): `ok()` or `problem()`.
 - NFC behaviour is checked by hand on a real phone: record the phone model and result on the Deck card.
