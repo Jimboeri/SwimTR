@@ -189,9 +189,10 @@ def _held(entry: EventEntry) -> tuple[EventEntry, Wristband]:
 def collect_pool_band(user, entry: EventEntry) -> Wristband:
     """Tick a pool band off as collected; it becomes available (REQ-WRB-05).
 
-    Never changes the swimmer's status (REQ-WRB-06). A phone collect scan from a
-    swimmer not confirmed safe flags them for review; this page has no scan to flag,
-    so it refuses instead until their status is resolved (§8.3 safety bias)."""
+    Never changes the swimmer's status. A phone collect scan counts as out of the
+    water (REQ-WRB-06) because staff hand the band over in person; ticking a box here
+    is no proof of that, so it is refused until the swimmer is confirmed safe (§8.3
+    safety bias)."""
     entry, band = _held(entry)
     _check_band_owner(user, entry.event)
     if not entry.is_confirmed_safe:

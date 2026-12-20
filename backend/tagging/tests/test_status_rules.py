@@ -149,10 +149,10 @@ def test_scans_after_a_review_still_apply_and_can_flag_again():
 # --- Inputs the engine must not act on --------------------------------------------
 
 
-def test_collect_scans_never_change_status():
-    # REQ-WRB-06 (flagging collect-while-unsafe is card P2-07)
-    assert result_of("in", "collect").status == IN_WATER
-    assert result_of("collect").status == NOT_EXPECTED
+def test_collect_scans_count_as_out():
+    # REQ-WRB-06 (P2-07c): rules in test_status_rules_part2.py
+    assert result_of("in", "collect").status == OUT
+    assert result_of("in", "out", "collect").status == OUT
 
 
 def test_unknown_action_is_rejected():

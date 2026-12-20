@@ -44,9 +44,9 @@ data class TapResult(
             Kind.TAGGED_IN -> "Tagged in"
             Kind.TAGGED_IN_ADDED -> "Tagged in · added to the event"
             Kind.TAGGED_OUT -> "Tagged out"
-            Kind.COLLECTED -> bandLabel?.let { "Collected: band $it" } ?: "Band collected"
+            Kind.COLLECTED -> (bandLabel?.let { "Collected: band $it" } ?: "Band collected") + " · out of the water"
             Kind.ALREADY_COLLECTED -> "Already collected on this phone"
-            Kind.PERSONAL_NOT_COLLECTED -> "Personal band: they keep it"
+            Kind.PERSONAL_NOT_COLLECTED -> "Personal band: they keep it · out of the water"
             Kind.UNKNOWN_BAND -> "Recorded for the organizer to check"
             Kind.UNREADABLE -> "Not recorded. Tap again."
         } + if (markedDidNotStart) " · was marked did not start" else ""
@@ -57,7 +57,18 @@ data class TapResult(
 
     /** A normal beep, or the problem sound so staff look at the screen. */
     val good: Boolean
-        get() = !notSaved && !markedDidNotStart && kind in setOf(Kind.TAGGED_IN, Kind.TAGGED_IN_ADDED, Kind.TAGGED_OUT, Kind.COLLECTED, Kind.ALREADY_COLLECTED)
+        get() = !notSaved && !markedDidNotStart && kind in GOOD
+
+    private companion object {
+        val GOOD = setOf(
+            Kind.TAGGED_IN,
+            Kind.TAGGED_IN_ADDED,
+            Kind.TAGGED_OUT,
+            Kind.COLLECTED,
+            Kind.ALREADY_COLLECTED,
+            Kind.PERSONAL_NOT_COLLECTED, // counts as out (P2-07c)
+        )
+    }
 }
 
 /** A tap: the scan to save first (REQ-OFF-02), if any, and what to show. */

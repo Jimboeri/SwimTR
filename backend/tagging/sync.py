@@ -87,7 +87,8 @@ class _Bands:
 
 def _collect(entry: EventEntry, band: Wristband, when: datetime.datetime) -> bool:
     """A collect scan returns a handed-out pool band (REQ-TAG-06, REQ-WRB-05).
-    Personal bands stay with the swimmer. Never changes status (REQ-WRB-06)."""
+    Personal bands stay with the swimmer. The status engine counts any collect scan
+    as out of the water (REQ-WRB-06)."""
     if band.kind != Wristband.Kind.POOL or not entry.holds_pool_band:
         return False
     entry.band_collected_at = when
