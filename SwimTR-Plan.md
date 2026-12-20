@@ -172,6 +172,7 @@ Built ahead of Phases 0–1 while the PoC phone and bands are away (decision 202
 - P3-09a Scan logic: look up the roster, build the scan (UUID, device time), result text; unit tests (REQ-TAG-02/03/04).
 - P3-09b Wire NFC to the scan logic: save locally first, show name + result, sound/vibrate.
 - P3-09c Unpair with unsent scans: warn, keep them, and sync only the paired event's scans (REQ-OFF-02/03; found in P3-07).
+- P3-09d Hand over scans that can't be sent (unpaired, revoked or closed) so the organizer sees them (REQ-OFF-02; found in P3-09c).
 - P3-10a Scan upload client: send pending scans, mark them sent, idempotent on scan UUID; unit tests (REQ-OFF-02/04).
 - P3-10b WorkManager sync: upload and roster refresh when online, unsent count on screen, `waiting` with each upload and an empty upload at least once a minute while Running (REQ-OFF-03/06, REQ-MON-05, P4-11).
 - P3-11 Start event / phase with confirmation (REQ-TAG-05). Needs a connection (not queued offline); sends `expected_phase` and, on 409, shows the current state from the reply instead of retrying.

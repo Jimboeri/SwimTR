@@ -30,6 +30,7 @@ class MainActivity : AppCompatActivity(), NfcAdapter.ReaderCallback {
     private lateinit var modeState: ModeState
     private lateinit var recorder: TapRecorder
     private lateinit var syncStatus: SyncStatus
+    private lateinit var backlog: ScanBacklog
 
     /** The pairing as last loaded, for the NFC thread (event id and phase). */
     @Volatile
@@ -43,6 +44,7 @@ class MainActivity : AppCompatActivity(), NfcAdapter.ReaderCallback {
         db = SwimDatabase.get(this)
         recorder = TapRecorder(db.scans())
         syncStatus = syncStatus(this)
+        backlog = ScanBacklog(store, db.roster(), db.scans())
         if (store.load() == null) {
             toPairing(null)
             return
@@ -159,8 +161,14 @@ class MainActivity : AppCompatActivity(), NfcAdapter.ReaderCallback {
         binding.resultDetail.text = detail
     }
 
-    private fun showUnsent(count: Int) {
-        binding.unsent.text = resources.getQuantityString(R.plurals.unsent_count, count, count)
+    /** This event's scans waiting to send; any left from an earlier event, which can't be sent. */
+    private fun showUnsent(backlog: Backlog) {
+        val waiting = resources.getQuantityString(R.plurals.unsent_count, backlog.waiting, backlog.waiting)
+        binding.unsent.text = if (backlog.stranded == 0) {
+            waiting
+        } else {
+            waiting + "\n" + resources.getQuantityString(R.plurals.unsent_stranded, backlog.stranded, backlog.stranded)
+        }
     }
 
     private fun showPairing(label: String, event: EventInfo) {
@@ -184,7 +192,7 @@ class MainActivity : AppCompatActivity(), NfcAdapter.ReaderCallback {
             val stored = store.load()
             val state = syncStatus.load()
             val swimmers = db.roster().countEntries()
-            val waiting = db.scans().countUnsent()
+            val waiting = backlog.count()
             runOnUiThread {
                 if (isDestroyed || isFinishing) return@runOnUiThread
                 if (stored == null) return@runOnUiThread toPairing(state.unpairedReason.ifEmpty { null })
@@ -207,18 +215,49 @@ class MainActivity : AppCompatActivity(), NfcAdapter.ReaderCallback {
         }
     }
 
+    /** Unpair, warning first if this event has scans the server hasn't got (P3-09c). */
     private fun confirmUnpair() {
-        AlertDialog.Builder(this)
-            .setTitle(R.string.unpair_title)
-            .setMessage(R.string.unpair_message)
-            .setPositiveButton(R.string.unpair) { _, _ ->
-                SyncWorker.cancel(this)
-                store.clear()
-                background.execute { db.roster().clear() }
-                toPairing(null)
+        background.execute {
+            val waiting = backlog.count().waiting
+            runOnUiThread {
+                if (isDestroyed || isFinishing) return@runOnUiThread
+                if (waiting == 0) {
+                    AlertDialog.Builder(this)
+                        .setTitle(R.string.unpair_title)
+                        .setMessage(R.string.unpair_message)
+                        .setPositiveButton(R.string.unpair) { _, _ -> unpair() }
+                        .setNegativeButton(android.R.string.cancel, null)
+                        .show()
+                } else {
+                    AlertDialog.Builder(this)
+                        .setTitle(resources.getQuantityString(R.plurals.unpair_waiting_title, waiting, waiting))
+                        .setMessage(R.string.unpair_waiting_message)
+                        .setPositiveButton(R.string.unpair_send_now) { _, _ -> SyncWorker.syncNow(this) }
+                        .setNeutralButton(R.string.unpair_anyway) { _, _ -> confirmUnpairAnyway(waiting) }
+                        .setNegativeButton(android.R.string.cancel, null)
+                        .show()
+                }
             }
+        }
+    }
+
+    /** A second question, so unsent scans are never left behind by one stray tap. */
+    private fun confirmUnpairAnyway(waiting: Int) {
+        AlertDialog.Builder(this)
+            .setTitle(resources.getQuantityString(R.plurals.unpair_anyway_title, waiting, waiting))
+            .setMessage(R.string.unpair_anyway_message)
+            .setPositiveButton(R.string.unpair) { _, _ -> unpair() }
             .setNegativeButton(android.R.string.cancel, null)
             .show()
+    }
+
+    /** Scans are kept on the phone, sent or not (REQ-OFF-02). */
+    private fun unpair() {
+        SyncWorker.cancel(this)
+        background.execute {
+            backlog.unpair()
+            runOnUiThread { if (!isDestroyed) toPairing(null) }
+        }
     }
 
     private fun toPairing(message: String?) {
@@ -244,7 +283,7 @@ class MainActivity : AppCompatActivity(), NfcAdapter.ReaderCallback {
             eventId = paired.pairing.event.id,
             phase = paired.currentPhase,
         )
-        val waiting = db.scans().countUnsent()
+        val waiting = backlog.count()
         runOnUiThread {
             if (isDestroyed) return@runOnUiThread
             val result = tap.result
