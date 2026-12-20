@@ -6,8 +6,9 @@
     <string name="state_open">open</string>
     <string name="state_running">running</string>
     <string name="server_checking">Checking with the server…</string>
-    <string name="server_ok">Connected to the server</string>
+    <string name="server_ok">Connected to the server · last sync %1$s</string>
     <string name="server_offline">No connection to the server. Scans will still be kept on this phone.</string>
+    <string name="server_offline_since">No connection to the server since %1$s. Scans will still be kept on this phone.</string>
     <string name="mode_in_title">TAG IN</string>
     <string name="mode_in_help">Swimmers going into the water</string>
     <string name="mode_in_button">Tag in</string>

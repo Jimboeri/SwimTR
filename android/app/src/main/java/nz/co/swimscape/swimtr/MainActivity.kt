@@ -4,19 +4,22 @@ import android.content.Intent
 import android.nfc.NfcAdapter
 import android.nfc.Tag
 import android.os.Bundle
+import android.text.format.DateFormat
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.work.WorkManager
 import com.google.android.material.button.MaterialButton
+import java.util.Date
 import java.util.concurrent.Executors
 import nz.co.swimscape.swimtr.data.SwimDatabase
 import nz.co.swimscape.swimtr.databinding.ActivityMainBinding
 
 /**
  * The tagging screen (REQ-TAG-01): the current mode in colour and words, big mode
- * buttons, the last tap and the event status. Recording scans arrives in P3-09; for
- * now a tapped band shows who it belongs to in the downloaded roster.
+ * buttons, the last tap, the event status and how many scans are waiting (REQ-OFF-03).
+ * Syncing runs in the background ([SyncWorker]); this screen shows what it last found.
  * With no pairing it hands over to [PairActivity].
  */
 class MainActivity : AppCompatActivity(), NfcAdapter.ReaderCallback {
@@ -24,10 +27,9 @@ class MainActivity : AppCompatActivity(), NfcAdapter.ReaderCallback {
     private lateinit var feedback: ScanFeedback
     private lateinit var store: TokenStore
     private lateinit var db: SwimDatabase
-    private lateinit var rosterSync: RosterSync
     private lateinit var modeState: ModeState
     private lateinit var recorder: TapRecorder
-    private lateinit var scanSync: ScanSync
+    private lateinit var syncStatus: SyncStatus
 
     /** The pairing as last loaded, for the NFC thread (event id and phase). */
     @Volatile
@@ -39,9 +41,8 @@ class MainActivity : AppCompatActivity(), NfcAdapter.ReaderCallback {
         super.onCreate(savedInstanceState)
         store = tokenStore(this)
         db = SwimDatabase.get(this)
-        rosterSync = RosterSync(DeviceApi(), store, db.roster())
         recorder = TapRecorder(db.scans())
-        scanSync = ScanSync(DeviceApi(), store, db.scans())
+        syncStatus = syncStatus(this)
         if (store.load() == null) {
             toPairing(null)
             return
@@ -71,6 +72,9 @@ class MainActivity : AppCompatActivity(), NfcAdapter.ReaderCallback {
         showMode()
         feedback = ScanFeedback(this)
         nfcAdapter = NfcAdapter.getDefaultAdapter(this)
+        // Each time a background sync finishes (or is booked), show what it found.
+        WorkManager.getInstance(this).getWorkInfosForUniqueWorkLiveData(SyncWorker.NAME)
+            .observe(this) { showSync() }
     }
 
     override fun onResume() {
@@ -80,8 +84,8 @@ class MainActivity : AppCompatActivity(), NfcAdapter.ReaderCallback {
         pairing = stored
         showPairing(stored.pairing.label, stored.pairing.event)
         showMode()
-        showUnsent()
-        refreshRoster()
+        showSync()
+        SyncWorker.syncNow(this)
 
         val adapter = nfcAdapter
         when {
@@ -155,13 +159,6 @@ class MainActivity : AppCompatActivity(), NfcAdapter.ReaderCallback {
         binding.resultDetail.text = detail
     }
 
-    private fun showUnsent() {
-        background.execute {
-            val count = db.scans().countUnsent()
-            runOnUiThread { if (!isDestroyed) showUnsent(count) }
-        }
-    }
-
     private fun showUnsent(count: Int) {
         binding.unsent.text = resources.getQuantityString(R.plurals.unsent_count, count, count)
     }
@@ -178,32 +175,35 @@ class MainActivity : AppCompatActivity(), NfcAdapter.ReaderCallback {
     }
 
     /**
-     * Fresh roster (REQ-OFF-01), then send the saved scans (REQ-OFF-02). The roster call
-     * also checks the token: a revoked or closed pairing goes back to the pairing screen
-     * (REQ-SEC-04). Runs when the screen opens; P3-10b adds background sync.
+     * Show what the last background sync found: event details, connection, roster size
+     * and scans waiting. A revoked or closed pairing goes back to the pairing screen
+     * (REQ-SEC-04).
      */
-    private fun refreshRoster() {
+    private fun showSync() {
         background.execute {
-            val result = rosterSync.refresh()
-            if (result is RosterRefresh.Updated) scanSync.syncOnce()
+            val stored = store.load()
+            val state = syncStatus.load()
             val swimmers = db.roster().countEntries()
             val waiting = db.scans().countUnsent()
             runOnUiThread {
-                if (isDestroyed) return@runOnUiThread
-                when (result) {
-                    is RosterRefresh.Updated -> {
-                        store.load()?.let {
-                            pairing = it // fresh phase for new scans
-                            showPairing(it.pairing.label, result.event)
-                        }
-                        binding.connection.setText(R.string.server_ok)
-                    }
-                    is RosterRefresh.Unpaired -> return@runOnUiThread toPairing(result.reason.ifEmpty { null })
-                    RosterRefresh.Offline -> binding.connection.setText(R.string.server_offline)
-                }
+                if (isDestroyed || isFinishing) return@runOnUiThread
+                if (stored == null) return@runOnUiThread toPairing(state.unpairedReason.ifEmpty { null })
+                pairing = stored // fresh phase for new scans
+                showPairing(stored.pairing.label, stored.pairing.event)
+                showConnection(state)
                 binding.rosterCount.text = resources.getQuantityString(R.plurals.roster_count, swimmers, swimmers)
                 showUnsent(waiting)
             }
+        }
+    }
+
+    private fun showConnection(state: SyncState) {
+        val lastOk = state.lastOkMs?.let { DateFormat.getTimeFormat(this).format(Date(it)) }
+        binding.connection.text = when {
+            state.outcome == SyncOutcome.SYNCED && lastOk != null -> getString(R.string.server_ok, lastOk)
+            state.outcome == SyncOutcome.OFFLINE && lastOk != null -> getString(R.string.server_offline_since, lastOk)
+            state.outcome == SyncOutcome.OFFLINE -> getString(R.string.server_offline)
+            else -> getString(R.string.server_checking)
         }
     }
 
@@ -212,6 +212,7 @@ class MainActivity : AppCompatActivity(), NfcAdapter.ReaderCallback {
             .setTitle(R.string.unpair_title)
             .setMessage(R.string.unpair_message)
             .setPositiveButton(R.string.unpair) { _, _ ->
+                SyncWorker.cancel(this)
                 store.clear()
                 background.execute { db.roster().clear() }
                 toPairing(null)
@@ -256,6 +257,8 @@ class MainActivity : AppCompatActivity(), NfcAdapter.ReaderCallback {
             )
             showUnsent(waiting)
         }
+        // Send it soon: a booked sync is at most a minute away while Running.
+        SyncWorker.ensureBooked(this)
     }
 
     private companion object {
