@@ -17,7 +17,7 @@ P3-10a: `ScanSync` sends the waiting scans (this event's only) when the main scr
 when the server's reply lists it as stored or duplicate.
 P3-10b: `SyncWorker` (WorkManager) refreshes the roster and sends scans in the background.
 Each run books the next one (`SyncSchedule`): every minute while the event is Open or Running, backing off when the server can't be reached unless Running, and stopping when unpaired.
-Opening the screen syncs straight away; a tap makes sure a sync is booked.
+Opening the screen syncs straight away; a tap books a one-shot "sync-soon" 5 seconds later (scans only, books nothing after it), so scans reach the server within about 10 seconds (P3-10c).
 With the screen off for a long time, Android may run syncs later than booked.
 P3-09c: `ScanBacklog` counts this event's waiting scans and any left from an earlier pairing ("never sent, kept on this phone").
 Unpair warns when scans are waiting, offers Send now, and asks twice; unpairing never deletes scans.

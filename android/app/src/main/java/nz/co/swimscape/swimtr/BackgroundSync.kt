@@ -45,6 +45,16 @@ class BackgroundSync(
     private val status: SyncStatus,
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
+    /**
+     * The quick sync after a tap (P3-10c): send the scans only, no roster call, and book
+     * nothing. Failures are left to the minute chain, which also handles unpairing.
+     */
+    fun sendSoon(): SyncResult {
+        val result = scans.syncOnce()
+        if (result is SyncResult.Done) status.record(SyncOutcome.SYNCED, clock())
+        return result
+    }
+
     fun run(failuresBefore: Int): SyncPlan {
         var reason = ""
         val outcome = when (val refreshed = roster.refresh()) {

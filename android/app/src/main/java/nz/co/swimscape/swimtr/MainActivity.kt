@@ -92,8 +92,10 @@ class MainActivity : AppCompatActivity(), NfcAdapter.ReaderCallback {
         feedback = ScanFeedback(this)
         nfcAdapter = NfcAdapter.getDefaultAdapter(this)
         // Each time a background sync finishes (or is booked), show what it found.
-        WorkManager.getInstance(this).getWorkInfosForUniqueWorkLiveData(SyncWorker.NAME)
-            .observe(this) { showSync() }
+        val work = WorkManager.getInstance(this)
+        for (name in listOf(SyncWorker.NAME, SyncWorker.SOON)) {
+            work.getWorkInfosForUniqueWorkLiveData(name).observe(this) { showSync() }
+        }
     }
 
     override fun onResume() {
@@ -399,7 +401,8 @@ class MainActivity : AppCompatActivity(), NfcAdapter.ReaderCallback {
             )
             showUnsent(waiting)
         }
-        // Send it soon: a booked sync is at most a minute away while Running.
+        // Send it within seconds (P3-10c), and make sure the minute chain is booked.
+        SyncWorker.sendSoon(this)
         SyncWorker.ensureBooked(this)
     }
 
