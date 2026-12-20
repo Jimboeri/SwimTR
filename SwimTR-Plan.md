@@ -62,6 +62,7 @@ Requirements are in [SwimTR-Specification.md](SwimTR-Specification.md); day-to-d
 | 2026-12-19 | The app scans the event QR with the **Google code scanner** (Play services, ML Kit; no camera permission) and also opens from `swimtr://pair` links in the camera app. The device token is encrypted with an Android Keystore AES key; EncryptedSharedPreferences is deprecated so not used (P3-06b). |
 | 2026-12-19 | The app's Room database uses Room 2.6 with KSP; Room 2.7 waits for compileSdk 35 (P3-05b). DAO tests run with Robolectric on the JVM (P3-07). |
 | 2026-12-19 | A tag-in with the personal band of an event group member who isn't entered adds them to the event, marked as added by tag-in; tag-out and collect don't. Phones download all the group's members and their personal bands (P4-19, P4-20, P3-02a, P3-07b). The tagging screen changes mode on a long press only (P3-08). |
+| 2026-12-20 | The app targets and compiles against SDK 36, drawn edge to edge. The Android toolchain image moves to JDK 21 (Robolectric needs it for SDK 36) and Room 2.8 runs on KSP2. Kotlin, KSP and AGP 9 upgrades, compileSdk 37 and OkHttp 5 wait for P3-05c (P3-05b). |
 | 2026-12-20 | The phone syncs in the background with chained WorkManager jobs: each sync books the next one a minute later (Android won't repeat a job more often than every 15 minutes). No foreground service or notification; with the screen off for a long time Android may delay syncs, and the dashboard's quiet-phone warning shows it (P3-10b, REQ-OFF-03/06). |
 | 2026-12-20 | A scan's phase is worked out on the server from its corrected device time; the phase number the phone sends is ignored, so a phone offline when a phase starts can't file scans under the old phase (card 894, REQ-TAG-03). |
 | 2026-12-17 | Event QR codes are made server-side with **segno** (pure Python, no dependencies, SVG output). The QR holds `swimtr://pair?v=1&server=…&event=…&secret=…`, so the app can later open from the phone camera (REQ-DEV-02, P4-08). |
@@ -162,6 +163,8 @@ Built ahead of Phases 0–1 while the PoC phone and bands are away (decision 202
 
 - P3-00 Android build toolchain on the dev laptop, so app builds and unit tests can run from the command line like `make check`.
 - P3-05 New `android/` project (Kotlin, min API 26): builds, one unit test, placeholder screen, `make android-check`.
+- P3-05b Target and compile SDK 36, edge to edge, library updates that work with Kotlin 2.0; toolchain image on JDK 21.
+- P3-05c Toolchain upgrade: Kotlin 2.x, KSP, AGP 9, compileSdk 37, then core-ktx 1.20 and OkHttp 5.
 - P3-05a Reader-mode NFC from the PoC, tag UID normalised (upper-case hex, no separators), beep/vibrate on read (REQ-TAG-02).
 - P3-06a Pairing: parse the QR link `swimtr://pair?v=1&server=…&event=…&secret=…` and call the pairing endpoint; unit tests (REQ-DEV-02, P4-08).
 - P3-06b QR scan screen and secure storage of the device token (REQ-SEC-03/04).

@@ -7,7 +7,9 @@ import android.os.Bundle
 import android.text.format.DateFormat
 import android.view.View
 import android.widget.Toast
+import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.app.AppCompatDelegate
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.work.WorkManager
@@ -44,6 +46,9 @@ class MainActivity : AppCompatActivity(), NfcAdapter.ReaderCallback {
     private var nfcAdapter: NfcAdapter? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // The mode colours are light backgrounds made for dark text, and a light screen
+        // reads best outdoors: this screen stays light even in dark mode (P3-05b).
+        delegate.localNightMode = AppCompatDelegate.MODE_NIGHT_NO
         super.onCreate(savedInstanceState)
         store = tokenStore(this)
         db = SwimDatabase.get(this)
@@ -55,8 +60,14 @@ class MainActivity : AppCompatActivity(), NfcAdapter.ReaderCallback {
             toPairing(null)
             return
         }
+        enableEdgeToEdge()
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        // The mode colour runs up under the status bar (white icons); the rest of the
+        // screen is a light mode colour (dark navigation icons).
+        EdgeToEdge.pad(binding.modeBanner, top = true, bottom = false, sides = false)
+        EdgeToEdge.pad(binding.root, top = false, bottom = true)
+        EdgeToEdge.barIcons(this, lightStatus = false, lightNavigation = true)
         binding.version.text = AppInfo.versionLabel(
             BuildConfig.VERSION_NAME,
             BuildConfig.VERSION_CODE,
