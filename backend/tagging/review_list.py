@@ -20,7 +20,6 @@ REASON_TEXT = {
     Reason.REPEATED_TAG_IN: "Tagged in again while in the water",
     Reason.REPEATED_TAG_OUT: "Tagged out again after tagging out",
     Reason.RE_ENTRY: "Tagged in again after tagging out",
-    Reason.COLLECTED_WHILE_NOT_SAFE: "Band collected while not confirmed safe",
     Reason.SCAN_AFTER_REVIEW: "A scan made earlier reached the server after the last review",
 }
 

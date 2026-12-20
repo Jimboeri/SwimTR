@@ -85,12 +85,12 @@ def test_req_wrb_05_collect_scan_returns_the_pool_band(event, entry, pool_band):
     assert (entry.status, entry.needs_review) == ("out", False)
 
 
-def test_req_wrb_06_collect_never_changes_status_and_flags_if_not_safe(event, entry):
+def test_req_wrb_06_collect_takes_the_swimmer_out_of_the_water(event, entry):
     upload(phone(event), [scan("in", -30), scan("collect", -1)])
 
     entry.refresh_from_db()
     assert entry.band_collected_at == at(-1)  # band is back
-    assert (entry.status, entry.needs_review) == ("in_water", True)  # still in the water
+    assert (entry.status, entry.needs_review) == ("out", False)
 
 
 def test_late_tag_out_made_before_collection_still_counts(event, entry):
@@ -99,7 +99,7 @@ def test_late_tag_out_made_before_collection_still_counts(event, entry):
     collect_phone, exit_phone = phone(event, "Collect"), phone(event, "Exit")
     upload(collect_phone, [scan("in", -30), scan("collect", -1)])
     entry.refresh_from_db()
-    assert entry.needs_review is True  # collected while in the water
+    assert entry.status == "out"  # the collect took them out (REQ-WRB-06)
 
     assert upload(exit_phone, [scan("out", -5)]) == [("stored", "matched")]
 
@@ -158,4 +158,5 @@ def test_collect_of_a_personal_band_leaves_it_with_the_swimmer(event, group_a, m
     entry.refresh_from_db()
     assert band.status == Wristband.Status.ALLOCATED
     assert entry.band_collected_at is None
-    assert entry.needs_review is True  # collected while in the water (REQ-WRB-06)
+    # The tap at the collection point shows they're out, even though they keep the band.
+    assert (entry.status, entry.needs_review) == ("out", False)

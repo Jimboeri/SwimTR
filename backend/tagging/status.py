@@ -9,8 +9,8 @@ runs the engine and saves the cached result on the EventEntry.
 
 Covered: the §8.2 transition table (REQ-STA-01..07), reviews (P2-06); mass start
 (REQ-STA-08), skipped phases (REQ-STA-09), duplicate reads (REQ-STA-11) and band
-collection (REQ-WRB-06) (P2-07); clock-offset correction (REQ-OFF-05) and scans
-that arrive after a review (REQ-REV-05) (P2-07a).
+collection (REQ-WRB-06) (P2-07; a collect counts as out since P2-07c); clock-offset
+correction (REQ-OFF-05) and scans that arrive after a review (REQ-REV-05) (P2-07a).
 
 Clock: every time the engine sees is on the server clock. A scan's device time is
 corrected by the clock offset recorded with it; reviews are already server times.
@@ -42,7 +42,6 @@ class Reason(StrEnum):
     REPEATED_TAG_IN = "repeated_tag_in"  # REQ-STA-03
     REPEATED_TAG_OUT = "repeated_tag_out"  # REQ-STA-05
     RE_ENTRY = "re_entry"  # REQ-STA-07
-    COLLECTED_WHILE_NOT_SAFE = "collected_while_not_safe"  # REQ-WRB-06
     SCAN_AFTER_REVIEW = "scan_after_review"  # REQ-REV-05
 
 
@@ -235,9 +234,16 @@ def _replay(timeline: list[_Item], multi_leg: bool, window: datetime.timedelta |
         state.previous = scan
 
         if scan.action == COLLECT:
-            # REQ-WRB-06: never changes status; flag if not confirmed safe (§8.3).
-            if state.status == IN_WATER or state.flags:
-                state.flag(Flag(Reason.COLLECTED_WHILE_NOT_SAFE, scan.id, scan.time))
+            # REQ-WRB-06: a band is only collected once the swimmer is out of the water,
+            # so a collect counts as a tag-out (same flags) unless they are already Out:
+            # tagging out at the exit and handing the band back later is the normal flow.
+            if state.status == OUT:
+                continue
+            new_status, reason = _apply(state.status, TAG_OUT, multi_leg)
+            state.set_status(new_status, scan.time, Source.SCAN)
+            state.in_by_auto_start = False
+            if reason is not None:
+                state.flag(Flag(reason=reason, scan_id=scan.id, time=scan.time))
             continue
 
         if scan.action == TAG_IN and state.in_by_auto_start:

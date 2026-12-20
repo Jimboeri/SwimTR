@@ -129,27 +129,49 @@ def test_without_auto_start_nobody_is_in_the_water():
 # --- REQ-WRB-06 collecting bands --------------------------------------------------
 
 
-def test_req_wrb_06_collect_after_tag_out_is_fine():
+def test_req_wrb_06_collect_after_tag_out_changes_nothing():
+    # The normal flow: tag out at the exit, hand the band back later. Not a repeated tag-out.
     result = compute_status(
         [Scan(1, "in", at(0)), Scan(2, "out", at(60)), Scan(3, "collect", at(90))]
     )
     assert (result.status, result.needs_review) == (OUT, False)
+    assert result.intervals[-1].end == at(60)  # the tag-out stays the out time
 
 
-def test_req_wrb_06_collect_never_marks_a_swimmer_out():
+def test_req_wrb_06_collect_from_swimmer_in_the_water_takes_them_out():
     result = compute_status([Scan(1, "in", at(0)), Scan(2, "collect", at(60))])
-    assert result.status == IN_WATER
+    assert (result.status, result.needs_review) == (OUT, False)
+    assert result.intervals[-1].end == at(60)
 
 
-def test_req_wrb_06_collect_from_swimmer_still_in_water_is_flagged():
-    result = compute_status([Scan(1, "in", at(0)), Scan(2, "collect", at(60))])
-    assert result.needs_review is True
-    assert reasons(result) == [Reason.COLLECTED_WHILE_NOT_SAFE]
+def test_req_wrb_06_collect_without_tag_in_is_flagged_like_a_tag_out():
+    result = compute_status([Scan(1, "collect", at(0))])
+    assert result.status == OUT
+    assert reasons(result) == [Reason.TAG_OUT_WITHOUT_TAG_IN]
 
 
-def test_req_wrb_06_collect_from_flagged_swimmer_adds_a_flag():
+def test_req_wrb_06_collect_from_flagged_swimmer_adds_nothing():
     result = compute_status([Scan(1, "out", at(0)), Scan(2, "collect", at(60))])
-    assert reasons(result) == [Reason.TAG_OUT_WITHOUT_TAG_IN, Reason.COLLECTED_WHILE_NOT_SAFE]
+    assert reasons(result) == [Reason.TAG_OUT_WITHOUT_TAG_IN]
+
+
+def test_req_wrb_06_collect_after_mass_start_takes_them_out():
+    result = compute_status([Scan(1, "collect", at(60))], auto_start_at=at(0))
+    assert (result.status, result.needs_review) == (OUT, False)
+
+
+def test_req_wrb_06_multi_leg_collect_ends_the_phase_swim():
+    scans = [Scan(1, "in", at(0)), Scan(2, "collect", at(60)), Scan(3, "in", at(120))]
+    result = compute_status(scans, multi_leg=True)
+    assert (result.status, result.needs_review) == (IN_WATER, False)
+
+
+def test_req_wrb_06_tag_in_after_collect_is_a_re_entry():
+    result = compute_status(
+        [Scan(1, "in", at(0)), Scan(2, "collect", at(60)), Scan(3, "in", at(90))]
+    )
+    assert result.status == IN_WATER
+    assert reasons(result) == [Reason.RE_ENTRY]
 
 
 # --- REQ-STA-09 skipped phases ----------------------------------------------------

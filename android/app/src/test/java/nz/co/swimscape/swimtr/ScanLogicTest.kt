@@ -42,14 +42,14 @@ class ScanLogicTest {
         val collect = tap(TagMode.COLLECT, pool)
         assertEquals("collect", collect.scan!!.action)
         assertEquals(Kind.COLLECTED, collect.result.kind)
-        assertEquals("Collected: band P3", collect.result.action)
+        assertEquals("Collected: band P3 · out of the water", collect.result.action)
     }
 
     @Test
     fun req_tag_06_collect_showsTheNameLargeAndTheBandUnderIt() {
         val t = tap(TagMode.COLLECT, pool)
         assertEquals("Test Swimmer", t.result.headline)
-        assertEquals("Collected: band P3", t.result.action)
+        assertEquals("Collected: band P3 · out of the water", t.result.action)
         assertTrue(t.result.good)
     }
 
@@ -135,8 +135,8 @@ class ScanLogicTest {
     fun collect_personalBand_isNotCollected() {
         val t = tap(TagMode.COLLECT, personal)
         assertEquals(Kind.PERSONAL_NOT_COLLECTED, t.result.kind)
-        assertEquals("Personal band: they keep it", t.result.action)
-        assertFalse(t.result.good)
+        assertEquals("Personal band: they keep it · out of the water", t.result.action)
+        assertTrue(t.result.good) // counts as out (P2-07c): a normal beep
         assertEquals("collect", t.scan!!.action) // still recorded, as on the server
     }
 
