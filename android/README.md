@@ -19,6 +19,8 @@ P3-10b: `SyncWorker` (WorkManager) refreshes the roster and sends scans in the b
 Each run books the next one (`SyncSchedule`): every minute while the event is Open or Running, backing off when the server can't be reached unless Running, and stopping when unpaired.
 Opening the screen syncs straight away; a tap makes sure a sync is booked.
 With the screen off for a long time, Android may run syncs later than booked.
+P3-09c: `ScanBacklog` counts this event's waiting scans and any left from an earlier pairing ("never sent, kept on this phone").
+Unpair warns when scans are waiting, offers Send now, and asks twice; unpairing never deletes scans.
 
 ## Build and test
 

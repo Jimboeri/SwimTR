@@ -37,6 +37,20 @@ class PairActivity : AppCompatActivity() {
         binding.pairButton.setOnClickListener { onPairClicked() }
         handleLink(intent)
         updateButton()
+        showStranded()
+    }
+
+    /** Scans from an earlier pairing that never reached the server stay on the phone (P3-09c). */
+    private fun showStranded() {
+        val db = SwimDatabase.get(this)
+        background.execute {
+            val stranded = ScanBacklog(store, db.roster(), db.scans()).count().stranded
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                binding.stranded.visibility = if (stranded > 0) View.VISIBLE else View.GONE
+                binding.stranded.text = resources.getQuantityString(R.plurals.unsent_stranded, stranded, stranded)
+            }
+        }
     }
 
     override fun onNewIntent(intent: Intent) {

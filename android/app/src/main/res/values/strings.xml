@@ -27,6 +27,22 @@
     </plurals>
     <string name="unpair">Unpair</string>
     <string name="unpair_title">Unpair this phone?</string>
+    <plurals name="unsent_stranded">
+        <item quantity="one">%d scan from an earlier event was never sent. It is kept on this phone.</item>
+        <item quantity="other">%d scans from an earlier event were never sent. They are kept on this phone.</item>
+    </plurals>
+    <plurals name="unpair_waiting_title">
+        <item quantity="one">%d scan not sent yet</item>
+        <item quantity="other">%d scans not sent yet</item>
+    </plurals>
+    <string name="unpair_waiting_message">The server hasn\'t got these taps yet. If you unpair now they can never be sent and stay only on this phone.\n\nGet a signal, tap Send now, and wait until nothing is waiting to send.</string>
+    <string name="unpair_send_now">Send now</string>
+    <string name="unpair_anyway">Unpair anyway</string>
+    <plurals name="unpair_anyway_title">
+        <item quantity="one">Leave %d scan unsent?</item>
+        <item quantity="other">Leave %d scans unsent?</item>
+    </plurals>
+    <string name="unpair_anyway_message">The organizer won\'t see these taps. Tell them, so they can check those swimmers.</string>
     <string name="unpair_message">This phone will stop working for this event until it is paired again with the event QR code.</string>
 
     <string name="pair_title">Pair with an event</string>
