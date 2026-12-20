@@ -262,7 +262,7 @@ class DeviceApi(private val client: OkHttpClient = defaultClient()) {
         }
         response.use {
             val text = try {
-                it.body?.string().orEmpty()
+                it.body.string()
             } catch (e: IOException) {
                 throw ApiException.Network(e)
             }
