@@ -35,6 +35,7 @@ class MainActivity : AppCompatActivity(), NfcAdapter.ReaderCallback {
     private lateinit var syncStatus: SyncStatus
     private lateinit var backlog: ScanBacklog
     private lateinit var starter: EventStarter
+    private lateinit var strandedDialog: StrandedScansDialog
 
     /** A start is on its way to the server: keep the button disabled until it answers. */
     private var starting = false
@@ -56,6 +57,7 @@ class MainActivity : AppCompatActivity(), NfcAdapter.ReaderCallback {
         syncStatus = syncStatus(this)
         backlog = ScanBacklog(store, db.roster(), db.scans())
         starter = EventStarter(DeviceApi(), store)
+        strandedDialog = StrandedScansDialog(this, backlog, background) { showSync() }
         if (store.load() == null) {
             toPairing(null)
             return
@@ -74,6 +76,8 @@ class MainActivity : AppCompatActivity(), NfcAdapter.ReaderCallback {
             BuildConfig.DEBUG,
         )
         binding.unpairButton.setOnClickListener { confirmUnpair() }
+        // The "never sent" line opens the list to share (P3-09d); nothing happens without one.
+        binding.unsent.setOnClickListener { strandedDialog.show() }
         modeState = ModeState(PrefsStore(this, "tagging"))
         // Press and hold to change mode, so a wet hand can't change it by brushing a button.
         for ((button, mode) in listOf(

@@ -72,6 +72,47 @@ class ScanBacklogTest {
     }
 
     @Test
+    fun req_off_02_stranded_listsUnsentScansFromOtherEventsOldestFirst() {
+        db.scans().add(PendingScan("late", 2, "04A23B1C", "out", 2_000, null))
+        db.scans().add(PendingScan("early", 1, "04A23B1C", "in", 1_000, null))
+        saved("here") // the paired event: still sent, not stranded
+        saved("gone", eventId = 2, sent = true)
+
+        assertEquals(listOf("early", "late"), backlog.stranded().map { it.scanUuid })
+    }
+
+    @Test
+    fun req_off_02_stranded_whenUnpaired_isEveryUnsentScan() {
+        saved("a")
+        backlog.unpair()
+
+        assertEquals(listOf("a"), backlog.stranded().map { it.scanUuid })
+    }
+
+    @Test
+    fun req_off_02_clearStranded_deletesOnlyTheScansHandedOver() {
+        saved("old", eventId = 2)
+        saved("here")
+        val shown = backlog.stranded()
+        saved("newer", eventId = 2) // saved after the list was shared: kept
+
+        assertEquals(1, backlog.clearStranded(shown))
+
+        assertEquals(null, db.scans().get("old"))
+        assertEquals(listOf("newer"), backlog.stranded().map { it.scanUuid })
+        assertEquals(Backlog(waiting = 1, stranded = 1), backlog.count())
+    }
+
+    @Test
+    fun clearStranded_neverDeletesThePairedEventsScans() {
+        saved("here")
+        val here = db.scans().get("here")!!
+
+        assertEquals(0, backlog.clearStranded(listOf(here)))
+        assertEquals(1, db.scans().countUnsentFor(3))
+    }
+
+    @Test
     fun req_off_02_revoked_scansAreKeptAndShownAsNeverSent() {
         saved("a")
         web.enqueue(MockResponse().setResponseCode(401).setBody("""{"detail": "This phone was revoked."}"""))

@@ -46,8 +46,12 @@ class PairActivity : AppCompatActivity() {
     /** Scans from an earlier pairing that never reached the server stay on the phone (P3-09c). */
     private fun showStranded() {
         val db = SwimDatabase.get(this)
+        val backlog = ScanBacklog(store, db.roster(), db.scans())
+        binding.stranded.setOnClickListener {
+            StrandedScansDialog(this, backlog, background) { showStranded() }.show()
+        }
         background.execute {
-            val stranded = ScanBacklog(store, db.roster(), db.scans()).count().stranded
+            val stranded = backlog.count().stranded
             runOnUiThread {
                 if (isDestroyed) return@runOnUiThread
                 binding.stranded.visibility = if (stranded > 0) View.VISIBLE else View.GONE

@@ -115,6 +115,17 @@ interface ScanDao {
     fun markSent(scanUuids: List<String>): Int
 
     /** Shown on screen at all times (REQ-OFF-03) and sent as `waiting` (REQ-MON-05). */
+    /**
+     * Unsent scans from any event except [eventId] (P3-09d): they can no longer be sent.
+     * Pass an id no event has (e.g. -1) when the phone isn't paired, to get them all.
+     */
+    @Query("SELECT * FROM pending_scan WHERE sent = 0 AND event_id != :eventId ORDER BY device_time_ms, scan_uuid")
+    fun unsentNotFor(eventId: Int): List<PendingScan>
+
+    /** Delete exactly these unsent scans, once staff have handed them over (P3-09d). */
+    @Query("DELETE FROM pending_scan WHERE sent = 0 AND scan_uuid IN (:scanUuids)")
+    fun deleteUnsent(scanUuids: List<String>): Int
+
     /** This phone has collected the band in this event already (sent or not). REQ-TAG-06. */
     @Query("SELECT COUNT(*) > 0 FROM pending_scan WHERE event_id = :eventId AND tag_uid = :tagUid AND action = 'collect'")
     fun collectedHere(eventId: Int, tagUid: String): Boolean

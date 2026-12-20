@@ -44,9 +44,23 @@
     <string name="unpair">Unpair</string>
     <string name="unpair_title">Unpair this phone?</string>
     <plurals name="unsent_stranded">
-        <item quantity="one">%d scan from an earlier event was never sent. It is kept on this phone.</item>
-        <item quantity="other">%d scans from an earlier event were never sent. They are kept on this phone.</item>
+        <item quantity="one">%d scan from an earlier event was never sent. It is kept on this phone. Tap to see and share it.</item>
+        <item quantity="other">%d scans from an earlier event were never sent. They are kept on this phone. Tap to see and share them.</item>
     </plurals>
+    <plurals name="stranded_title">
+        <item quantity="one">%d scan never sent</item>
+        <item quantity="other">%d scans never sent</item>
+    </plurals>
+    <string name="stranded_share">Share</string>
+    <string name="stranded_share_subject">SwimTR scans that were never sent</string>
+    <string name="stranded_clear">Clear</string>
+    <string name="stranded_close">Close</string>
+    <plurals name="stranded_clear_title">
+        <item quantity="one">Delete %d scan from this phone?</item>
+        <item quantity="other">Delete %d scans from this phone?</item>
+    </plurals>
+    <string name="stranded_clear_message">Only do this once the organizer has the list. The server never got these taps, and they can\'t be shown or shared again.</string>
+    <string name="stranded_clear_confirm">Delete</string>
     <plurals name="unpair_waiting_title">
         <item quantity="one">%d scan not sent yet</item>
         <item quantity="other">%d scans not sent yet</item>

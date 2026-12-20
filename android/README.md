@@ -21,6 +21,7 @@ Opening the screen syncs straight away; a tap books a one-shot "sync-soon" 5 sec
 With the screen off for a long time, Android may run syncs later than booked.
 P3-09c: `ScanBacklog` counts this event's waiting scans and any left from an earlier pairing ("never sent, kept on this phone").
 Unpair warns when scans are waiting, offers Send now, and asks twice; unpairing never deletes scans.
+P3-09d: tapping the red "never sent" line opens the list (`StrandedReport`) with Share (Android share sheet, plain text, band IDs only) and Clear (asked twice; deletes only the scans that were listed).
 P3-11a: Collect mode shows "Collected: band 23 · out of the water" under the name (a collect counts as out, P2-07c), and "Already collected on this phone" for a band this phone collected before in the event.
 P3-11: Start button (`StartChoice`, `EventStarter`) for mass start and multi-leg events: asks first, sends at once (online only, never queued); a 409 shows the server's message and the event as it now is.
 
