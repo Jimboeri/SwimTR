@@ -19,6 +19,9 @@ import org.json.JSONException
 import org.json.JSONObject
 
 /** The event a phone is paired to, as the server describes it. */
+/** What the server said to a start: [started] false is a 409, with the event as it is now. */
+data class StartReply(val started: Boolean, val message: String, val event: EventInfo, val currentPhase: Int?)
+
 data class EventInfo(
     val id: Int,
     val name: String,
@@ -195,6 +198,34 @@ class DeviceApi(private val client: OkHttpClient = defaultClient()) {
         }
     }
 
+    /**
+     * Start the event or the next phase (REQ-EVT-06, REQ-TAG-05). Online only: never
+     * queued. A 409 (already started, or the phase moved on) is not an error: the reply
+     * carries the server's message and the event as it is now.
+     */
+    fun start(server: String, token: String, action: String, expectedPhase: Int?): StartReply {
+        val url = server.toHttpUrl().resolve("api/v1/start/")
+            ?: throw ApiException.BadResponse("Bad server address.")
+        val json = JSONObject().put("action", action)
+        if (expectedPhase != null) json.put("expected_phase", expectedPhase)
+        val request = Request.Builder()
+            .url(url)
+            .header("Authorization", "Device $token")
+            .post(json.toString().toRequestBody(JSON))
+            .build()
+        val (response, text) = execute(request)
+        if (response.code != 409 && !response.isSuccessful) throw refused(response, text)
+        return parse {
+            val reply = JSONObject(text)
+            StartReply(
+                started = response.isSuccessful,
+                message = reply.optString("detail"),
+                event = event(reply.getJSONObject("event")),
+                currentPhase = if (reply.isNull("current_phase")) null else reply.getInt("current_phase"),
+            )
+        }
+    }
+
     private fun iso(epochMs: Long): String = Instant.ofEpochMilli(epochMs).toString()
 
     private fun event(json: JSONObject) = EventInfo(
@@ -213,6 +244,17 @@ class DeviceApi(private val client: OkHttpClient = defaultClient()) {
     }
 
     private fun call(request: Request): JSONObject {
+        val (response, text) = execute(request)
+        if (!response.isSuccessful) throw refused(response, text)
+        return try {
+            JSONObject(text)
+        } catch (e: JSONException) {
+            throw ApiException.BadResponse("The server's answer was not understood.")
+        }
+    }
+
+    /** The response (already closed) and its body text. No answer at all is [ApiException.Network]. */
+    private fun execute(request: Request): Pair<Response, String> {
         val response = try {
             client.newCall(request).execute()
         } catch (e: IOException) {
@@ -224,12 +266,7 @@ class DeviceApi(private val client: OkHttpClient = defaultClient()) {
             } catch (e: IOException) {
                 throw ApiException.Network(e)
             }
-            if (!it.isSuccessful) throw refused(it, text)
-            return try {
-                JSONObject(text)
-            } catch (e: JSONException) {
-                throw ApiException.BadResponse("The server's answer was not understood.")
-            }
+            return it to text
         }
     }
 

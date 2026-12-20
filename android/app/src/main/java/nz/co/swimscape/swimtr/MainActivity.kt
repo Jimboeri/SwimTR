@@ -5,6 +5,7 @@ import android.nfc.NfcAdapter
 import android.nfc.Tag
 import android.os.Bundle
 import android.text.format.DateFormat
+import android.view.View
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
@@ -31,6 +32,10 @@ class MainActivity : AppCompatActivity(), NfcAdapter.ReaderCallback {
     private lateinit var recorder: TapRecorder
     private lateinit var syncStatus: SyncStatus
     private lateinit var backlog: ScanBacklog
+    private lateinit var starter: EventStarter
+
+    /** A start is on its way to the server: keep the button disabled until it answers. */
+    private var starting = false
 
     /** The pairing as last loaded, for the NFC thread (event id and phase). */
     @Volatile
@@ -45,6 +50,7 @@ class MainActivity : AppCompatActivity(), NfcAdapter.ReaderCallback {
         recorder = TapRecorder(db.scans())
         syncStatus = syncStatus(this)
         backlog = ScanBacklog(store, db.roster(), db.scans())
+        starter = EventStarter(DeviceApi(), store)
         if (store.load() == null) {
             toPairing(null)
             return
@@ -198,6 +204,7 @@ class MainActivity : AppCompatActivity(), NfcAdapter.ReaderCallback {
                 if (stored == null) return@runOnUiThread toPairing(state.unpairedReason.ifEmpty { null })
                 pairing = stored // fresh phase for new scans
                 showPairing(stored.pairing.label, stored.pairing.event)
+                showStart(StartChoice.forEvent(stored.pairing.event, stored.currentPhase))
                 showConnection(state)
                 binding.rosterCount.text = resources.getQuantityString(R.plurals.roster_count, swimmers, swimmers)
                 showUnsent(waiting)
@@ -213,6 +220,91 @@ class MainActivity : AppCompatActivity(), NfcAdapter.ReaderCallback {
             state.outcome == SyncOutcome.OFFLINE -> getString(R.string.server_offline)
             else -> getString(R.string.server_checking)
         }
+    }
+
+    /** The Start button, when this event can be started from a phone now (REQ-EVT-06). */
+    private fun showStart(choice: StartChoice?) {
+        val button = binding.startButton
+        if (starting) return
+        if (choice == null) {
+            button.visibility = View.GONE
+            return
+        }
+        button.visibility = View.VISIBLE
+        button.isEnabled = true
+        button.text = when (choice) {
+            is StartChoice.Event -> getString(R.string.start_event)
+            is StartChoice.Phase -> getString(R.string.start_phase, choice.next)
+        }
+        button.setOnClickListener { confirmStart(choice) }
+    }
+
+    /** Always ask first, saying what will happen (REQ-TAG-05). */
+    private fun confirmStart(choice: StartChoice) {
+        val (title, message) = when (choice) {
+            is StartChoice.Event -> if (choice.massStart) {
+                getString(R.string.start_mass_title) to getString(R.string.start_mass_message)
+            } else {
+                getString(R.string.start_event_title) to getString(R.string.start_multi_message)
+            }
+            is StartChoice.Phase -> getString(R.string.start_phase_title, choice.next) to
+                getString(R.string.start_phase_message, choice.current, choice.next)
+        }
+        AlertDialog.Builder(this)
+            .setTitle(title)
+            .setMessage(message)
+            .setPositiveButton(R.string.start_confirm) { _, _ -> start(choice) }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    /** Online only, straight away; never queued or retried by itself. */
+    private fun start(choice: StartChoice) {
+        starting = true
+        binding.startButton.isEnabled = false
+        binding.startButton.setText(R.string.start_working)
+        background.execute {
+            val outcome = starter.start(choice)
+            runOnUiThread {
+                starting = false
+                if (isDestroyed || isFinishing) return@runOnUiThread
+                when (outcome) {
+                    is StartOutcome.Started -> {
+                        feedback.ok()
+                        val done = outcome.currentPhase?.takeIf { choice is StartChoice.Phase }
+                            ?.let { getString(R.string.start_done_phase, it) }
+                            ?: getString(R.string.start_done_event)
+                        showResult(done, "", "")
+                    }
+                    is StartOutcome.AlreadyChanged -> showStartProblem(
+                        R.string.start_changed_title,
+                        getString(R.string.start_changed_message, outcome.message),
+                    )
+                    is StartOutcome.NotStarted -> showStartProblem(
+                        R.string.start_failed_title,
+                        getString(R.string.start_failed_message, outcome.message),
+                    )
+                    is StartOutcome.Unpaired -> {
+                        SyncWorker.cancel(this)
+                        background.execute {
+                            backlog.unpair()
+                            runOnUiThread { if (!isDestroyed) toPairing(outcome.message.ifEmpty { null }) }
+                        }
+                        return@runOnUiThread
+                    }
+                }
+                showSync() // the event as the server now has it
+            }
+        }
+    }
+
+    private fun showStartProblem(title: Int, message: String) {
+        feedback.problem()
+        AlertDialog.Builder(this)
+            .setTitle(title)
+            .setMessage(message)
+            .setPositiveButton(android.R.string.ok, null)
+            .show()
     }
 
     /** Unpair, warning first if this event has scans the server hasn't got (P3-09c). */
