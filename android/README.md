@@ -14,7 +14,11 @@ P3-08: the tagging screen: mode banner in colour and words, big Tag in / Tag out
 P3-07b: the roster also holds the group's members who aren't entered; in Tag in their band shows "Not entered yet · tag in adds them".
 P3-09a/b: each tap becomes a scan (`ScanLogic`), saved on the phone by `TapRecorder` before the result is shown.
 P3-10a: `ScanSync` sends the waiting scans (this event's only) when the main screen opens; a scan is marked sent only
-when the server's reply lists it as stored or duplicate. Background sync every minute arrives in P3-10b.
+when the server's reply lists it as stored or duplicate.
+P3-10b: `SyncWorker` (WorkManager) refreshes the roster and sends scans in the background.
+Each run books the next one (`SyncSchedule`): every minute while the event is Open or Running, backing off when the server can't be reached unless Running, and stopping when unpaired.
+Opening the screen syncs straight away; a tap makes sure a sync is booked.
+With the screen off for a long time, Android may run syncs later than booked.
 
 ## Build and test
 

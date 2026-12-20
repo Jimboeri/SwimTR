@@ -254,10 +254,10 @@ The app has four actions, large enough to use with wet hands:
 
 - **REQ-OFF-01** The app downloads the event roster (names, swimmer IDs, every tag UID that identifies each swimmer — **not** emergency contacts) when it pairs, and refreshes it on every sync. The roster also lists the event group's members who aren't entered, with every personal band allocated to them (from any group), so a tag-in with their band works offline (REQ-TAG-07). Lost and retired bands, and anonymised or merged swimmers, are left out.
 - **REQ-OFF-02** Scans are saved on the phone first, then sent to the server. Tagging works with no signal.
-- **REQ-OFF-03** Unsent scans are retried automatically. The app always shows how many scans are waiting to send.
+- **REQ-OFF-03** Unsent scans are retried automatically. The app always shows how many scans are waiting to send. While the event is Open the app backs off when the server can't be reached (1, 2, 4, 8, then every 15 minutes); a sync also runs as soon as the phone gets a network back.
 - **REQ-OFF-04** The server ignores a scan whose UUID it already has (safe to resend).
 - **REQ-OFF-05** The server records its receive time and the device's clock offset at each sync, and stores that offset with each scan it receives (so later syncs never reorder old scans). Status is calculated in device-time order, corrected by the offset.
-- **REQ-OFF-06** The dashboard warns when a device hasn't synced for more than 2 minutes while the event is Running. So that a quiet phone isn't mistaken for a lost one, the app syncs at least once a minute while the event is Running, sending an empty batch if it has no new scans.
+- **REQ-OFF-06** The dashboard warns when a device hasn't synced for more than 2 minutes while the event is Running. So that a quiet phone isn't mistaken for a lost one, the app syncs at least once a minute while the event is Running, sending an empty batch if it has no new scans. Each sync books the next one in the background (decided 2026-12-20); with the screen off for a long time Android may run it late, which the dashboard warning shows.
 
 ## 8. Swimmer status rules
 

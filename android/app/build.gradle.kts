@@ -77,6 +77,9 @@ dependencies {
     // Local database (CLAUDE.md architecture). 2.6.x: Room 2.7 needs compileSdk 35 (P3-05b).
     implementation("androidx.room:room-runtime:2.6.1")
     ksp("androidx.room:room-compiler:2.6.1")
+    // Background sync (CLAUDE.md architecture), chained one-time jobs (P3-10b).
+    // 2.9.x: WorkManager 2.10 needs compileSdk 35 (P3-05b).
+    implementation("androidx.work:work-runtime:2.9.1")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.14.1")
     testImplementation("androidx.test:core:1.6.1")
