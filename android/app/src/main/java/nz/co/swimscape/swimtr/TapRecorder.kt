@@ -10,7 +10,10 @@ import nz.co.swimscape.swimtr.data.ScanDao
 class TapRecorder(private val scans: ScanDao, private val logic: ScanLogic = ScanLogic()) {
 
     fun record(tagUid: String?, mode: TagMode, owner: BandOwner?, eventId: Int, phase: Int?): Tap {
-        val tap = logic.tap(tagUid, mode, owner, eventId, phase)
+        // Checked before this tap is saved, so only an earlier collect counts.
+        val collectedBefore = mode == TagMode.COLLECT && tagUid != null &&
+            runCatching { scans.collectedHere(eventId, tagUid) }.getOrDefault(false)
+        val tap = logic.tap(tagUid, mode, owner, eventId, phase, collectedBefore)
         val scan = tap.scan ?: return tap
         return try {
             scans.add(scan) // false only for a UUID already saved: it is on the phone

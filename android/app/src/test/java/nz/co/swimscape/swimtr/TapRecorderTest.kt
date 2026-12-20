@@ -51,6 +51,20 @@ class TapRecorderTest {
     }
 
     @Test
+    fun req_tag_06_secondCollectOfABand_isAlreadyCollected() {
+        val pool = owner.copy(tagUid = "DEADBEEF", label = "P3", kind = "pool")
+
+        val first = recorder.record("DEADBEEF", TagMode.COLLECT, pool, eventId = 3, phase = null)
+        val second = recorder.record("DEADBEEF", TagMode.COLLECT, null, eventId = 3, phase = null)
+        val otherEvent = recorder.record("DEADBEEF", TagMode.COLLECT, pool, eventId = 4, phase = null)
+
+        assertEquals(TapResult.Kind.COLLECTED, first.result.kind)
+        assertEquals(TapResult.Kind.ALREADY_COLLECTED, second.result.kind)
+        assertEquals(TapResult.Kind.COLLECTED, otherEvent.result.kind)
+        assertEquals(3, db.scans().countUnsent()) // every tap is recorded
+    }
+
+    @Test
     fun unreadableBand_savesNothing() {
         val tap = recorder.record(null, TagMode.TAG_IN, null, eventId = 3, phase = null)
         assertNull(tap.scan)

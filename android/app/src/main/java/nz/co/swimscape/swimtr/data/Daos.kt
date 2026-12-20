@@ -115,6 +115,10 @@ interface ScanDao {
     fun markSent(scanUuids: List<String>): Int
 
     /** Shown on screen at all times (REQ-OFF-03) and sent as `waiting` (REQ-MON-05). */
+    /** This phone has collected the band in this event already (sent or not). REQ-TAG-06. */
+    @Query("SELECT COUNT(*) > 0 FROM pending_scan WHERE event_id = :eventId AND tag_uid = :tagUid AND action = 'collect'")
+    fun collectedHere(eventId: Int, tagUid: String): Boolean
+
     @Query("SELECT COUNT(*) FROM pending_scan WHERE sent = 0")
     fun countUnsent(): Int
 

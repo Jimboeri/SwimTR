@@ -42,7 +42,44 @@ class ScanLogicTest {
         val collect = tap(TagMode.COLLECT, pool)
         assertEquals("collect", collect.scan!!.action)
         assertEquals(Kind.COLLECTED, collect.result.kind)
-        assertEquals("Band collected", collect.result.action)
+        assertEquals("Collected: band P3", collect.result.action)
+    }
+
+    @Test
+    fun req_tag_06_collect_showsTheNameLargeAndTheBandUnderIt() {
+        val t = tap(TagMode.COLLECT, pool)
+        assertEquals("Test Swimmer", t.result.headline)
+        assertEquals("Collected: band P3", t.result.action)
+        assertTrue(t.result.good)
+    }
+
+    @Test
+    fun req_tag_06_collectedAgain_saysSoAndIsStillRecorded() {
+        // Still on the phone's roster (not refreshed yet).
+        val known = logic.tap("DEADBEEF", TagMode.COLLECT, pool, eventId = 3, phase = null, collectedBefore = true)
+        assertEquals(Kind.ALREADY_COLLECTED, known.result.kind)
+        assertEquals("Test Swimmer", known.result.headline)
+        assertEquals("Already collected on this phone", known.result.action)
+        assertEquals("collect", known.scan!!.action)
+        assertTrue(known.result.good)
+
+        // After a refresh the collected band is no longer on the roster.
+        val gone = logic.tap("DEADBEEF", TagMode.COLLECT, null, eventId = 3, phase = null, collectedBefore = true)
+        assertEquals(Kind.ALREADY_COLLECTED, gone.result.kind)
+        assertEquals("Band already collected", gone.result.headline)
+        assertEquals("DEADBEEF", gone.result.detail)
+    }
+
+    @Test
+    fun collectedBefore_onlyMattersInCollectMode() {
+        val t = logic.tap("DEADBEEF", TagMode.TAG_OUT, pool, eventId = 3, phase = null, collectedBefore = true)
+        assertEquals(Kind.TAGGED_OUT, t.result.kind)
+    }
+
+    @Test
+    fun collectedBefore_personalBandIsStillKept() {
+        val t = logic.tap("04A23B1C", TagMode.COLLECT, personal, eventId = 3, phase = null, collectedBefore = true)
+        assertEquals(Kind.PERSONAL_NOT_COLLECTED, t.result.kind)
     }
 
     @Test
