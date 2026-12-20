@@ -3,6 +3,7 @@ package nz.co.swimscape.swimtr
 import android.content.Intent
 import android.os.Bundle
 import android.view.View
+import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.widget.doAfterTextChanged
 import com.google.mlkit.vision.barcode.common.Barcode
@@ -28,8 +29,10 @@ class PairActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge() // bar icons follow light or dark mode
         binding = ActivityPairBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        EdgeToEdge.pad(binding.root)
         store = tokenStore(this)
 
         intent.getStringExtra(EXTRA_MESSAGE)?.let { showError(it) }

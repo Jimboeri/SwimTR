@@ -56,7 +56,8 @@ android/
 
 - Application ID `nz.co.swimscape.swimtr` (decided 2026-12-19).
 - Kotlin, Android Studio default style. Views with view binding, not Compose.
-- minSdk 26, targetSdk 34.
+- minSdk 26, compileSdk and targetSdk 36 (P3-05b). Screens are drawn edge to edge; `EdgeToEdge` keeps content clear of the system bars.
+- The toolchain image uses JDK 21 (Robolectric needs it for SDK 36); the app is compiled for Java 17. Room 2.8 runs on KSP2 (`ksp.useKSP2` in gradle.properties).
 - Keep logic in plain Kotlin classes with no Android types, so it can be unit-tested on the JVM.
 - Tag UIDs: upper-case hex, no separators, 4 to 10 bytes, as on the server (see CLAUDE.md).
   `TagUid` applies the same rules as `backend/registry/tag_uid.py`; use it on every input path.

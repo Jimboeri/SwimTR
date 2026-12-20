@@ -45,7 +45,7 @@ Kotlin plugin's incremental compiler.
 From the repo root, using the Docker toolchain (P3-00):
 
 ```bash
-make android-image                 # once: JDK 17 + Android SDK in an image
+make android-image                 # once: JDK 21 + Android SDK in an image
 make android-build DIR=android-nfc-poc
 adb install -r android-nfc-poc/app/build/outputs/apk/debug/app-debug.apk
 ```
