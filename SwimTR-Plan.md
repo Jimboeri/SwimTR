@@ -21,7 +21,7 @@ Requirements are in [SwimTR-Specification.md](SwimTR-Specification.md); day-to-d
 | 2 | Backend foundation and status engine | **Done** 2026-12-13 — 231 tests passing |
 | 3 | Android tagging app | **Built** 2026-12-20 — exit test passed (P3-12: 20 offline scans arrived once, OnePlus 13); toolchain upgraded (P3-05c) |
 | 4 | Organizer web app | **Built** 2026-12-19 — all P4 cards done (P4-01 to P4-18); two browser checks open (P4-10a, P4-16) |
-| 5 | Rehearsal and deployment (MVP acceptance) | Not started |
+| 5 | Rehearsal and deployment (MVP acceptance) | Not started — cards raised 2026-12-21 |
 | 6 | First live event and review | Not started |
 | 7 | Look and feel, branding | Not started |
 | 8 | Organizer and sysadmin documentation | Not started |
@@ -246,14 +246,20 @@ Working order on Deck: P4-01, 01a, 01c, 01g, 01d, 01e, 01h, 01b, 01f, 02, 02b, 0
 **Cards**
 
 - P5-01 Choose hosting (spec Q5) and record the decision.
-- P5-02 Production compose file: HTTPS, static files, secrets from environment.
-- P5-03 Daily database backup and a tested restore (REQ-NFR-06).
+- P5-02a Production Django settings and web server: DEBUG off, security settings, static files, `check --deploy` clean.
+- P5-02b Production compose file: HTTPS reverse proxy, secrets from environment.
+- P5-02c Deploy to the production host and smoke test.
+- P5-02d Signed release build of the app (release builds need https, REQ-DEV-02).
+- P5-03a Daily database backup, kept off the host (REQ-NFR-06).
+- P5-03b Tested restore from backup (REQ-NFR-06).
+- P5-03c Schedule the daily data purges (REQ-EML-05, REQ-PRV-08).
 - P5-04 Write the swimmer privacy notice (REQ-PRV-06/07): shared register, email use, "only my groups".
 - P5-05 Load test: 300 swimmers, 5 devices of simulated scans (REQ-NFR-03).
 - P5-06 One-page staff guide for the app (REQ-NFR-04).
+- P5-07a Prepare the rehearsal: script per acceptance criterion, fake swimmer CSV, band list.
 - P5-07 Rehearsal event, part 1: setup and single-leg run (acceptance 1–5).
 - P5-08 Rehearsal event, part 2: multi-leg, anomalies, close, summary (acceptance 4, 6–8).
-- P5-09 Fix list from rehearsal → Faults cards.
+- P5-09 Fix list from rehearsal → Faults cards; sign-off.
 
 **Exit criteria**
 
