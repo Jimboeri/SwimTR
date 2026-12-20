@@ -1,6 +1,6 @@
 # SwimTR Plan
 
-Status: Phase 0 paused (hardware away) · Phase 2 done · Phase 3 API done · Phase 4 in progress · Last updated: 2026-12-15
+Status: Phase 0 paused (hardware away) · Phase 2 done · Phase 3 app built, exit test passed · Phase 4 built · Last updated: 2026-12-20
 
 How SwimTR gets from proof of concept to a first live event.
 Requirements are in [SwimTR-Specification.md](SwimTR-Specification.md); day-to-day work is tracked on the Deck board **SwimTR** (id 18).
@@ -19,7 +19,7 @@ Requirements are in [SwimTR-Specification.md](SwimTR-Specification.md); day-to-d
 | 0 | NFC proof of concept | In progress — tags read on a real phone |
 | 1 | Field test and spec sign-off | Not started |
 | 2 | Backend foundation and status engine | **Done** 2026-12-13 — 231 tests passing |
-| 3 | Android tagging app | Device API done (P3-01 to P3-04); app cards on the board from 2026-12-19, needs an Android build toolchain first (P3-00) |
+| 3 | Android tagging app | **Built** 2026-12-20 — exit test passed (P3-12: 20 offline scans arrived once, OnePlus 13); open: P3-09d, P3-05c |
 | 4 | Organizer web app | **Built** 2026-12-19 — all P4 cards done (P4-01 to P4-18); two browser checks open (P4-10a, P4-16) |
 | 5 | Rehearsal and deployment (MVP acceptance) | Not started |
 | 6 | First live event and review | Not started |
@@ -150,6 +150,8 @@ Built ahead of Phases 0–1 while the PoC phone and bands are away (decision 202
 ## Phase 3 — Android tagging app
 
 **Goal:** the production tagging app in `android/`, working offline and syncing to the backend.
+
+**Status: built 2026-12-20.** Exit test passed (P3-12): on a OnePlus 13 (Android 17), 20 scans tagged in airplane mode all arrived exactly once after reconnecting. Tested with one phone; a two-phone check is left for the Phase 5 rehearsal. Still open: P3-09d (scans that can't be sent), P3-05c (toolchain upgrade).
 
 **Cards — backend API** *(can start early — no hardware needed)*
 
