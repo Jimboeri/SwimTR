@@ -1,5 +1,6 @@
 package nz.co.swimscape.swimtr
 
+import nz.co.swimscape.swimtr.data.PendingScan
 import nz.co.swimscape.swimtr.data.RosterDao
 import nz.co.swimscape.swimtr.data.ScanDao
 
@@ -24,9 +25,26 @@ class ScanBacklog(private val store: TokenStore, private val roster: RosterDao, 
         return Backlog(waiting, scans.countUnsent() - waiting)
     }
 
+    /** The scans that can no longer be sent, oldest first (P3-09d). */
+    fun stranded(): List<PendingScan> =
+        scans.unsentNotFor(store.load()?.pairing?.event?.id ?: NO_EVENT)
+
+    /**
+     * Delete [handedOver], the stranded scans staff have shared with the organizer.
+     * Only those: a scan saved since the list was shown is kept. Returns how many.
+     */
+    fun clearStranded(handedOver: List<PendingScan>): Int {
+        if (handedOver.isEmpty()) return 0
+        val stillStranded = stranded().map { it.scanUuid }.toSet()
+        return scans.deleteUnsent(handedOver.map { it.scanUuid }.filter { it in stillStranded })
+    }
+
     /** Forget the pairing and the roster. Scans are kept, sent or not. */
     fun unpair() {
         store.clear()
         roster.clear()
     }
 }
+
+/** Event ids start at 1: this one means "not paired". */
+private const val NO_EVENT = -1
