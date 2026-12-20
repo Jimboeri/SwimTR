@@ -1,6 +1,6 @@
 # SwimTR Plan
 
-Status: Phase 0 paused (hardware away) · Phase 2 done · Phase 3 app built, exit test passed · Phase 4 built · Last updated: 2026-12-20
+Status: Phase 0 paused (hardware away) · Phase 2 done · Phase 3 app built, exit test passed · Phase 4 built · Last updated: 2026-12-21
 
 How SwimTR gets from proof of concept to a first live event.
 Requirements are in [SwimTR-Specification.md](SwimTR-Specification.md); day-to-day work is tracked on the Deck board **SwimTR** (id 18).
@@ -19,7 +19,7 @@ Requirements are in [SwimTR-Specification.md](SwimTR-Specification.md); day-to-d
 | 0 | NFC proof of concept | In progress — tags read on a real phone |
 | 1 | Field test and spec sign-off | Not started |
 | 2 | Backend foundation and status engine | **Done** 2026-12-13 — 231 tests passing |
-| 3 | Android tagging app | **Built** 2026-12-20 — exit test passed (P3-12: 20 offline scans arrived once, OnePlus 13); open: P3-09d, P3-05c |
+| 3 | Android tagging app | **Built** 2026-12-20 — exit test passed (P3-12: 20 offline scans arrived once, OnePlus 13); toolchain upgraded (P3-05c) |
 | 4 | Organizer web app | **Built** 2026-12-19 — all P4 cards done (P4-01 to P4-18); two browser checks open (P4-10a, P4-16) |
 | 5 | Rehearsal and deployment (MVP acceptance) | Not started |
 | 6 | First live event and review | Not started |
@@ -65,6 +65,7 @@ Requirements are in [SwimTR-Specification.md](SwimTR-Specification.md); day-to-d
 | 2026-12-20 | Scans that can no longer be sent are listed on the phone and shared as plain text (band IDs, no names) through the share sheet; the organizer fixes statuses by review. No server path for late scans. Staff may clear them after sharing, asked twice (P3-09d, REQ-OFF-02). |
 | 2026-12-20 | Collecting a band counts as out of the water, like a tag-out, for pool and personal bands; a swimmer already Out is unchanged and not flagged. Replaces "collecting never changes status" (P2-07c, REQ-WRB-06, §8.2). |
 | 2026-12-20 | The app targets and compiles against SDK 36, drawn edge to edge. The Android toolchain image moves to JDK 21 (Robolectric needs it for SDK 36) and Room 2.8 runs on KSP2. Kotlin, KSP and AGP 9 upgrades, compileSdk 37 and OkHttp 5 wait for P3-05c (P3-05b). |
+| 2026-12-21 | The app compiles against and targets SDK 37 (Android 17) with AGP 9.5's built-in Kotlin (Kotlin 2.5, KSP 2.3, Gradle 9.9), core-ktx 1.20 and OkHttp 5. Tests keep the `okhttp3.mockwebserver` API rather than moving to mockwebserver3 (P3-05c). |
 | 2026-12-20 | The phone syncs in the background with chained WorkManager jobs: each sync books the next one a minute later (Android won't repeat a job more often than every 15 minutes). No foreground service or notification; with the screen off for a long time Android may delay syncs, and the dashboard's quiet-phone warning shows it (P3-10b, REQ-OFF-03/06). |
 | 2026-12-20 | A scan's phase is worked out on the server from its corrected device time; the phase number the phone sends is ignored, so a phone offline when a phase starts can't file scans under the old phase (card 894, REQ-TAG-03). |
 | 2026-12-17 | Event QR codes are made server-side with **segno** (pure Python, no dependencies, SVG output). The QR holds `swimtr://pair?v=1&server=…&event=…&secret=…`, so the app can later open from the phone camera (REQ-DEV-02, P4-08). |
@@ -152,7 +153,7 @@ Built ahead of Phases 0–1 while the PoC phone and bands are away (decision 202
 
 **Goal:** the production tagging app in `android/`, working offline and syncing to the backend.
 
-**Status: built 2026-12-20.** Exit test passed (P3-12): on a OnePlus 13 (Android 17), 20 scans tagged in airplane mode all arrived exactly once after reconnecting. Tested with one phone; a two-phone check is left for the Phase 5 rehearsal. Still open: P3-09d (scans that can't be sent), P3-05c (toolchain upgrade).
+**Status: built 2026-12-20.** Exit test passed (P3-12): on a OnePlus 13 (Android 17), 20 scans tagged in airplane mode all arrived exactly once after reconnecting. Tested with one phone; a two-phone check is left for the Phase 5 rehearsal. Scans that can't be sent are handed over (P3-09d) and the toolchain is current (P3-05c).
 
 **Cards — backend API** *(can start early — no hardware needed)*
 
