@@ -25,6 +25,22 @@
         <item quantity="one">%d scan waiting to send</item>
         <item quantity="other">%d scans waiting to send</item>
     </plurals>
+    <string name="start_event">Start event</string>
+    <string name="start_phase">Start phase %1$d</string>
+    <string name="start_confirm">Start</string>
+    <string name="start_mass_title">Start the swim?</string>
+    <string name="start_mass_message">Every swimmer entered is shown as in the water from now. This can\'t be undone.</string>
+    <string name="start_event_title">Start the event?</string>
+    <string name="start_multi_message">Phase 1 starts now. This can\'t be undone.</string>
+    <string name="start_phase_title">Start phase %1$d?</string>
+    <string name="start_phase_message">Ending phase %1$d, starting phase %2$d. This can\'t be undone.</string>
+    <string name="start_working">Starting…</string>
+    <string name="start_done_event">Event started</string>
+    <string name="start_done_phase">Started phase %1$d</string>
+    <string name="start_changed_title">Already changed</string>
+    <string name="start_changed_message">%1$s\n\nNothing more was started. This phone now shows the event as it is.</string>
+    <string name="start_failed_title">Not started</string>
+    <string name="start_failed_message">%1$s\n\nNothing was started. Try again when the phone has a signal.</string>
     <string name="unpair">Unpair</string>
     <string name="unpair_title">Unpair this phone?</string>
     <plurals name="unsent_stranded">
