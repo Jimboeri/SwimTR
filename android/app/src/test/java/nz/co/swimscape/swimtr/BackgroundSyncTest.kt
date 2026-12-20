@@ -2,7 +2,9 @@ package nz.co.swimscape.swimtr
 
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
+import androidx.work.WorkInfo
 import nz.co.swimscape.swimtr.data.PendingScan
 import nz.co.swimscape.swimtr.data.SwimDatabase
 import okhttp3.mockwebserver.MockResponse
@@ -135,6 +137,51 @@ class BackgroundSyncTest {
         statusStore.replaceAll(mapOf("outcome" to "SOMETHING_ELSE", "last_ok_ms" to "x"))
 
         assertEquals(SyncState(null, null, ""), status.load())
+    }
+
+    @Test
+    fun req_off_03_sendSoon_sendsScansWithoutARosterCall() {
+        db.scans().add(PendingScan("a", 3, "04A23B1C", "in", now - 2_000, null))
+        web.enqueue(uploaded("a"))
+
+        assertEquals(SyncResult.Done(sent = 1, waiting = 0), sync().sendSoon())
+
+        assertEquals("/api/v1/scans/", web.takeRequest().path)
+        assertEquals(1, web.requestCount)
+        assertEquals(0, db.scans().countUnsent())
+        assertEquals(SyncState(SyncOutcome.SYNCED, now, ""), status.load())
+    }
+
+    @Test
+    fun sendSoon_offline_leavesTheStatusToTheMinuteSync() {
+        status.record(SyncOutcome.SYNCED, now - 60_000)
+        db.scans().add(PendingScan("a", 3, "04A23B1C", "in", now - 2_000, null))
+        web.enqueue(MockResponse().setResponseCode(502))
+
+        assertEquals(SyncResult.Offline, sync().sendSoon())
+
+        assertEquals(1, db.scans().countUnsent())
+        assertEquals(SyncState(SyncOutcome.SYNCED, now - 60_000, ""), status.load())
+    }
+
+    @Test
+    fun req_off_03_soonPolicy_oneWaitingSyncServesABurstOfTaps() {
+        assertEquals(ExistingWorkPolicy.APPEND_OR_REPLACE, SyncWorker.soonPolicy(emptyList()))
+        assertNull(SyncWorker.soonPolicy(listOf(WorkInfo.State.ENQUEUED)))
+        // Uploading now: book one to run after it, unless one is already waiting behind it.
+        assertEquals(ExistingWorkPolicy.APPEND_OR_REPLACE, SyncWorker.soonPolicy(listOf(WorkInfo.State.RUNNING)))
+        assertNull(SyncWorker.soonPolicy(listOf(WorkInfo.State.RUNNING, WorkInfo.State.BLOCKED)))
+        assertEquals(ExistingWorkPolicy.APPEND_OR_REPLACE, SyncWorker.soonPolicy(listOf(WorkInfo.State.SUCCEEDED)))
+    }
+
+    @Test
+    fun soonRequest_isAOneShotAFewSecondsLater() {
+        val request = SyncWorker.request(SyncWorker.SOON_SECONDS, 0, oneShot = true)
+
+        assertEquals(5_000L, request.workSpec.initialDelay)
+        assertEquals(true, request.workSpec.input.getBoolean("one_shot", false))
+        assertEquals(NetworkType.CONNECTED, request.workSpec.constraints.requiredNetworkType)
+        assertEquals(false, SyncWorker.request(60, 0).workSpec.input.getBoolean("one_shot", true))
     }
 
     @Test
