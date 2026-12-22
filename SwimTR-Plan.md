@@ -247,6 +247,7 @@ Working order on Deck: P4-01, 01a, 01c, 01g, 01d, 01e, 01h, 01b, 01f, 02, 02b, 0
 
 **Cards**
 
+- P5-00 Move the backend to Python 3.14, the newest Python that Django 5.2 LTS supports.
 - P5-01 Choose hosting (spec Q5) and record the decision.
 - P5-02a Production Django settings and web server: DEBUG off, security settings, static files, `check --deploy` clean.
 - P5-02b Production compose file: HTTPS reverse proxy, secrets from environment.
