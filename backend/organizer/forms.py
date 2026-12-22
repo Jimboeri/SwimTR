@@ -246,7 +246,7 @@ class BandForm(forms.ModelForm):
         labels = {"tag_uid": "Tag UID", "label": "Label printed on the band"}
         help_texts = {
             "tag_uid": "Tap the band on the reader, or type the UID, e.g. 04:A2:3B:1C:5D:6E:80.",
-            "kind": "Personal: kept by one swimmer. Pool: handed out at events and collected.",
+            "kind": "Personal: kept by one swimmer. Loan: handed out at events and collected.",
         }
         widgets = {
             "tag_uid": forms.TextInput(attrs={"autofocus": True, "autocomplete": "off"}),
@@ -274,7 +274,7 @@ class BandForm(forms.ModelForm):
 
     def clean_label(self):
         label = self.cleaned_data["label"].strip()
-        # Unique within the group so a pool band can be handed out by label (P4-06a).
+        # Unique within the group so a loan band can be handed out by label (P4-06a).
         if Wristband.objects.filter(issuing_group=self.group, label__iexact=label).exists():
             raise forms.ValidationError(f"Your group already has a band labelled {label}.")
         return label

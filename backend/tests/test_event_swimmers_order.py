@@ -1,5 +1,5 @@
 """Event Swimmers page order (P4-09a): not confirmed safe first (§8.3, REQ-REV-03),
-then those needing a pool band, then those with their own band (REQ-REG-06).
+then those needing a loan band, then those with their own band (REQ-REG-06).
 All personal data is obviously fake."""
 
 import datetime

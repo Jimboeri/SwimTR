@@ -31,7 +31,7 @@ def _is_empty(entry: EventEntry) -> bool:
     """An entry nothing has happened to yet, in an event not started: safe to remove."""
     return (
         entry.event.state in (Event.State.DRAFT, Event.State.OPEN)
-        and entry.pool_band_id is None
+        and entry.loan_band_id is None
         and not entry.tag_events.exists()
         and not entry.reviews.exists()
         and not entry.active_changes.exists()

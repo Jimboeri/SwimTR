@@ -88,7 +88,7 @@ erDiagram
     Event ||--o{ Phase : "has (multi-leg)"
     Event ||--o{ EventEntry : registers
     Swimmer ||--o{ EventEntry : "entered in"
-    Wristband |o--o{ EventEntry : "pool band handed out for"
+    Wristband |o--o{ EventEntry : "loan band handed out for"
     Event ||--o{ Device : "paired"
     Device ||--o{ TagEvent : records
     Device |o--o{ EventEntry : "added at the waterside"
@@ -106,7 +106,7 @@ erDiagram
 How a band identifies a swimmer at an event (§5.3):
 
 - **Personal band:** allocated to one swimmer (Wristband → Swimmer). It identifies them at every event they are entered in, with no per-event step (REQ-REG-06).
-- **Pool band:** handed out for one event, on that swimmer's entry (EventEntry → Wristband), until it is collected (REQ-WRB-03, REQ-REG-05).
+- **Loan band:** handed out for one event, on that swimmer's entry (EventEntry → Wristband), until it is collected (REQ-WRB-03, REQ-REG-05).
 
 When a tag is scanned, SwimTR looks up both and resolves the tag UID to one entry; the TagEvent keeps the raw tag UID and that entry (REQ-REG-07).
 
@@ -116,16 +116,16 @@ When a tag is scanned, SwimTR looks up both and resolves the tag UID to one entr
 | Organizer | user account, groups (many-to-many) | A group has one or more organizers (REQ-ROL-01) |
 | Swimmer | SwimTR swimmer ID, name, email, emergency contact name + phone, birth month/year (optional), "only my groups" flag (REQ-REG-17), personal bands (none, one or several — REQ-WRB-10), anonymised at / by (REQ-PRV-04), merged into (REQ-REG-15: a merged duplicate stays as a stub with its details cleared) | **One shared record per person across all groups** (§5.1). Full date of birth is **not** collected |
 | GroupMembership | swimmer, group, group notes (optional), date added | Links a swimmer to each group they swim with. Notes are visible only to that group |
-| Wristband | issuing group, tag UID (unique), label printed on band (unique in the group), kind (personal / pool), allocated swimmer (personal only), status (REQ-WRB-08) | §5.3. A personal band is allocated to a swimmer here; a pool band is never allocated to a swimmer, only handed out on an EventEntry |
+| Wristband | issuing group, tag UID (unique), label printed on band (unique in the group), kind (personal / loan), allocated swimmer (personal only), status (REQ-WRB-08) | §5.3. A personal band is allocated to a swimmer here; a loan band is never allocated to a swimmer, only handed out on an EventEntry |
 | Event | name, date, location, mode (single-leg tag-in required / single-leg mass start / multi-leg), state, created by, closed by, close acknowledgement reasons (not confirmed safe; phones not synced) | One QR code per event; reasons REQ-EVT-09/10 |
 | Phase | number, start time, end time | Multi-leg only. Lightweight: no per-leg live tracking |
-| EventEntry | event, swimmer, pool band handed out (if any), band collected (time, by whom — pool bands), band marked lost (time), active flag, current status, needs-review flag, in the water since (time), added by (organizer), added by device (REQ-TAG-07) | The swimmer *in this event*. An uncollected pool band is on one entry only, across all events (REQ-WRB-04, enforced in the database). Collecting the band or marking it lost ends the hand-out. Status, needs-review flag and in-the-water-since are a cache of the status engine; the TagEvents and Reviews are the truth. An entry made by a tag-in at the waterside has *added by device* set and no organizer (REQ-TAG-07) |
+| EventEntry | event, swimmer, loan band handed out (if any), band collected (time, by whom — loan bands), band marked lost (time), active flag, current status, needs-review flag, in the water since (time), added by (organizer), added by device (REQ-TAG-07) | The swimmer *in this event*. An uncollected loan band is on one entry only, across all events (REQ-WRB-04, enforced in the database). Collecting the band or marking it lost ends the hand-out. Status, needs-review flag and in-the-water-since are a cache of the status engine; the TagEvents and Reviews are the truth. An entry made by a tag-in at the waterside has *added by device* set and no organizer (REQ-TAG-07) |
 | EntryActiveChange | entry, active (yes / did not start), previous status, reason, changed by, time | Append-only (also enforced in the database), REQ-REG-08 |
 | NotSafeAtClose | entry, status and needs-review at close, time | Snapshot of each swimmer acknowledged as not confirmed safe when the event closed; post-close reviews don't change it. Append-only (also enforced in the database), REQ-EVT-09, REQ-RPT-01 |
 | Device | event, device label, token (stored hashed), last sync time, clock offset, unsent scans the phone last reported, revoked (time, by whom) | One per paired phone per event |
 | TagEvent | scan UUID, device, tag UID, resolved entry (nullable), action (in / out / collect), device time, server time, phase, outcome | Append-only (also enforced in the database). *Outcome* is how the tag resolved on arrival: matched, unknown band, or lost/retired band. Whether a scan was a duplicate or an anomaly depends on the order of all scans, so the status engine calculates it (§8) — it is not stored |
 | SwimmerChange | swimmer, field, old value, new value, changed by, time | Append-only history of shared details (REQ-REG-14). The one permitted change: anonymising blanks the old and new values (REQ-PRV-04) |
-| BandChange | band, change (added / allocated / taken back / kind / status / handed out / hand-out undone / collected), old and new swimmer, old and new value, changed by, time | Append-only (also enforced in the database), REQ-WRB-12. For a pool band the swimmer is who it was handed to |
+| BandChange | band, change (added / allocated / taken back / kind / status / handed out / hand-out undone / collected), old and new swimmer, old and new value, changed by, time | Append-only (also enforced in the database), REQ-WRB-12. For a loan band the swimmer is who it was handed to |
 | OrganizerInvite | group, one-time token (stored hashed), email (optional), created by, expires, accepted by / at, cancelled by / at | REQ-ROL-05/06 |
 | OrganizerRemoval | group, user, removed by, time | Someone stopped being an organizer (REQ-ROL-07) |
 | AccessRequest | name, email, phone (optional), group name and kind, message, status | Someone asking to become an organizer (REQ-ROL-10); not linked to a group until approved |
@@ -160,7 +160,7 @@ A swimmer joins a group (gets a GroupMembership) the first time one of that grou
   For each possible match the organizer chooses: use the existing swimmer, create a new one, or skip; a match with the same name and email is pre-selected.
   Saving is all or nothing.
 - **REQ-REG-03** An organizer can copy swimmers from a previous event into a new one. Nothing is copied without an explicit organizer action.
-- **REQ-REG-04** On-site registration (new swimmer + wristband assignment) takes no more than one screen and can be done on a tablet in under a minute. Possible matches (REQ-REG-13) appear on the same screen, the pool band is optional (the swimmer may have their own), and the registration is all or nothing: if the band is refused, nothing is saved and the form keeps what was typed.
+- **REQ-REG-04** On-site registration (new swimmer + wristband assignment) takes no more than one screen and can be done on a tablet in under a minute. Possible matches (REQ-REG-13) appear on the same screen, the loan band is optional (the swimmer may have their own), and the registration is all or nothing: if the band is refused, nothing is saved and the form keeps what was typed.
 - **REQ-REG-08** An organizer can mark an entry inactive (did not start). Inactive entries are excluded from counts and from a mass start — but an inactive entry that is not confirmed safe (e.g. tagged in anyway) is still counted and listed, so it never drops out of *not confirmed safe* (§8.3). Each change to inactive or back is recorded with who made it and when; marking an entry that is *In the water* as inactive needs a written reason. These records are never edited or deleted.
 - **REQ-REG-09** Registration changes are allowed while the event is running (late arrivals); the device roster updates at the next sync. The list of entered swimmers on the event's Swimmers page refreshes itself every 10 seconds until the event closes, so organizers see each other's additions; it waits while an organizer is handing out a band in it.
 
@@ -171,23 +171,23 @@ Every wristband is owned by a group and is one of two kinds. A group can have bo
 | Kind | Who holds it | Assigned | After the swim |
 |---|---|---|---|
 | **Personal** | The swimmer keeps it | Once, to one swimmer; works at **every** group's events | Swimmer takes it home |
-| **Pool** | The organizer keeps a stock | Handed out on the day, for one event | Collected back into the pool |
+| **Loan** | The organizer keeps a stock | Handed out on the day, for one event | Collected back into the organizer's stock |
 
-- **REQ-WRB-01** An organizer can register a band (scan it or type its tag UID, plus the label printed on it) as personal or pool, and change its kind later. A label is unique within the issuing group (ignoring case), so a band can be found by its label.
+- **REQ-WRB-01** An organizer can register a band (scan it or type its tag UID, plus the label printed on it) as personal or loan, and change its kind later. A label is unique within the issuing group (ignoring case), so a band can be found by its label.
 - **REQ-WRB-02** A personal band is allocated to one swimmer. It stays allocated between events and works at the events of **any** group (REQ-REG-06).
 - **REQ-WRB-10** A swimmer can have any number of personal bands, issued by one or more groups. When a new one is issued, SwimTR lists the swimmer's existing bands (label and issuing group) so the organizer can mark an old one lost if it is a replacement, but it never blocks issuing another.
 - **REQ-WRB-11** A band always stays associated with the group that issued it, wherever it is used. Organizers of other groups the swimmer belongs to see the band's label and issuing group.
 - **REQ-WRB-12** Only the issuing group's organizers can reallocate a personal band, change its kind or retire it. Organizers of any group the swimmer belongs to can mark it lost (e.g. lost at their event). Every change to a band (added, allocated, taken back, kind, status, handed out, hand-out undone, collected) is recorded with who made it and when, and is never edited or deleted.
-- **REQ-WRB-03** A pool band is assigned to a swimmer for one event only. The assignment ends when the band is collected or the event closes.
-- **REQ-WRB-04** A pool band handed out but not yet collected can't be assigned in another event.
+- **REQ-WRB-03** A loan band is assigned to a swimmer for one event only. The assignment ends when the band is collected or the event closes.
+- **REQ-WRB-04** A loan band handed out but not yet collected can't be assigned in another event.
 - **REQ-WRB-05** Bands collected after the swim are recorded by scanning them in the app's **Collect bands** mode (§7.2) or by ticking them off on the dashboard. A collected band goes back to *available*.
-- **REQ-WRB-06** A band is only collected once the swimmer is out of the water, so a collect scan counts as a tag-out (§8.2), for pool and personal bands alike (decided 2026-12-20, P2-07c). A swimmer already *Out* is not changed or flagged: tagging out at the exit and handing the band back later is the normal flow.
-- **REQ-WRB-07** The dashboard and event summary list pool bands not yet collected, with the swimmer they were given to. The organizer can later mark each one collected or lost, also after the event has closed. Ticking a band off as collected is allowed only once the swimmer is confirmed safe (§8.3): unlike a collect scan, ticking a box is no proof the swimmer is out (REQ-WRB-06), so it never changes status. Marking a band lost ends its hand-out; if it turns up, the issuing group marks it available again.
-- **REQ-WRB-08** Band status is one of: *available*, *allocated* (personal), *handed out* (pool, in an event), *lost*, *retired*. A scan of a lost or retired band is treated as an unknown band (REQ-TAG-04) and shows its status to the organizer.
-- **REQ-WRB-13** The uncollected pool band list (REQ-WRB-07) shows each swimmer's email, with a link that opens a pre-filled message in the organizer's own email app and a way to copy all the addresses. SwimTR does not send email itself in the MVP (Q9).
-- **REQ-WRB-09** At close, uncollected pool bands are shown as a warning but don't block closing (they are an asset issue, not a safety issue).
-- **REQ-REG-05** A pool band is assigned to a swimmer for an event by choosing it from a list of the group's available pool bands, or by scanning it or typing its label or tag UID. Bands must be registered to the group first (REQ-WRB-01). A tag UID can identify only one entry per event, and an entry holds at most one uncollected pool band. Handing out a pool band on the day is one scan on the registration screen. Only the event group's available pool bands can be handed out. A hand-out made by mistake can be undone until the band is first scanned in the event; after that the band must be collected (REQ-REG-07).
-- **REQ-REG-06** **All** of a swimmer's personal bands (that aren't lost or retired) identify them in any event they are entered in, whichever group runs it — no per-event assignment is needed. At an event of a group they belong to, a tag-in also enters them if they weren't entered (REQ-TAG-07). A tap with any of them counts as that swimmer. The band stays owned by the group that issued it. A swimmer with a personal band needs no pool band; one can still be handed out if they forgot their own, and then both work. The event's swimmer list shows anyone not confirmed safe first (in the water, then needing review), so they can be checked and marked out by hand; then swimmers who need a pool band; then those with their own band.
+- **REQ-WRB-06** A band is only collected once the swimmer is out of the water, so a collect scan counts as a tag-out (§8.2), for loan and personal bands alike (decided 2026-12-20, P2-07c). A swimmer already *Out* is not changed or flagged: tagging out at the exit and handing the band back later is the normal flow.
+- **REQ-WRB-07** The dashboard and event summary list loan bands not yet collected, with the swimmer they were given to. The organizer can later mark each one collected or lost, also after the event has closed. Ticking a band off as collected is allowed only once the swimmer is confirmed safe (§8.3): unlike a collect scan, ticking a box is no proof the swimmer is out (REQ-WRB-06), so it never changes status. Marking a band lost ends its hand-out; if it turns up, the issuing group marks it available again.
+- **REQ-WRB-08** Band status is one of: *available*, *allocated* (personal), *handed out* (loan, in an event), *lost*, *retired*. A scan of a lost or retired band is treated as an unknown band (REQ-TAG-04) and shows its status to the organizer.
+- **REQ-WRB-13** The uncollected loan band list (REQ-WRB-07) shows each swimmer's email, with a link that opens a pre-filled message in the organizer's own email app and a way to copy all the addresses. SwimTR does not send email itself in the MVP (Q9).
+- **REQ-WRB-09** At close, uncollected loan bands are shown as a warning but don't block closing (they are an asset issue, not a safety issue).
+- **REQ-REG-05** A loan band is assigned to a swimmer for an event by choosing it from a list of the group's available loan bands, or by scanning it or typing its label or tag UID. Bands must be registered to the group first (REQ-WRB-01). A tag UID can identify only one entry per event, and an entry holds at most one uncollected loan band. Handing out a loan band on the day is one scan on the registration screen. Only the event group's available loan bands can be handed out. A hand-out made by mistake can be undone until the band is first scanned in the event; after that the band must be collected (REQ-REG-07).
+- **REQ-REG-06** **All** of a swimmer's personal bands (that aren't lost or retired) identify them in any event they are entered in, whichever group runs it — no per-event assignment is needed. At an event of a group they belong to, a tag-in also enters them if they weren't entered (REQ-TAG-07). A tap with any of them counts as that swimmer. The band stays owned by the group that issued it. A swimmer with a personal band needs no loan band; one can still be handed out if they forgot their own, and then both work. The event's swimmer list shows anyone not confirmed safe first (in the water, then needing review), so they can be checked and marked out by hand; then swimmers who need a loan band; then those with their own band.
 - **REQ-REG-07** Reassigning a band never changes historical TagEvents: each TagEvent stores both the raw tag UID and the entry it resolved to at scan time.
 
 ## 6. Event modes and lifecycle
@@ -240,7 +240,7 @@ The app has four actions, large enough to use with wet hands:
 1. **Start event / Start phase**
 2. **Tag-in mode**
 3. **Tag-out mode**
-4. **Collect bands mode** — for pool bands handed back after the swim
+4. **Collect bands mode** — for loan bands handed back after the swim
 
 - **REQ-TAG-01** The current mode is always shown clearly (colour + text) so staff can't confuse tag-in, tag-out and collect. Changing mode needs a long press on the mode button, so it can't happen by accident. The mode is remembered when the app is reopened.
 - **REQ-TAG-06** In Collect bands mode a scan records the band as returned (REQ-WRB-05) and counts the swimmer as out of the water (REQ-WRB-06). It shows the swimmer's name large with "Collected: band 23 · out of the water" under it. A band this phone has already collected in the event shows "Already collected on this phone" (the repeat is still recorded; the server ignores it). A personal band shows "Personal band: they keep it · out of the water". It is stored as a TagEvent with action *collect* and synced like any other scan. Collect mode is available while the event is Open or Running; after close, bands are collected on the dashboard.
@@ -318,7 +318,7 @@ This is the number the dashboard leads with and the number checked at close.
 
 ## 10. Live dashboard
 
-- **REQ-MON-01** The dashboard leads with **Not confirmed safe: N**, large and colour-coded (red when N is above 0, green when everyone entered is confirmed safe), then: registered, in the water, out, waiting to start, flagged (needs review), unknown-band scans, and pool bands not collected (REQ-WRB-07).
+- **REQ-MON-01** The dashboard leads with **Not confirmed safe: N**, large and colour-coded (red when N is above 0, green when everyone entered is confirmed safe), then: registered, in the water, out, waiting to start, flagged (needs review), unknown-band scans, and loan bands not collected (REQ-WRB-07).
 - **REQ-MON-02** It lists not-confirmed-safe swimmers first, with name, swimmer ID, wristband label, time in the water, and emergency contact (organizer only). Those in the water come before those only flagged. Everyone else follows, without emergency contacts. Time in the water counts from the tag-in, the mass start or the review that put them in the water, whichever came last.
 - **REQ-MON-03** The dashboard refreshes at least every 10 seconds without a manual reload. If a refresh fails, it says plainly that the figures are out of date and from when.
 - **REQ-MON-04** For multi-leg events it shows the current phase and who has not tagged in for it.
@@ -329,7 +329,7 @@ This is the number the dashboard leads with and the number checked at close.
 
 - **REQ-TIM-01** Each in-water interval (tag-in → tag-out, or event/phase start → tag-out in mass start mode) has a start and end time. Intervals are worked out from the stored scans and reviews by the status engine whenever they are needed, not kept in a separate table, so they always agree with the swimmer's status. A repeated tag-in keeps the first start; a tag-out without a tag-in adds no time. An interval ended by a review ends when the organizer made the review.
 - **REQ-TIM-02** Total time in the water per swimmer, and per phase for multi-leg events, is calculated from the finished intervals; an interval counts for the phase it started in. A total that includes a time set by a review is marked approximate, and a swimmer still in the water is shown as such rather than given a total. It is shown on the summary; prominent display during the event is not required.
-- **REQ-RPT-01** The event summary contains: event name, date, site, group, the organizers who ran it (created, started, closed); total registered; tagged in; tagged out; not confirmed safe at close (with the acknowledgement reason, if any); anomalies and their resolutions; unknown-band scans; pool bands not collected (REQ-WRB-07); per-swimmer times; per-phase breakdown for multi-leg events.
+- **REQ-RPT-01** The event summary contains: event name, date, site, group, the organizers who ran it (created, started, closed); total registered; tagged in; tagged out; not confirmed safe at close (with the acknowledgement reason, if any); anomalies and their resolutions; unknown-band scans; loan bands not collected (REQ-WRB-07); per-swimmer times; per-phase breakdown for multi-leg events.
 - **REQ-RPT-02** The summary can be viewed in the browser, printed, and exported as CSV. The CSV has one row per swimmer (bands, status, tagged in/out, first in and last out, total and per-phase minutes, approximate, not confirmed safe at close) and no email, emergency contact or birth details (REQ-PRV-02). Text that a spreadsheet could run as a formula is escaped.
 - **REQ-RPT-03** Past events and their summaries can be browsed by group and date: each group has a Past events page listing its closed events, newest first, filtered by year, with the number of swimmers, how many were not confirmed safe at close, and links to the summary and CSV. The group page shows events not yet closed and the five most recent closed ones.
 
@@ -355,7 +355,7 @@ SwimTR holds personal information (names, emails, emergency contacts, birth mont
   Anonymised swimmers no longer appear in search, the match check, group swimmer lists or lists to enter in an event, and their details can't be edited.
   It is done from Django admin, after a confirmation page, and can't be undone. Reasons that organizers typed in event records are not changed.
 - **REQ-PRV-06** The privacy notice tells swimmers that their name, email and emergency contact are held in a register shared by the groups that use SwimTR, what the email is used for (REQ-PRV-07), and that they can ask to be hidden from other groups (REQ-REG-17).
-- **REQ-PRV-07** A swimmer's email is used only to contact them about events they took part in, such as returning a pool band. It is not used for marketing.
+- **REQ-PRV-07** A swimmer's email is used only to contact them about events they took part in, such as returning a loan band. It is not used for marketing.
 - **REQ-PRV-08** Access requests (REQ-ROL-10) hold personal details of people who aren't organizers yet. They are kept while open and deleted 90 days after being approved or declined.
 - **REQ-PRV-05** Personal details are not written to application logs.
 
@@ -375,13 +375,13 @@ The MVP is accepted when, in a rehearsal event with real wristbands and at least
 1. A super user creates a group and assigns two organizers; both can see and run the group's event at the same time.
 2. The organizer imports swimmers by CSV, adds one on-site, and assigns wristbands.
    An organizer of a second group finds one of those swimmers by search, adds them to their own event, and no duplicate record is created.
-   The event uses both personal bands and pool bands handed out on the day.
+   The event uses both personal bands and loan bands handed out on the day.
 3. Two phones pair by QR code.
 4. A single-leg mass start event and a two-phase multi-leg event both run end to end.
 5. Tagging continues with a phone in airplane mode, and scans appear on the dashboard after reconnecting.
 6. Each anomaly in §8.2 is produced on purpose and appears flagged on the dashboard.
 7. Close is blocked by a swimmer still in the water, and succeeds after review.
-   Pool bands are collected in Collect bands mode; one deliberately uncollected band is listed at close and on the summary.
+   Loan bands are collected in Collect bands mode; one deliberately uncollected band is listed at close and on the summary.
 8. The summary is correct and exports to CSV.
 
 ## 16. Open questions

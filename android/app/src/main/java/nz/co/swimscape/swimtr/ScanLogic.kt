@@ -124,7 +124,7 @@ class ScanLogic(
             TagMode.TAG_IN -> if (who.entered) TapResult.Kind.TAGGED_IN else TapResult.Kind.TAGGED_IN_ADDED
             TagMode.TAG_OUT -> TapResult.Kind.TAGGED_OUT
             TagMode.COLLECT ->
-                if (who.kind == "pool") TapResult.Kind.COLLECTED else TapResult.Kind.PERSONAL_NOT_COLLECTED
+                if (who.kind == "loan") TapResult.Kind.COLLECTED else TapResult.Kind.PERSONAL_NOT_COLLECTED
         }
         return Tap(
             scan,

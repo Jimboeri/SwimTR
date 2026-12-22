@@ -41,14 +41,14 @@ class SwimDatabaseTest {
             listOf(ada, bob),
             listOf(
                 RosterBand("04A23B1C", 1, "17", "personal"),
-                RosterBand("DEADBEEF", 1, "P3", "pool"),
+                RosterBand("DEADBEEF", 1, "P3", "loan"),
                 RosterBand("CAFEF00D", 2, "18", "personal"),
             ),
         )
         val owner = roster.findByTagUid("DEADBEEF")!!
         assertEquals(1, owner.entryId)
         assertEquals("Test Swimmer-A", owner.name)
-        assertEquals("pool", owner.kind)
+        assertEquals("loan", owner.kind)
         assertFalse(roster.findByTagUid("CAFEF00D")!!.active)
     }
 

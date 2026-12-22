@@ -36,7 +36,7 @@ class RosterSyncTest {
            {"entry_id": 1, "swimmer_id": 11, "first_name": "Test", "last_name": "Swimmer-A",
             "active": true,
             "bands": [{"tag_uid": "04A23B1C", "label": "17", "kind": "personal"},
-                      {"tag_uid": "DEADBEEF", "label": "P3", "kind": "pool"}]},
+                      {"tag_uid": "DEADBEEF", "label": "P3", "kind": "loan"}]},
            {"entry_id": 2, "swimmer_id": 12, "first_name": "Test", "last_name": "Swimmer-B",
             "active": false, "bands": []}
          ],

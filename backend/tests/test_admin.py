@@ -239,7 +239,7 @@ def test_entry_status_is_recalculated_on_save(client, running):
         {
             "event": event.pk,
             "swimmer": entry.swimmer.pk,
-            "pool_band": "",
+            "loan_band": "",
             "band_collected_at_0": "",
             "band_collected_at_1": "",
             "band_collected_by": "",
@@ -256,7 +256,7 @@ def test_entry_status_is_recalculated_on_save(client, running):
 def test_wristband_form_reports_bad_tag_uid(client, group_a):
     response = client.post(
         url(Wristband, "add"),
-        {"issuing_group": group_a.pk, "tag_uid": "not-hex", "kind": "pool", "status": "available"},
+        {"issuing_group": group_a.pk, "tag_uid": "not-hex", "kind": "loan", "status": "available"},
     )
     assert response.status_code == 200
     assert b"hexadecimal" in response.content

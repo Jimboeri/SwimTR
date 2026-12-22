@@ -19,7 +19,7 @@ Once you have logged in:
 
 1. Add your swimmers. The register is shared between groups, so search before you add:
    a swimmer who swims with another group may already be there.
-2. Give each swimmer a wristband, or use pool bands handed out on the day.
+2. Give each swimmer a wristband, or use loan bands handed out on the day.
 3. Create an event, pair the staff phones to it, and open it on the day.
 4. During the event, watch the dashboard and review anything it flags.
 5. Close the event once everyone is confirmed safe.

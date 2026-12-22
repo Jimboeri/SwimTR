@@ -1,6 +1,6 @@
 # SwimTR Plan
 
-Status: Phase 0 paused (hardware away) · Phase 2 done · Phase 3 app built, exit test passed · Phase 4 built · Last updated: 2026-12-21
+Status: Phase 0 paused (hardware away) · Phase 2 done · Phase 3 app built, exit test passed · Phase 4 built · Last updated: 2026-12-22
 
 How SwimTR gets from proof of concept to a first live event.
 Requirements are in [SwimTR-Specification.md](SwimTR-Specification.md); day-to-day work is tracked on the Deck board **SwimTR** (id 18).
@@ -34,12 +34,12 @@ Requirements are in [SwimTR-Specification.md](SwimTR-Specification.md); day-to-d
 | 2026-12-11 | Backend: Django 5.2 LTS + PostgreSQL + Docker Compose; organizer UI with Django templates + HTMX; device API with Django REST Framework. |
 | 2026-12-11 | A swim group can have several organizers with equal access; they can work the same event at once (spec §3.1). |
 | 2026-12-11 | Swimmers are one shared register across all groups, searchable when registering; other groups' swimmers show limited details only (spec §5.1). |
-| 2026-12-11 | Wristbands are personal (kept by one swimmer) or pool (handed out and collected), set per band rather than per group; the app gets a Collect bands mode (spec §5.3). |
+| 2026-12-11 | Wristbands are personal (kept by one swimmer) or loan (handed out and collected), set per band rather than per group; the app gets a Collect bands mode (spec §5.3). |
 | 2026-12-11 | A swimmer can have several personal bands; all of them identify the swimmer at any group's event. Each band stays associated with the issuing group (REQ-WRB-10–12, REQ-REG-06). |
 | 2026-12-11 | Backend work (all of Phase 2, P3-01 to P3-04) may run ahead of Phases 0–1 while the PoC phone and bands are unavailable. |
 | 2026-12-11 | Docs consolidated: one spec, one plan; `SwimTR.md` retired, overview moved to `README.md`. |
 | 2026-12-12 | A scan synced after a review that it predates re-flags the entry if it would have changed status or raised a flag, rather than being silently overridden by the review (REQ-REV-05). A late scan that agrees with the review (same resulting status, no new flag) does not re-flag. |
-| 2026-12-12 | Every swimmer has a required email, used only to contact them about events they took part in (first use: unreturned pool bands). Visible like emergency contacts; SwimTR doesn't send email itself in the MVP (REQ-REG-01, REQ-WRB-13, REQ-PRV-07, Q9). |
+| 2026-12-12 | Every swimmer has a required email, used only to contact them about events they took part in (first use: unreturned loan bands). Visible like emergency contacts; SwimTR doesn't send email itself in the MVP (REQ-REG-01, REQ-WRB-13, REQ-PRV-07, Q9). |
 | 2026-12-12 | Open questions Q2, Q3, Q6 and Q7 resolved as proposed; Q7 became REQ-REG-17 ("only my groups"). Q8 moves to the organizer walkthrough (P1-03). |
 | 2026-12-13 | An inactive (did-not-start) entry that is not confirmed safe stays in the counts and the not-confirmed-safe list (REQ-REG-08, safety bias). |
 | 2026-12-15 | Phase 4 (organizer web app) may start early, before Phases 0–1 exit, while the hardware is still unavailable. Phone-dependent checks are done once the hardware is back. |
@@ -63,9 +63,10 @@ Requirements are in [SwimTR-Specification.md](SwimTR-Specification.md); day-to-d
 | 2026-12-19 | The app's Room database uses Room 2.6 with KSP; Room 2.7 waits for compileSdk 35 (P3-05b). DAO tests run with Robolectric on the JVM (P3-07). |
 | 2026-12-19 | A tag-in with the personal band of an event group member who isn't entered adds them to the event, marked as added by tag-in; tag-out and collect don't. Phones download all the group's members and their personal bands (P4-19, P4-20, P3-02a, P3-07b). The tagging screen changes mode on a long press only (P3-08). |
 | 2026-12-20 | Scans that can no longer be sent are listed on the phone and shared as plain text (band IDs, no names) through the share sheet; the organizer fixes statuses by review. No server path for late scans. Staff may clear them after sharing, asked twice (P3-09d, REQ-OFF-02). |
-| 2026-12-20 | Collecting a band counts as out of the water, like a tag-out, for pool and personal bands; a swimmer already Out is unchanged and not flagged. Replaces "collecting never changes status" (P2-07c, REQ-WRB-06, §8.2). |
+| 2026-12-20 | Collecting a band counts as out of the water, like a tag-out, for loan and personal bands; a swimmer already Out is unchanged and not flagged. Replaces "collecting never changes status" (P2-07c, REQ-WRB-06, §8.2). |
 | 2026-12-20 | The app targets and compiles against SDK 36, drawn edge to edge. The Android toolchain image moves to JDK 21 (Robolectric needs it for SDK 36) and Room 2.8 runs on KSP2. Kotlin, KSP and AGP 9 upgrades, compileSdk 37 and OkHttp 5 wait for P3-05c (P3-05b). |
 | 2026-12-21 | The app compiles against and targets SDK 37 (Android 17) with AGP 9.5's built-in Kotlin (Kotlin 2.5, KSP 2.3, Gradle 9.9), core-ktx 1.20 and OkHttp 5. Tests keep the `okhttp3.mockwebserver` API rather than moving to mockwebserver3 (P3-05c). |
+| 2026-12-22 | "Pool band" is renamed **loan band** everywhere (screens, emails, app, API, code and database), because "pool" could be read as a band for pool swimming. Band history recorded before the rename keeps the stored value "pool" (append-only) and is shown as "Loan" (P4-21a–c, REQ-WRB-01). |
 | 2026-12-20 | The phone syncs in the background with chained WorkManager jobs: each sync books the next one a minute later (Android won't repeat a job more often than every 15 minutes). No foreground service or notification; with the screen off for a long time Android may delay syncs, and the dashboard's quiet-phone warning shows it (P3-10b, REQ-OFF-03/06). |
 | 2026-12-20 | A scan's phase is worked out on the server from its corrected device time; the phase number the phone sends is ignored, so a phone offline when a phase starts can't file scans under the old phase (card 894, REQ-TAG-03). |
 | 2026-12-17 | Event QR codes are made server-side with **segno** (pure Python, no dependencies, SVG output). The QR holds `swimtr://pair?v=1&server=…&event=…&secret=…`, so the app can later open from the phone camera (REQ-DEV-02, P4-08). |
@@ -160,7 +161,7 @@ Built ahead of Phases 0–1 while the PoC phone and bands are away (decision 202
 - P3-01 Pairing endpoint: exchange QR pairing secret for a device token (REQ-DEV-02, REQ-SEC-03/04).
 - P3-02 Roster endpoint for a paired device (REQ-OFF-01), excluding emergency contacts; tests.
 - P3-03 Scan upload endpoint: batch upload, idempotent on scan UUID, records the clock offset on the Device and on each TagEvent (`clock_offset_ms`), then recalculates affected entries (REQ-OFF-04/05); tests.
-- P3-03a Collect scans return pool bands (REQ-TAG-06, REQ-WRB-05): a matched collect scan marks the entry's pool band collected and available; scans of a pool band made before it was collected still resolve to that entry, even when they sync later; tests.
+- P3-03a Collect scans return loan bands (REQ-TAG-06, REQ-WRB-05): a matched collect scan marks the entry's loan band collected and available; scans of a loan band made before it was collected still resolve to that entry, even when they sync later; tests.
 - P3-04 Start event / start phase endpoint (REQ-EVT-06); tests.
 - P3-02a Roster endpoint also lists the event group's members who aren't entered, with their personal bands (REQ-OFF-01).
 
@@ -216,10 +217,10 @@ Working order on Deck: P4-01, 01a, 01c, 01g, 01d, 01e, 01h, 01b, 01f, 02, 02b, 0
 - P4-03 CSV import with preview, error report (incl. missing email) and matches to existing swimmers (REQ-REG-02/13).
 - P4-04 Create event: mode, site, phases (spec §6.1).
 - P4-05 Add swimmers to an event, incl. copy from a previous event (REQ-REG-03, 08). Recalculate the entry's status on add and on active/inactive change, so a late arrival in a running mass start event is shown in the water (REQ-STA-08, REQ-REG-09).
-- P4-06 Wristband register: add bands as personal or pool, allocate personal bands, band status (REQ-WRB-01/02/08).
+- P4-06 Wristband register: add bands as personal or loan, allocate personal bands, band status (REQ-WRB-01/02/08).
 - P4-06c Personal bands across groups: list existing bands when issuing, issuing group shown, who can reallocate / mark lost (REQ-WRB-10/11/12), with tests.
-- P4-06a Assign bands for an event: all personal bands resolve to the swimmer automatically, pool band by one scan at hand-out (REQ-REG-05/06/07, REQ-WRB-03/04).
-- P4-06b Uncollected pool bands: dashboard list with swimmer email, pre-filled email link and copy-all, tick off collected or lost, warning at close (REQ-WRB-05/07/09/13).
+- P4-06a Assign bands for an event: all personal bands resolve to the swimmer automatically, loan band by one scan at hand-out (REQ-REG-05/06/07, REQ-WRB-03/04).
+- P4-06b Uncollected loan bands: dashboard list with swimmer email, pre-filled email link and copy-all, tick off collected or lost, warning at close (REQ-WRB-05/07/09/13).
 - P4-07 Quick on-site registration screen, incl. email (REQ-REG-04).
 - P4-08 Event QR code page, printable; regenerate pairing secret (REQ-DEV-01, REQ-SEC-05).
 - P4-09 Live dashboard: counts with not-confirmed-safe first (REQ-MON-01).
@@ -234,6 +235,7 @@ Working order on Deck: P4-01, 01a, 01c, 01g, 01d, 01e, 01h, 01b, 01f, 02, 02b, 0
 - P4-18 Merge duplicate swimmers, super user only (REQ-REG-15).
 - P4-19 Tag-in with a personal band adds a group member who isn't entered to the event (new REQ, spec + server; decided 2026-12-19).
 - P4-20 Show "added by tag-in" on the event swimmers page and dashboard.
+- P4-21a–c Rename "pool band" to "loan band": words people read, then code and database, then the phone API and app.
 
 **Exit criteria**
 

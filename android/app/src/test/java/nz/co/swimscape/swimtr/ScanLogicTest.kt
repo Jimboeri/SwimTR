@@ -15,7 +15,7 @@ class ScanLogicTest {
 
     // Obviously fake people.
     private val personal = BandOwner("04A23B1C", "17", "personal", 5, "Test", "Swimmer", active = true)
-    private val pool = personal.copy(tagUid = "DEADBEEF", label = "P3", kind = "pool")
+    private val loan = personal.copy(tagUid = "DEADBEEF", label = "P3", kind = "loan")
     private val member = personal.copy(entryId = null, entered = false, label = "M1")
 
     private fun tap(mode: TagMode, owner: BandOwner?, uid: String? = owner?.tagUid ?: "0BADF00D", phase: Int? = null) =
@@ -39,7 +39,7 @@ class ScanLogicTest {
         val out = tap(TagMode.TAG_OUT, personal)
         assertEquals("out", out.scan!!.action)
         assertEquals("Tagged out", out.result.action)
-        val collect = tap(TagMode.COLLECT, pool)
+        val collect = tap(TagMode.COLLECT, loan)
         assertEquals("collect", collect.scan!!.action)
         assertEquals(Kind.COLLECTED, collect.result.kind)
         assertEquals("Collected: band P3 · out of the water", collect.result.action)
@@ -47,7 +47,7 @@ class ScanLogicTest {
 
     @Test
     fun req_tag_06_collect_showsTheNameLargeAndTheBandUnderIt() {
-        val t = tap(TagMode.COLLECT, pool)
+        val t = tap(TagMode.COLLECT, loan)
         assertEquals("Test Swimmer", t.result.headline)
         assertEquals("Collected: band P3 · out of the water", t.result.action)
         assertTrue(t.result.good)
@@ -56,7 +56,7 @@ class ScanLogicTest {
     @Test
     fun req_tag_06_collectedAgain_saysSoAndIsStillRecorded() {
         // Still on the phone's roster (not refreshed yet).
-        val known = logic.tap("DEADBEEF", TagMode.COLLECT, pool, eventId = 3, phase = null, collectedBefore = true)
+        val known = logic.tap("DEADBEEF", TagMode.COLLECT, loan, eventId = 3, phase = null, collectedBefore = true)
         assertEquals(Kind.ALREADY_COLLECTED, known.result.kind)
         assertEquals("Test Swimmer", known.result.headline)
         assertEquals("Already collected on this phone", known.result.action)
@@ -72,7 +72,7 @@ class ScanLogicTest {
 
     @Test
     fun collectedBefore_onlyMattersInCollectMode() {
-        val t = logic.tap("DEADBEEF", TagMode.TAG_OUT, pool, eventId = 3, phase = null, collectedBefore = true)
+        val t = logic.tap("DEADBEEF", TagMode.TAG_OUT, loan, eventId = 3, phase = null, collectedBefore = true)
         assertEquals(Kind.TAGGED_OUT, t.result.kind)
     }
 

@@ -4,7 +4,7 @@ Close is refused while anyone is not confirmed safe (§8.3) or a phone may still
 scans, unless the organizer acknowledges each with a written reason. The check runs
 again under the event lock when they confirm, and anything new since they opened the
 page must be seen first: safety bias, never close on out-of-date information.
-Uncollected pool bands are only a warning (REQ-WRB-09).
+Uncollected loan bands are only a warning (REQ-WRB-09).
 """
 
 import datetime
@@ -16,8 +16,8 @@ from django.db import transaction
 from django.utils import timezone
 
 from events import services
+from events.loan_bands import uncollected
 from events.models import Event, EventEntry, NotSafeAtClose
-from events.pool_bands import uncollected
 from registry.visibility import can_manage_group
 
 from .counts import not_confirmed_safe_entries
@@ -28,7 +28,7 @@ from .devices import DeviceRow, device_rows
 class CloseCheck:
     not_safe: list[EventEntry]  # in the water first, then flagged (REQ-EVT-08)
     phones: list[DeviceRow]  # phones that haven't synced lately or have scans waiting
-    uncollected: int  # pool bands still out: a warning, not a block (REQ-WRB-09)
+    uncollected: int  # loan bands still out: a warning, not a block (REQ-WRB-09)
 
     @property
     def clean(self) -> bool:

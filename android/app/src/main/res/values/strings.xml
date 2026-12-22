@@ -16,7 +16,7 @@
     <string name="mode_out_help">Swimmers coming out of the water</string>
     <string name="mode_out_button">Tag out</string>
     <string name="mode_collect_title">COLLECT BANDS</string>
-    <string name="mode_collect_help">Pool bands handed back after the swim</string>
+    <string name="mode_collect_help">Loan bands handed back after the swim</string>
     <string name="mode_collect_button">Collect</string>
     <string name="mode_selected">%1$s mode</string>
     <string name="mode_hold_hint">Press and hold to change mode</string>

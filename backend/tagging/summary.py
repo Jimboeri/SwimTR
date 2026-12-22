@@ -10,8 +10,8 @@ from dataclasses import dataclass
 
 from django.utils import timezone
 
+from events.loan_bands import uncollected
 from events.models import Event, EventEntry, NotSafeAtClose, Phase
-from events.pool_bands import uncollected
 from registry.models import Wristband
 
 from .counts import counted_entries
@@ -26,7 +26,7 @@ from .times import EntryTimes, duration_text, times_from
 class SwimmerRow:
     entry: EventEntry
     times: EntryTimes
-    bands: list[str]  # labels: personal bands and the pool band handed out
+    bands: list[str]  # labels: personal bands and the loan band handed out
     tagged_in: bool
     tagged_out: bool
     not_safe_at_close: NotSafeAtClose | None
@@ -88,7 +88,7 @@ def build(event: Event) -> Summary:
     phases = list(event.phases.order_by("number")) if event.is_multi_leg else []
     entries = list(
         counted_entries(event)
-        .select_related("swimmer", "pool_band", "event__group")
+        .select_related("swimmer", "loan_band", "event__group")
         .prefetch_related("reviews__reviewer")
         .order_by("swimmer__last_name", "swimmer__first_name", "pk")
     )
@@ -106,8 +106,8 @@ def build(event: Event) -> Summary:
     for entry in entries:
         result = evaluate_entry(entry)
         bands = list(personal.get(entry.pk, []))
-        if entry.pool_band is not None:
-            bands.append(entry.pool_band.label or entry.pool_band.tag_uid)
+        if entry.loan_band is not None:
+            bands.append(entry.loan_band.label or entry.loan_band.tag_uid)
         times = times_from(result.intervals, phases)
         rows.append(
             SwimmerRow(

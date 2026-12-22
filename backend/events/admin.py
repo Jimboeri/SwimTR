@@ -95,7 +95,7 @@ class EventEntryAdmin(admin.ModelAdmin):
     list_display = ["swimmer", "event", "active", "status", "needs_review"]
     list_filter = ["status", "needs_review", "active", "event"]
     search_fields = ["swimmer__first_name", "swimmer__last_name", "event__name"]
-    autocomplete_fields = ["event", "swimmer", "pool_band"]
+    autocomplete_fields = ["event", "swimmer", "loan_band"]
     # Cached results of the status engine: corrections are Reviews, not edits.
     readonly_fields = ["status", "needs_review", "added_at", "added_by"]
 

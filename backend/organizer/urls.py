@@ -111,7 +111,7 @@ urlpatterns = [
         name="event_qr_regenerate",
     ),
     path("events/<int:event_id>/register/", views.event_register, name="event_register"),
-    path("events/<int:event_id>/pool-bands/", views.event_pool_bands, name="event_pool_bands"),
+    path("events/<int:event_id>/loan-bands/", views.event_loan_bands, name="event_loan_bands"),
     path(
         "events/<int:event_id>/entries/<int:entry_id>/band/return/",
         views.event_band_return,

@@ -18,10 +18,10 @@ def band_owners(event: Event) -> dict[str, tuple[EventEntry, Wristband]]:
 
     - Personal: every personal band allocated to an entered swimmer, unless lost or
       retired; works at any group's event (REQ-REG-06).
-    - Pool: the pool band handed to an entry for this event, until it is collected
-      (REQ-WRB-03). Only bands of kind *pool* count.
+    - Loan: the loan band handed to an entry for this event, until it is collected
+      (REQ-WRB-03). Only bands of kind *loan* count.
     """
-    entries = {e.swimmer_id: e for e in event.entries.select_related("swimmer", "pool_band")}
+    entries = {e.swimmer_id: e for e in event.entries.select_related("swimmer", "loan_band")}
     owners: dict[str, tuple[EventEntry, Wristband]] = {}
 
     personal = Wristband.objects.filter(
@@ -33,11 +33,11 @@ def band_owners(event: Event) -> dict[str, tuple[EventEntry, Wristband]]:
         owners[band.tag_uid] = (entries[band.allocated_swimmer_id], band)
 
     for entry in entries.values():
-        band = entry.pool_band
+        band = entry.loan_band
         if (
             band is not None
-            and band.kind == Wristband.Kind.POOL
-            and entry.holds_pool_band
+            and band.kind == Wristband.Kind.LOAN
+            and entry.holds_loan_band
             and band.status not in INACTIVE_BAND_STATUSES
         ):
             owners[band.tag_uid] = (entry, band)
@@ -58,20 +58,20 @@ def member_bands(event: Event) -> dict[str, Wristband]:
     return {band.tag_uid: band for band in bands}
 
 
-def collected_pool_bands(
+def collected_loan_bands(
     event: Event,
 ) -> dict[str, list[tuple[datetime.datetime, EventEntry, Wristband]]]:
-    """Pool bands already collected in this event: tag UID → [(collected at, entry,
+    """Loan bands already collected in this event: tag UID → [(collected at, entry,
     band)], oldest first. A scan made before collection, but synced after it, still
     belongs to that entry (REQ-WRB-03, REQ-OFF-02)."""
     collected: dict[str, list] = {}
     entries = (
-        event.entries.filter(pool_band__kind=Wristband.Kind.POOL, band_collected_at__isnull=False)
-        .select_related("pool_band", "swimmer")
+        event.entries.filter(loan_band__kind=Wristband.Kind.LOAN, band_collected_at__isnull=False)
+        .select_related("loan_band", "swimmer")
         .order_by("band_collected_at")
     )
     for entry in entries:
-        collected.setdefault(entry.pool_band.tag_uid, []).append(
-            (entry.band_collected_at, entry, entry.pool_band)
+        collected.setdefault(entry.loan_band.tag_uid, []).append(
+            (entry.band_collected_at, entry, entry.loan_band)
         )
     return collected

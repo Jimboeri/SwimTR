@@ -37,7 +37,7 @@ def device_client(event):
     return api
 
 
-def band(group, uid, label, kind="pool", swimmer=None, status=None):
+def band(group, uid, label, kind="loan", swimmer=None, status=None):
     if status is None:
         status = "allocated" if kind == "personal" else "available"
     return Wristband.objects.create(
@@ -69,9 +69,9 @@ def test_req_off_01_roster_lists_entries_with_their_bands(event, group_a, group_
     bo = make_swimmer("Bo", "Bravo")
     band(group_a, "AAAA0001", "1", "personal", alex)
     band(group_b, "BBBB0002", "B2", "personal", alex)  # another group's band (REQ-REG-06)
-    pool = band(group_a, "CCCC0003", "P3", status="handed_out")
+    loan = band(group_a, "CCCC0003", "P3", status="handed_out")
     EventEntry.objects.create(event=event, swimmer=alex)
-    EventEntry.objects.create(event=event, swimmer=bo, pool_band=pool)
+    EventEntry.objects.create(event=event, swimmer=bo, loan_band=loan)
 
     body = roster(event)
 
@@ -118,10 +118,10 @@ def test_req_wrb_08_lost_and_retired_personal_bands_are_left_out(event, group_a,
     assert uids(roster(event)["swimmers"][0]) == ["AAAA0001"]
 
 
-def test_req_wrb_03_collected_pool_band_no_longer_identifies(event, group_a, make_swimmer):
-    pool = band(group_a, "CCCC0003", "P3", status="available")
+def test_req_wrb_03_collected_loan_band_no_longer_identifies(event, group_a, make_swimmer):
+    loan = band(group_a, "CCCC0003", "P3", status="available")
     EventEntry.objects.create(
-        event=event, swimmer=make_swimmer(), pool_band=pool, band_collected_at=timezone.now()
+        event=event, swimmer=make_swimmer(), loan_band=loan, band_collected_at=timezone.now()
     )
 
     assert uids(roster(event)["swimmers"][0]) == []

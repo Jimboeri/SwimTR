@@ -9,8 +9,8 @@ from django.urls import reverse
 from django.utils import timezone
 
 from events.entries import add_swimmers, set_active
+from events.loan_bands import hand_out_loan_band
 from events.models import Event, EventEntry, Phase
-from events.pool_bands import hand_out_pool_band
 from registry.models import Wristband
 from tagging import dashboard
 from tagging.models import Device, TagEvent
@@ -82,9 +82,9 @@ def test_req_mon_02_not_safe_first_in_water_before_flagged(org, entries, device,
     assert [r.entry.swimmer.first_name for r in board.others] == ["Alex", "Casey"]
 
 
-def test_req_mon_02_rows_show_personal_and_pool_bands(org, entries, event, group_a):
+def test_req_mon_02_rows_show_personal_and_loan_bands(org, entries, event, group_a):
     Wristband.objects.create(
-        issuing_group=group_a, tag_uid="04A1B2C3", label="P12", kind=Wristband.Kind.POOL
+        issuing_group=group_a, tag_uid="04A1B2C3", label="P12", kind=Wristband.Kind.LOAN
     )
     Wristband.objects.create(
         issuing_group=group_a,
@@ -94,10 +94,10 @@ def test_req_mon_02_rows_show_personal_and_pool_bands(org, entries, event, group
         status=Wristband.Status.ALLOCATED,
         allocated_swimmer=entries["Alex"].swimmer,
     )
-    hand_out_pool_band(org, entries["Alex"], "P12")
+    hand_out_loan_band(org, entries["Alex"], "P12")
     record_review(org, entries["Alex"], Status.IN_WATER, "Test: seen swimming")
     row = dashboard.build(event, timezone.now()).not_safe[0]
-    assert [b.label for b in row.bands] == ["P12", "A1"]  # pool band first
+    assert [b.label for b in row.bands] == ["P12", "A1"]  # loan band first
 
 
 def test_req_reg_08_inactive_safe_swimmer_left_out(org, entries, event):

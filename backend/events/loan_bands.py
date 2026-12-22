@@ -1,6 +1,6 @@
-"""Handing out pool bands for one event (REQ-REG-05, REQ-WRB-03/04, P4-06a).
+"""Handing out loan bands for one event (REQ-REG-05, REQ-WRB-03/04, P4-06a).
 
-A pool band is found by its label or its tag UID, so a USB reader that types the UID
+A loan band is found by its label or its tag UID, so a USB reader that types the UID
 and Enter hands it out in one action. Personal bands need nothing here: they identify
 their swimmer automatically (REQ-REG-06). Every change is recorded in BandChange.
 Bands not collected after the swim are ticked off here as collected or lost, even
@@ -42,9 +42,9 @@ def _natural(label: str) -> list:
     return [int(part) if part.isdigit() else part.lower() for part in re.split(r"(\d+)", label)]
 
 
-def available_pool_bands(group) -> list[Wristband]:
-    """The group's pool bands that can be handed out now, for the drop-down."""
-    bands = group.wristbands.filter(kind=Wristband.Kind.POOL, status=Status.AVAILABLE)
+def available_loan_bands(group) -> list[Wristband]:
+    """The group's loan bands that can be handed out now, for the drop-down."""
+    bands = group.wristbands.filter(kind=Wristband.Kind.LOAN, status=Status.AVAILABLE)
     return sorted(bands, key=lambda b: (_natural(b.label), b.tag_uid))
 
 
@@ -52,27 +52,27 @@ def _lock(entry: EventEntry) -> EventEntry:
     """Re-read the entry and its event, so a just-closed event is seen."""
     return (
         EventEntry.objects.select_for_update(of=("self",))
-        .select_related("pool_band", "swimmer", "event__group")
+        .select_related("loan_band", "swimmer", "event__group")
         .get(pk=entry.pk)
     )
 
 
 def _uncollected(band: Wristband):
-    return band.entries.filter(EventEntry.HOLDS_POOL_BAND).select_related("swimmer", "event")
+    return band.entries.filter(EventEntry.HOLDS_LOAN_BAND).select_related("swimmer", "event")
 
 
 @transaction.atomic
-def hand_out_pool_band(
+def hand_out_loan_band(
     user, entry: EventEntry, code: str = "", band_id: int | None = None
 ) -> Wristband:
-    """Give `entry` one of the event group's pool bands: picked from the drop-down
+    """Give `entry` one of the event group's loan bands: picked from the drop-down
     (`band_id`) or scanned / typed (`code`, its label or tag UID)."""
     entry = _lock(entry)
     event = entry.event
     _check(user, event)
-    if entry.holds_pool_band:
+    if entry.holds_loan_band:
         raise EntryChangeRefused(
-            f"{entry.swimmer.full_name} already has pool band {entry.pool_band}.",
+            f"{entry.swimmer.full_name} already has loan band {entry.loan_band}.",
             code="has_band",
         )
     if band_id is not None:
@@ -83,7 +83,7 @@ def hand_out_pool_band(
         what = f'matches "{code.strip()}"' if band_id is None else "was chosen"
         raise EntryChangeRefused(f"No band of {event.group} {what}.", code="not_found")
     band = Wristband.objects.select_for_update().get(pk=band.pk)
-    if band.kind != Wristband.Kind.POOL:
+    if band.kind != Wristband.Kind.LOAN:
         raise EntryChangeRefused(
             f"Band {band} is a personal band: it identifies its own swimmer, so it is "
             "not handed out.",
@@ -102,12 +102,12 @@ def hand_out_pool_band(
         )
     band.status = Status.HANDED_OUT
     band.save(update_fields=["status", "updated_at"])
-    entry.pool_band = band
+    entry.loan_band = band
     entry.band_collected_at = None
     entry.band_collected_by = None
     entry.band_lost_at = None
     entry.save(
-        update_fields=["pool_band", "band_collected_at", "band_collected_by", "band_lost_at"]
+        update_fields=["loan_band", "band_collected_at", "band_collected_by", "band_lost_at"]
     )
     BandChange.objects.create(
         band=band,
@@ -125,16 +125,16 @@ def can_undo_hand_out(entry: EventEntry) -> bool:
     this event: after that the scans belong to this swimmer (REQ-REG-07)."""
     from tagging.models import TagEvent  # tagging depends on events
 
-    band = entry.pool_band
+    band = entry.loan_band
     return (
-        entry.holds_pool_band
+        entry.holds_loan_band
         and not TagEvent.objects.filter(event=entry.event, tag_uid=band.tag_uid).exists()
     )
 
 
 @transaction.atomic
 def undo_hand_out(user, entry: EventEntry) -> Wristband:
-    """Take back a pool band handed out by mistake; it becomes available again."""
+    """Take back a loan band handed out by mistake; it becomes available again."""
     entry = _lock(entry)
     _check(user, entry.event)
     if not can_undo_hand_out(entry):
@@ -143,10 +143,10 @@ def undo_hand_out(user, entry: EventEntry) -> Wristband:
             "undone. Collect it instead.",
             code="scanned",
         )
-    band = Wristband.objects.select_for_update().get(pk=entry.pool_band_id)
+    band = Wristband.objects.select_for_update().get(pk=entry.loan_band_id)
     old_status = band.status
-    entry.pool_band = None
-    entry.save(update_fields=["pool_band"])
+    entry.loan_band = None
+    entry.save(update_fields=["loan_band"])
     if old_status == Status.HANDED_OUT:
         band.status = Status.AVAILABLE
         band.save(update_fields=["status", "updated_at"])
@@ -162,10 +162,10 @@ def undo_hand_out(user, entry: EventEntry) -> Wristband:
 
 
 def uncollected(event: Event):
-    """Entries of the event still holding their pool band (REQ-WRB-07)."""
+    """Entries of the event still holding their loan band (REQ-WRB-07)."""
     return (
-        event.entries.filter(EventEntry.HOLDS_POOL_BAND)
-        .select_related("swimmer", "pool_band")
+        event.entries.filter(EventEntry.HOLDS_LOAN_BAND)
+        .select_related("swimmer", "loan_band")
         .order_by("swimmer__last_name", "swimmer__first_name", "swimmer_id")
     )
 
@@ -178,16 +178,16 @@ def _check_band_owner(user, event: Event) -> None:
 
 def _held(entry: EventEntry) -> tuple[EventEntry, Wristband]:
     entry = _lock(entry)
-    if not entry.holds_pool_band:
+    if not entry.holds_loan_band:
         raise EntryChangeRefused(
-            f"{entry.swimmer.full_name} has no pool band to return.", code="no_band"
+            f"{entry.swimmer.full_name} has no loan band to return.", code="no_band"
         )
-    return entry, Wristband.objects.select_for_update().get(pk=entry.pool_band_id)
+    return entry, Wristband.objects.select_for_update().get(pk=entry.loan_band_id)
 
 
 @transaction.atomic
-def collect_pool_band(user, entry: EventEntry) -> Wristband:
-    """Tick a pool band off as collected; it becomes available (REQ-WRB-05).
+def collect_loan_band(user, entry: EventEntry) -> Wristband:
+    """Tick a loan band off as collected; it becomes available (REQ-WRB-05).
 
     Never changes the swimmer's status. A phone collect scan counts as out of the
     water (REQ-WRB-06) because staff hand the band over in person; ticking a box here
@@ -219,7 +219,7 @@ def collect_pool_band(user, entry: EventEntry) -> Wristband:
 
 
 @transaction.atomic
-def mark_pool_band_lost(user, entry: EventEntry) -> Wristband:
+def mark_loan_band_lost(user, entry: EventEntry) -> Wristband:
     """The swimmer didn't return the band: it is lost and the hand-out ends
     (REQ-WRB-07). If it turns up, the group marks it available on the band's page."""
     entry, band = _held(entry)

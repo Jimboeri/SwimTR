@@ -29,19 +29,19 @@ from events.entries import (
     previous_events,
     set_active,
 )
+from events.loan_bands import (
+    available_loan_bands,
+    can_undo_hand_out,
+    collect_loan_band,
+    hand_out_loan_band,
+    mark_loan_band_lost,
+    uncollected,
+    undo_hand_out,
+)
 from events.models import Event, EventEntry, NotSafeAtClose
 from events.onsite import register_on_site
 from events.pairing import pairing_uri, qr_svg
 from events.pairing import regenerate as regenerate_pairing
-from events.pool_bands import (
-    available_pool_bands,
-    can_undo_hand_out,
-    collect_pool_band,
-    hand_out_pool_band,
-    mark_pool_band_lost,
-    uncollected,
-    undo_hand_out,
-)
 from events.services import InvalidTransition, open_event, start_event, start_next_phase
 from events.visibility import events_for_user
 from registry import bands as band_changes
@@ -706,7 +706,7 @@ def _ids(values) -> set[int]:
 def event_close(request, event_id: int):
     """Close with the safety check (REQ-EVT-08 to 10): list everyone not confirmed safe
     and phones that may hold scans; close only when they are resolved or acknowledged
-    with a written reason. Uncollected pool bands are a warning (REQ-WRB-09)."""
+    with a written reason. Uncollected loan bands are a warning (REQ-WRB-09)."""
     event = _my_event(request, event_id)
     if event.state != Event.State.RUNNING:
         messages.info(request, "Only a running event can be closed.")
@@ -742,7 +742,7 @@ def event_close(request, event_id: int):
 def _entered(event) -> dict:
     """The entered list (REQ-REG-09), on the page and in its 10-second refresh."""
     entries = list(
-        event.entries.select_related("swimmer", "pool_band", "added_by_device")
+        event.entries.select_related("swimmer", "loan_band", "added_by_device")
         .prefetch_related("active_changes__changed_by", "reviews__reviewer")
         .order_by("swimmer__last_name", "swimmer__first_name", "swimmer_id")
     )
@@ -753,12 +753,12 @@ def _entered(event) -> dict:
         bands_by_entry.setdefault(owner.pk, []).append(band)
     for entry in entries:
         entry.bands = sorted(bands_by_entry.get(entry.pk, []), key=lambda b: b.label)
-        entry.has_pool_band = any(b.kind == Wristband.Kind.POOL for b in entry.bands)
-        entry.can_undo_band = entry.has_pool_band and can_undo_hand_out(entry)
+        entry.has_loan_band = any(b.kind == Wristband.Kind.LOAN for b in entry.bands)
+        entry.can_undo_band = entry.has_loan_band and can_undo_hand_out(entry)
         entry.has_own_band = any(b.kind == Wristband.Kind.PERSONAL for b in entry.bands)
         # Sections (P4-09a): anyone not confirmed safe first, so they are easy to mark
-        # out by hand (§8.3); then swimmers who need a pool band; then those with their
-        # own band, for whom a pool band is optional (REQ-REG-06).
+        # out by hand (§8.3); then swimmers who need a loan band; then those with their
+        # own band, for whom a loan band is optional (REQ-REG-06).
         if not entry.is_confirmed_safe:
             entry.section = "not_safe"
         else:
@@ -773,7 +773,7 @@ def _entered(event) -> dict:
         "entries": entries,
         "can_change": can_change,
         "not_safe_count": sum(1 for e in entries if e.section == "not_safe"),
-        "pool_bands": available_pool_bands(event.group),
+        "loan_bands": available_loan_bands(event.group),
         "updated_at": timezone.now(),
         # Keep refreshing until the event is closed (P4-10a).
         "live": can_change,
@@ -970,12 +970,12 @@ def event_review(request, event_id: int):
 
 def _band_mailto(event, entry) -> str:
     """A pre-filled message for the organizer's own email app (REQ-WRB-13)."""
-    band = entry.pool_band
-    subject = f"Pool band {band.label or band.tag_uid} from {event.name}"
+    band = entry.loan_band
+    subject = f"Loan band {band.label or band.tag_uid} from {event.name}"
     body = (
         f"Hi {entry.swimmer.first_name},\n\n"
         f"Thanks for swimming with {event.group.name} at {event.name} on "
-        f"{event.date:%-d %B %Y}. Our records show you still have pool band "
+        f"{event.date:%-d %B %Y}. Our records show you still have loan band "
         f"{band.label or band.tag_uid}. Please return it at our next swim.\n\n"
         f"{event.group.name}"
     )
@@ -983,8 +983,8 @@ def _band_mailto(event, entry) -> str:
 
 
 @login_required
-def event_pool_bands(request, event_id: int):
-    """Pool bands handed out and not yet collected (REQ-WRB-07/13)."""
+def event_loan_bands(request, event_id: int):
+    """Loan bands handed out and not yet collected (REQ-WRB-07/13)."""
     event = _my_event(request, event_id)
     entries = list(uncollected(event))
     for entry in entries:
@@ -994,26 +994,26 @@ def event_pool_bands(request, event_id: int):
         "entries": entries,
         "emails": ", ".join(dict.fromkeys(e.swimmer.email for e in entries)),
     }
-    return render(request, "organizer/event_pool_bands.html", context)
+    return render(request, "organizer/event_loan_bands.html", context)
 
 
 @login_required
 @require_POST
 def event_band_return(request, event_id: int, entry_id: int):
-    """Tick an uncollected pool band off as collected or lost (REQ-WRB-07)."""
+    """Tick an uncollected loan band off as collected or lost (REQ-WRB-07)."""
     event = _my_event(request, event_id)
     entry = get_object_or_404(event.entries.select_related("swimmer"), pk=entry_id)
     name = entry.swimmer.full_name
     try:
         if request.POST.get("action") == "lost":
-            band = mark_pool_band_lost(request.user, entry)
+            band = mark_loan_band_lost(request.user, entry)
             messages.success(request, f"Band {band} from {name} marked lost.")
         else:
-            band = collect_pool_band(request.user, entry)
+            band = collect_loan_band(request.user, entry)
             messages.success(request, f"Band {band} collected from {name}.")
     except EntryChangeRefused as exc:
         messages.error(request, exc.messages[0])
-    return redirect("organizer:event_pool_bands", event_id=event.pk)
+    return redirect("organizer:event_loan_bands", event_id=event.pk)
 
 
 @login_required
@@ -1047,7 +1047,7 @@ def event_qr_regenerate(request, event_id: int):
 @login_required
 @require_http_methods(["GET", "POST"])
 def event_register(request, event_id: int):
-    """On-site registration: new or matched swimmer, entered in the event, with a pool
+    """On-site registration: new or matched swimmer, entered in the event, with a loan
     band, on one screen (REQ-REG-04). Matches show above the form (REQ-REG-13)."""
     event = _my_event(request, event_id)
     form = NewSwimmerForm(request.POST or None, group=event.group)
@@ -1094,7 +1094,7 @@ def event_register(request, event_id: int):
                 raise Http404 from None
             else:
                 done = f"{entry.swimmer.full_name} registered for {event.name}"
-                done += f" with pool band {band}." if band else ". No pool band handed out."
+                done += f" with loan band {band}." if band else ". No loan band handed out."
                 messages.success(request, done)
                 return redirect("organizer:event_register", event_id=event.pk)
 
@@ -1103,7 +1103,7 @@ def event_register(request, event_id: int):
         "form": form,
         "matches": matches,
         "entered_ids": members,
-        "pool_bands": available_pool_bands(event.group),
+        "loan_bands": available_loan_bands(event.group),
         "band_code": band_code,
         "band_id": band_id,
         "error": error,
@@ -1115,7 +1115,7 @@ def event_register(request, event_id: int):
 @login_required
 @require_POST
 def event_entry_band(request, event_id: int, entry_id: int):
-    """Hand out a pool band by its label or tag UID, or undo a hand-out made by
+    """Hand out a loan band by its label or tag UID, or undo a hand-out made by
     mistake (REQ-REG-05, REQ-WRB-04, P4-06a)."""
     event = _my_event(request, event_id)
     entry = get_object_or_404(event.entries.select_related("swimmer", "event"), pk=entry_id)
@@ -1130,12 +1130,12 @@ def event_entry_band(request, event_id: int, entry_id: int):
             code = request.POST.get("band", "").strip()
             band_id = request.POST.get("band_id", "")
             if code:
-                band = hand_out_pool_band(request.user, entry, code=code)
+                band = hand_out_loan_band(request.user, entry, code=code)
             elif band_id.isdigit():
-                band = hand_out_pool_band(request.user, entry, band_id=int(band_id))
+                band = hand_out_loan_band(request.user, entry, band_id=int(band_id))
             else:
                 band = None
-                messages.error(request, f"Choose or scan a pool band for {name}.")
+                messages.error(request, f"Choose or scan a loan band for {name}.")
             if band:
                 messages.success(request, f"Band {band} handed out to {name}.")
     except EntryChangeRefused as exc:
