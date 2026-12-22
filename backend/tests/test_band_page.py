@@ -72,8 +72,8 @@ def test_reallocate_and_take_back(client, org, swimmer, make_swimmer, join, grou
     assert (band.status, band.allocated_swimmer) == (Status.AVAILABLE, None)
 
 
-def test_pool_band_cannot_be_allocated(client, org, swimmer, make_band):
-    band = make_band(kind=Kind.POOL)
+def test_loan_band_cannot_be_allocated(client, org, swimmer, make_band):
+    band = make_band(kind=Kind.LOAN)
     client.force_login(org)
 
     response = _change(client, band, action="allocate", swimmer=swimmer.pk)
@@ -104,17 +104,17 @@ def test_req_wrb_01_change_kind_while_available(client, org, make_band):
     band = make_band()
     client.force_login(org)
 
-    _change(client, band, action="kind", kind="pool")
+    _change(client, band, action="kind", kind="loan")
 
     band.refresh_from_db()
-    assert band.kind == Kind.POOL
+    assert band.kind == Kind.LOAN
 
 
 def test_kind_cannot_change_while_allocated(client, org, swimmer, make_band):
     band = make_band(status=Status.ALLOCATED, allocated_swimmer=swimmer)
     client.force_login(org)
 
-    response = _change(client, band, action="kind", kind="pool")
+    response = _change(client, band, action="kind", kind="loan")
 
     assert "can only change while it is available" in response.content.decode()
     band.refresh_from_db()
@@ -156,7 +156,7 @@ def test_retire_and_lost_band_cannot_be_allocated(client, org, swimmer, make_ban
 
 
 def test_handed_out_band_is_managed_from_its_event(client, org, make_band):
-    band = make_band(kind=Kind.POOL, status=Status.HANDED_OUT)
+    band = make_band(kind=Kind.LOAN, status=Status.HANDED_OUT)
     client.force_login(org)
 
     page = client.get(_url("band", band)).content.decode()
@@ -210,11 +210,11 @@ def test_adding_a_band_is_recorded(client, org, group_a):
 
     client.post(
         reverse("organizer:band_add", args=[group_a.pk]),
-        {"tag_uid": "04A23B1C", "label": "P1", "kind": "pool"},
+        {"tag_uid": "04A23B1C", "label": "P1", "kind": "loan"},
     )
 
     band = Wristband.objects.get()
-    assert _changes(band) == [("added", None, None, "", "pool", org)]
+    assert _changes(band) == [("added", None, None, "", "loan", org)]
 
 
 def test_req_wrb_12_every_change_is_recorded_with_who(
@@ -229,14 +229,14 @@ def test_req_wrb_12_every_change_is_recorded_with_who(
     _change(client, band, action="allocate", swimmer=other.pk)
     _change(client, band, action="status", status="lost")
     _change(client, band, action="status", status="available")
-    _change(client, band, action="kind", kind="pool")
+    _change(client, band, action="kind", kind="loan")
 
     assert _changes(band) == [
         ("allocated", None, swimmer, "available", "allocated", org),
         ("allocated", swimmer, other, "allocated", "allocated", org),
         ("status", other, other, "allocated", "lost", org),
         ("status", other, None, "lost", "available", org),
-        ("kind", None, None, "personal", "pool", org),
+        ("kind", None, None, "personal", "loan", org),
     ]
     page = client.get(_url("band", band)).content.decode()
     assert "To Bea Second, was Alex Testperson" in page
@@ -252,7 +252,7 @@ def test_take_back_is_recorded(client, org, swimmer, make_band):
 
 
 def test_refused_change_records_nothing(client, org, swimmer, make_band):
-    band = make_band(kind=Kind.POOL)
+    band = make_band(kind=Kind.LOAN)
     client.force_login(org)
 
     _change(client, band, action="allocate", swimmer=swimmer.pk)
@@ -292,13 +292,30 @@ def test_admin_records_adds_and_cannot_change_band_state(
             "issuing_group": group_a.pk,
             "tag_uid": "de:ad:be:ef",
             "label": "A9",
-            "kind": "pool",
+            "kind": "loan",
             "status": "available",
         },
     )
     added = Wristband.objects.get(label="A9")
     page = client.get(reverse("admin:registry_wristband_change", args=[added.pk]))
 
-    assert _changes(added) == [("added", None, None, "", "pool", admin_user)]
+    assert _changes(added) == [("added", None, None, "", "loan", admin_user)]
     fields = page.context["adminform"].form.fields
     assert not {"kind", "status", "allocated_swimmer", "tag_uid"} & set(fields)
+
+
+def test_history_from_before_the_loan_band_rename_shows_loan(client, org, make_band):
+    """P4-21b: history written as "pool" stays as stored (append-only) but reads "Loan"."""
+    band = make_band(kind=Kind.LOAN)
+    BandChange.objects.create(band=band, change=BandChange.Change.ADDED, new_value="pool")
+    BandChange.objects.create(
+        band=band, change=BandChange.Change.KIND, old_value="personal", new_value="pool"
+    )
+    client.force_login(org)
+
+    page = client.get(_url("band", band)).content.decode()
+
+    assert "Loan band" in page
+    assert "Personal → Loan" in page
+    assert "Pool" not in page
+    assert list(band.changes.values_list("new_value", flat=True)) == ["pool", "pool"]

@@ -21,7 +21,7 @@
       <tr>
         <td>{{ c.event.name }} ({{ c.event.date }})</td>
         <td>{{ c.event.get_state_display }}</td>
-        <td>{% if c.blocking %}<strong>Can't merge:</strong> both entries have history (scans, reviews, status changes or a pool band), or the event has started.
+        <td>{% if c.blocking %}<strong>Can't merge:</strong> both entries have history (scans, reviews, status changes or a loan band), or the event has started.
             {% else %}The empty entry of swimmer {{ c.remove.swimmer_id }} is removed.{% endif %}</td>
       </tr>
     {% endfor %}

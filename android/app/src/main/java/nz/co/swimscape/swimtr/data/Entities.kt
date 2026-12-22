@@ -20,7 +20,7 @@ data class RosterEntry(
     val active: Boolean,
 )
 
-/** A band that identifies an entry in this event: personal or handed-out pool band. */
+/** A band that identifies an entry in this event: personal or handed-out loan band. */
 @Entity(
     tableName = "roster_band",
     foreignKeys = [
@@ -38,7 +38,7 @@ data class RosterBand(
     @PrimaryKey @ColumnInfo(name = "tag_uid") val tagUid: String,
     @ColumnInfo(name = "entry_id") val entryId: Int,
     val label: String,
-    /** "personal" or "pool". */
+    /** "personal" or "loan". */
     val kind: String,
 )
 

@@ -44,7 +44,7 @@
   {% endif %}
 
   {% if check.uncollected %}
-    <p class="warning">{{ check.uncollected }} pool band{{ check.uncollected|pluralize }} not collected. This doesn't stop closing: see <a href="{% url 'organizer:event_pool_bands' event.id %}">pool bands not collected</a>.</p>
+    <p class="warning">{{ check.uncollected }} loan band{{ check.uncollected|pluralize }} not collected. This doesn't stop closing: see <a href="{% url 'organizer:event_loan_bands' event.id %}">loan bands not collected</a>.</p>
   {% endif %}
 
   {% if check.clean %}

@@ -1,7 +1,7 @@
 """Changes to a band by its issuing group (REQ-WRB-01/02/08/12).
 
 Only the issuing group's organizers allocate, reallocate, change the kind or retire a
-band (REQ-WRB-12). Pool bands handed out in an event are managed from that event.
+band (REQ-WRB-12). Loan bands handed out in an event are managed from that event.
 Every change is recorded in BandChange with who made it (REQ-ROL-04, P4-06e).
 Historical TagEvents are never changed by any of this (REQ-REG-07).
 """
@@ -59,7 +59,7 @@ def allocate(user, band: Wristband, swimmer: Swimmer) -> Wristband:
     Reallocating replaces the previous swimmer."""
     band = _lock(user, band)
     if band.kind != Kind.PERSONAL:
-        raise BandChangeRefused("Only a personal band can be allocated.", code="pool")
+        raise BandChangeRefused("Only a personal band can be allocated.", code="loan")
     if band.status in (Status.LOST, Status.RETIRED):
         raise BandChangeRefused(
             f"Band {band} is {band.get_status_display().lower()}. Mark it available first.",
@@ -107,10 +107,10 @@ def unallocate(user, band: Wristband) -> Wristband:
 
 @transaction.atomic
 def set_kind(user, band: Wristband, kind: str) -> Wristband:
-    """Change personal ↔ pool (REQ-WRB-01), only while the band is available."""
+    """Change personal ↔ loan (REQ-WRB-01), only while the band is available."""
     band = _lock(user, band)
     if kind not in Kind.values:
-        raise BandChangeRefused("Choose personal or pool.", code="invalid_kind")
+        raise BandChangeRefused("Choose personal or loan.", code="invalid_kind")
     if band.status != Status.AVAILABLE:
         raise BandChangeRefused(
             f"Band {band} is {band.get_status_display().lower()}. "

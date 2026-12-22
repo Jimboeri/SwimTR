@@ -1,4 +1,4 @@
-"""Collect scans return pool bands (P3-03a): REQ-TAG-06, REQ-WRB-03/05/06."""
+"""Collect scans return loan bands (P3-03a): REQ-TAG-06, REQ-WRB-03/05/06."""
 
 import datetime
 import uuid
@@ -16,7 +16,7 @@ from tagging.models import Device, TagEvent
 pytestmark = pytest.mark.django_db
 
 NOW = datetime.datetime(2026, 1, 10, 9, 30, tzinfo=datetime.UTC)
-POOL_UID, PERSONAL_UID = "CCCC0003", "AAAA0001"
+LOAN_UID, PERSONAL_UID = "CCCC0003", "AAAA0001"
 
 
 def at(minutes):
@@ -33,16 +33,16 @@ def event(group_a, make_organizer):
 
 
 @pytest.fixture
-def pool_band(group_a):
+def loan_band(group_a):
     return Wristband.objects.create(
-        issuing_group=group_a, tag_uid=POOL_UID, label="P3", kind="pool", status="handed_out"
+        issuing_group=group_a, tag_uid=LOAN_UID, label="P3", kind="loan", status="handed_out"
     )
 
 
 @pytest.fixture
-def entry(event, pool_band, make_swimmer):
+def entry(event, loan_band, make_swimmer):
     return EventEntry.objects.create(
-        event=event, swimmer=make_swimmer("Alex", "Alpha"), pool_band=pool_band
+        event=event, swimmer=make_swimmer("Alex", "Alpha"), loan_band=loan_band
     )
 
 
@@ -54,7 +54,7 @@ def phone(event, label="Exit"):
     return api
 
 
-def scan(action, minutes, tag=POOL_UID):
+def scan(action, minutes, tag=LOAN_UID):
     return {
         "scan_uuid": str(uuid.uuid4()),
         "tag_uid": tag,
@@ -74,14 +74,14 @@ def upload(api, scans):
     return [(r["result"], r.get("outcome")) for r in response.json()["results"]]
 
 
-def test_req_wrb_05_collect_scan_returns_the_pool_band(event, entry, pool_band):
+def test_req_wrb_05_collect_scan_returns_the_loan_band(event, entry, loan_band):
     upload(phone(event), [scan("in", -30), scan("out", -5), scan("collect", -1)])
 
     entry.refresh_from_db()
-    pool_band.refresh_from_db()
+    loan_band.refresh_from_db()
     assert entry.band_collected_at == at(-1)
     assert entry.band_collected_by is None  # a device has no user
-    assert pool_band.status == Wristband.Status.AVAILABLE
+    assert loan_band.status == Wristband.Status.AVAILABLE
     assert (entry.status, entry.needs_review) == ("out", False)
 
 
@@ -115,12 +115,12 @@ def test_scan_made_after_collection_is_an_unknown_band(event, entry):
     assert upload(api, [scan("in", 5)]) == [("stored", "unknown_band")]
 
 
-def test_band_handed_out_again_goes_to_the_new_swimmer(event, entry, pool_band, make_swimmer):
+def test_band_handed_out_again_goes_to_the_new_swimmer(event, entry, loan_band, make_swimmer):
     api = phone(event)
     upload(api, [scan("in", -30), scan("out", -20), scan("collect", -15)])
-    pool_band.refresh_from_db()
+    loan_band.refresh_from_db()
     second = EventEntry.objects.create(
-        event=event, swimmer=make_swimmer("Bo", "Bravo"), pool_band=pool_band
+        event=event, swimmer=make_swimmer("Bo", "Bravo"), loan_band=loan_band
     )
 
     upload(api, [scan("in", -10), scan("out", -25)])  # -25 was made before collection

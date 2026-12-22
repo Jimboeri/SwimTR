@@ -127,9 +127,9 @@ class EventEntry(models.Model):
     # §8.3: confirmed safe only when Out or Waiting to start AND not flagged. Everything
     # else (in the water, or any flag) is not confirmed safe. Use in queries.
     CONFIRMED_SAFE = Q(status__in=["out", "not_expected"], needs_review=False)
-    # Still holds its pool band: handed out, not collected and not marked lost.
-    HOLDS_POOL_BAND = Q(
-        pool_band__isnull=False, band_collected_at__isnull=True, band_lost_at__isnull=True
+    # Still holds its loan band: handed out, not collected and not marked lost.
+    HOLDS_LOAN_BAND = Q(
+        loan_band__isnull=False, band_collected_at__isnull=True, band_lost_at__isnull=True
     )
 
     class Status(models.TextChoices):
@@ -139,14 +139,14 @@ class EventEntry(models.Model):
 
     event = models.ForeignKey(Event, on_delete=models.PROTECT, related_name="entries")
     swimmer = models.ForeignKey(Swimmer, on_delete=models.PROTECT, related_name="entries")
-    # Pool band handed out for this event (REQ-REG-05). Personal bands need no entry field:
+    # Loan band handed out for this event (REQ-REG-05). Personal bands need no entry field:
     # they identify the swimmer in any event (REQ-REG-06).
-    pool_band = models.ForeignKey(
+    loan_band = models.ForeignKey(
         Wristband, null=True, blank=True, on_delete=models.PROTECT, related_name="entries"
     )
     band_collected_at = models.DateTimeField(null=True, blank=True)
     band_collected_by = _who()
-    # Pool band marked lost (REQ-WRB-07): the hand-out ends, so the band can be handed
+    # Loan band marked lost (REQ-WRB-07): the hand-out ends, so the band can be handed
     # out again if it is found. Who marked it is in the band's BandChange history.
     band_lost_at = models.DateTimeField(null=True, blank=True)
     # REQ-REG-08: inactive = did not start; excluded from counts and mass start.
@@ -174,16 +174,16 @@ class EventEntry(models.Model):
         verbose_name_plural = "event entries"
         constraints = [
             models.UniqueConstraint(fields=["event", "swimmer"], name="entry_swimmer_once"),
-            # REQ-REG-05 / REQ-WRB-04: an uncollected pool band is on one entry only,
+            # REQ-REG-05 / REQ-WRB-04: an uncollected loan band is on one entry only,
             # in this event or any other.
             models.UniqueConstraint(
-                fields=["pool_band"],
+                fields=["loan_band"],
                 condition=Q(
-                    pool_band__isnull=False,
+                    loan_band__isnull=False,
                     band_collected_at__isnull=True,
                     band_lost_at__isnull=True,
                 ),
-                name="entry_pool_band_uncollected_once",
+                name="entry_loan_band_uncollected_once",
             ),
         ]
 
@@ -191,10 +191,10 @@ class EventEntry(models.Model):
         return f"{self.swimmer} in {self.event}"
 
     @property
-    def holds_pool_band(self) -> bool:
-        """Must agree with HOLDS_POOL_BAND."""
+    def holds_loan_band(self) -> bool:
+        """Must agree with HOLDS_LOAN_BAND."""
         return (
-            self.pool_band_id is not None
+            self.loan_band_id is not None
             and self.band_collected_at is None
             and self.band_lost_at is None
         )

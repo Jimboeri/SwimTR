@@ -167,30 +167,30 @@ def test_new_entry_defaults(make_event, make_swimmer):
 
 
 @pytest.fixture
-def pool_band(group_a):
-    return Wristband.objects.create(issuing_group=group_a, tag_uid="0BADF00D", kind="pool")
+def loan_band(group_a):
+    return Wristband.objects.create(issuing_group=group_a, tag_uid="0BADF00D", kind="loan")
 
 
-def test_req_reg_05_pool_band_on_one_entry_per_event(make_event, make_swimmer, pool_band):
+def test_req_reg_05_loan_band_on_one_entry_per_event(make_event, make_swimmer, loan_band):
     event = make_event()
-    EventEntry.objects.create(event=event, swimmer=make_swimmer("One"), pool_band=pool_band)
+    EventEntry.objects.create(event=event, swimmer=make_swimmer("One"), loan_band=loan_band)
     with pytest.raises(IntegrityError), transaction.atomic():
-        EventEntry.objects.create(event=event, swimmer=make_swimmer("Two"), pool_band=pool_band)
+        EventEntry.objects.create(event=event, swimmer=make_swimmer("Two"), loan_band=loan_band)
 
 
-def test_req_wrb_04_uncollected_pool_band_cannot_be_used_in_another_event(
-    make_event, make_swimmer, pool_band, group_b
+def test_req_wrb_04_uncollected_loan_band_cannot_be_used_in_another_event(
+    make_event, make_swimmer, loan_band, group_b
 ):
     first = make_event(name="First")
     other = Event.objects.create(group=group_b, name="Other", date=DAY, mode=Event.Mode.SINGLE_AUTO)
-    entry = EventEntry.objects.create(event=first, swimmer=make_swimmer("One"), pool_band=pool_band)
+    entry = EventEntry.objects.create(event=first, swimmer=make_swimmer("One"), loan_band=loan_band)
 
     with pytest.raises(IntegrityError), transaction.atomic():
-        EventEntry.objects.create(event=other, swimmer=make_swimmer("Two"), pool_band=pool_band)
+        EventEntry.objects.create(event=other, swimmer=make_swimmer("Two"), loan_band=loan_band)
 
     entry.band_collected_at = timezone.now()
     entry.save()
-    EventEntry.objects.create(event=other, swimmer=make_swimmer("Two"), pool_band=pool_band)
+    EventEntry.objects.create(event=other, swimmer=make_swimmer("Two"), loan_band=loan_band)
 
 
 # --- REQ-REG-16 event data stays with its group -----------------------------------

@@ -7,9 +7,9 @@ import pytest
 from django.urls import reverse
 
 from events.entries import EntryChangeRefused, add_swimmers
+from events.loan_bands import hand_out_loan_band
 from events.models import Event, EventEntry
 from events.onsite import register_on_site
-from events.pool_bands import hand_out_pool_band
 from registry.models import GroupMembership, Swimmer, Wristband
 
 pytestmark = pytest.mark.django_db
@@ -37,9 +37,9 @@ def event(group_a):
 
 
 @pytest.fixture
-def pool(group_a):
+def loan(group_a):
     return Wristband.objects.create(
-        issuing_group=group_a, tag_uid="04A1B2C3", label="P12", kind=Wristband.Kind.POOL
+        issuing_group=group_a, tag_uid="04A1B2C3", label="P12", kind=Wristband.Kind.LOAN
     )
 
 
@@ -59,20 +59,20 @@ def _details():
 # --- Service ---------------------------------------------------------------------
 
 
-def test_req_reg_04_new_swimmer_joins_group_is_entered_and_gets_band(org, event, pool, group_a):
+def test_req_reg_04_new_swimmer_joins_group_is_entered_and_gets_band(org, event, loan, group_a):
     entry, band = register_on_site(
         org, event, details=_details(), notes="Test note", band_code="P12"
     )
-    assert band == pool
-    assert entry.event == event and entry.pool_band == pool
+    assert band == loan
+    assert entry.event == event and entry.loan_band == loan
     membership = GroupMembership.objects.get(swimmer=entry.swimmer, group=group_a)
     assert membership.notes == "Test note"
 
 
-def test_req_reg_04_refused_band_saves_nothing(org, event, pool, make_swimmer, join, group_a):
+def test_req_reg_04_refused_band_saves_nothing(org, event, loan, make_swimmer, join, group_a):
     holder = make_swimmer("Alex", "Testperson")
     join(holder, group_a)
-    hand_out_pool_band(org, add_swimmers(org, event, [holder])[0], "P12")
+    hand_out_loan_band(org, add_swimmers(org, event, [holder])[0], "P12")
     with pytest.raises(EntryChangeRefused):
         register_on_site(org, event, details=_details(), band_code="P12")
     assert not Swimmer.objects.filter(email="riley@example.invalid").exists()
@@ -80,23 +80,23 @@ def test_req_reg_04_refused_band_saves_nothing(org, event, pool, make_swimmer, j
 
 def test_band_is_optional(org, event):
     entry, band = register_on_site(org, event, details=_details())
-    assert band is None and entry.pool_band is None
+    assert band is None and entry.loan_band is None
 
 
-def test_existing_swimmer_from_another_group(org, event, pool, make_swimmer, join, group_b):
+def test_existing_swimmer_from_another_group(org, event, loan, make_swimmer, join, group_b):
     swimmer = make_swimmer("Sam", "Testperson")
     join(swimmer, group_b)
-    entry, _ = register_on_site(org, event, swimmer=swimmer, band_id=pool.pk)
-    assert entry.swimmer == swimmer and entry.pool_band == pool
+    entry, _ = register_on_site(org, event, swimmer=swimmer, band_id=loan.pk)
+    assert entry.swimmer == swimmer and entry.loan_band == loan
     assert swimmer.memberships.filter(group=event.group).exists()
 
 
-def test_already_entered_swimmer_just_gets_the_band(org, event, pool, make_swimmer, join, group_a):
+def test_already_entered_swimmer_just_gets_the_band(org, event, loan, make_swimmer, join, group_a):
     swimmer = make_swimmer("Sam", "Testperson")
     join(swimmer, group_a)
     entry = add_swimmers(org, event, [swimmer])[0]
     again, band = register_on_site(org, event, swimmer=swimmer, band_code="04A1B2C3")
-    assert again == entry and band == pool
+    assert again == entry and band == loan
     assert EventEntry.objects.filter(event=event, swimmer=swimmer).count() == 1
 
 
@@ -110,14 +110,14 @@ def test_closed_event_refuses(org, event):
 # --- Page ------------------------------------------------------------------------
 
 
-def test_req_reg_04_one_screen_registers_and_returns_to_empty_form(client, org, url, pool, event):
+def test_req_reg_04_one_screen_registers_and_returns_to_empty_form(client, org, url, loan, event):
     client.force_login(org)
-    response = client.post(url, NEW | {"band_id": pool.pk, "band": ""}, follow=True)
+    response = client.post(url, NEW | {"band_id": loan.pk, "band": ""}, follow=True)
     text = response.content.decode()
-    assert "Riley Testperson registered for Test Swim with pool band P12." in text
+    assert "Riley Testperson registered for Test Swim with loan band P12." in text
     assert response.redirect_chain[-1][0] == url
     entry = EventEntry.objects.get(event=event, swimmer__email="riley@example.invalid")
-    assert entry.pool_band == pool
+    assert entry.loan_band == loan
 
 
 def test_req_reg_13_matches_shown_on_same_screen(client, org, url, make_swimmer, join, group_b):
@@ -133,13 +133,13 @@ def test_req_reg_13_matches_shown_on_same_screen(client, org, url, make_swimmer,
     assert not Swimmer.objects.filter(email="riley@example.invalid").exists()
 
 
-def test_use_matched_swimmer(client, org, url, pool, event, make_swimmer, join, group_b):
+def test_use_matched_swimmer(client, org, url, loan, event, make_swimmer, join, group_b):
     same = make_swimmer("Riley", "Testperson", email="other@example.invalid")
     join(same, group_b)
     client.force_login(org)
     client.post(url, NEW | {"swimmer_id": same.pk, "band": "P12"})
     entry = EventEntry.objects.get(event=event, swimmer=same)
-    assert entry.pool_band == pool
+    assert entry.loan_band == loan
     assert not Swimmer.objects.filter(email="riley@example.invalid").exists()
 
 

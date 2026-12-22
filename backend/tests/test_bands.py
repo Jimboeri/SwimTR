@@ -20,7 +20,7 @@ def _url(name, group, **query):
     return url
 
 
-def _band(group, uid, label, kind=Wristband.Kind.POOL):
+def _band(group, uid, label, kind=Wristband.Kind.LOAN):
     return Wristband.objects.create(issuing_group=group, tag_uid=uid, label=label, kind=kind)
 
 
@@ -29,19 +29,19 @@ def test_req_wrb_01_add_band_with_normalised_uid(client, org, group_a):
 
     response = client.post(
         _url("band_add", group_a),
-        {"tag_uid": "04:a2:3b:1c:5d:6e:80", "label": " P12 ", "kind": "pool"},
+        {"tag_uid": "04:a2:3b:1c:5d:6e:80", "label": " P12 ", "kind": "loan"},
     )
 
     band = Wristband.objects.get()
     assert (band.tag_uid, band.label, band.kind, band.status) == (
         "04A23B1C5D6E80",
         "P12",
-        "pool",
+        "loan",
         "available",
     )
     assert band.issuing_group == group_a
     # Ready for the next band, keeping the kind.
-    assert response.url == _url("band_add", group_a, kind="pool")
+    assert response.url == _url("band_add", group_a, kind="loan")
 
 
 def test_next_band_form_keeps_the_kind(client, org, group_a):
@@ -69,7 +69,7 @@ def test_duplicate_uid_in_own_group_is_refused(client, org, group_a):
     client.force_login(org)
 
     response = client.post(
-        _url("band_add", group_a), {"tag_uid": "04-a2-3b-1c", "label": "P2", "kind": "pool"}
+        _url("band_add", group_a), {"tag_uid": "04-a2-3b-1c", "label": "P2", "kind": "loan"}
     )
 
     assert response.status_code == 200
@@ -82,7 +82,7 @@ def test_req_wrb_11_duplicate_uid_of_another_group_shows_no_details(client, org,
     client.force_login(org)
 
     response = client.post(
-        _url("band_add", group_a), {"tag_uid": "04A23B1C", "label": "P2", "kind": "pool"}
+        _url("band_add", group_a), {"tag_uid": "04A23B1C", "label": "P2", "kind": "loan"}
     )
 
     text = response.content.decode()
@@ -97,10 +97,10 @@ def test_label_must_be_unique_in_the_group(client, org, group_a, group_b):
     client.force_login(org)
 
     clash = client.post(
-        _url("band_add", group_a), {"tag_uid": "04A23B1E", "label": "p1", "kind": "pool"}
+        _url("band_add", group_a), {"tag_uid": "04A23B1E", "label": "p1", "kind": "loan"}
     )
     ok = client.post(
-        _url("band_add", group_a), {"tag_uid": "04A23B1F", "label": "P2", "kind": "pool"}
+        _url("band_add", group_a), {"tag_uid": "04A23B1F", "label": "P2", "kind": "loan"}
     )
 
     assert "Your group already has a band labelled p1." in clash.content.decode()
@@ -110,7 +110,7 @@ def test_label_must_be_unique_in_the_group(client, org, group_a, group_b):
 @pytest.mark.parametrize("field", ["tag_uid", "label"])
 def test_uid_and_label_are_required(client, org, group_a, field):
     client.force_login(org)
-    data = {"tag_uid": "04A23B1C", "label": "P1", "kind": "pool", field: ""}
+    data = {"tag_uid": "04A23B1C", "label": "P1", "kind": "loan", field: ""}
 
     response = client.post(_url("band_add", group_a), data)
 
@@ -122,7 +122,7 @@ def test_bad_uid_is_explained(client, org, group_a):
     client.force_login(org)
 
     response = client.post(
-        _url("band_add", group_a), {"tag_uid": "hello", "label": "P1", "kind": "pool"}
+        _url("band_add", group_a), {"tag_uid": "hello", "label": "P1", "kind": "loan"}
     )
 
     assert "Tag UID must be hexadecimal" in response.content.decode()
@@ -165,7 +165,7 @@ def test_req_sec_02_other_groups_bands_not_reachable(client, make_organizer, gro
     assert client.get(_url("group_bands", group_a)).status_code == 404
     assert client.get(_url("band_add", group_a)).status_code == 404
     response = client.post(
-        _url("band_add", group_a), {"tag_uid": "04A23B1C", "label": "P1", "kind": "pool"}
+        _url("band_add", group_a), {"tag_uid": "04A23B1C", "label": "P1", "kind": "loan"}
     )
     assert response.status_code == 404
     assert not Wristband.objects.exists()

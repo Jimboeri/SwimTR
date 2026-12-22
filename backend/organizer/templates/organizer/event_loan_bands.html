@@ -1,8 +1,8 @@
 {% extends "base.html" %}
-{% block title %}Pool bands · {{ event.name }}{% endblock %}
+{% block title %}Loan bands · {{ event.name }}{% endblock %}
 {% block content %}
 <p><a href="{% url 'organizer:event' event.id %}">← {{ event.name }}</a></p>
-<h1>Pool bands not collected</h1>
+<h1>Loan bands not collected</h1>
 <p class="muted">
   Bands handed out at {{ event.name }} that haven't come back. Collect them with the phone's Collect bands mode, or tick them off here.
   You can do this after the event has closed too.
@@ -14,7 +14,7 @@
     <tbody>
       {% for entry in entries %}
         <tr>
-          <td><a href="{% url 'organizer:band' event.group_id entry.pool_band_id %}">{{ entry.pool_band.label|default:entry.pool_band.tag_uid }}</a></td>
+          <td><a href="{% url 'organizer:band' event.group_id entry.loan_band_id %}">{{ entry.loan_band.label|default:entry.loan_band.tag_uid }}</a></td>
           <td>{{ entry.swimmer.last_name }}, {{ entry.swimmer.first_name }}</td>
           <td>{{ entry.get_status_display }}{% if entry.needs_review %} · <strong>needs review</strong>{% endif %}</td>
           <td><a href="{{ entry.mailto }}">{{ entry.swimmer.email }}</a></td>
@@ -31,7 +31,7 @@
             <form method="post" action="{% url 'organizer:event_band_return' event.id entry.id %}" class="inline">
               {% csrf_token %}
               <input type="hidden" name="action" value="lost">
-              <button type="submit" class="secondary" onclick="return confirm('Mark band {{ entry.pool_band.label|default:entry.pool_band.tag_uid|escapejs }} lost?')">Lost</button>
+              <button type="submit" class="secondary" onclick="return confirm('Mark band {{ entry.loan_band.label|default:entry.loan_band.tag_uid|escapejs }} lost?')">Lost</button>
             </form>
           </td>
         </tr>
@@ -55,6 +55,6 @@
     </script>
   </section>
 {% else %}
-  <p>Every pool band handed out at {{ event.name }} has been collected or marked lost.</p>
+  <p>Every loan band handed out at {{ event.name }} has been collected or marked lost.</p>
 {% endif %}
 {% endblock %}

@@ -26,7 +26,7 @@
   <div{% if summary.not_safe_now %} class="count-danger"{% endif %}><dt>Not confirmed safe now</dt><dd>{{ summary.not_safe_now }}</dd></div>
   <div{% if summary.anomalies %} class="count-warn"{% endif %}><dt>Anomalies</dt><dd>{{ summary.anomalies|length }}</dd></div>
   <div{% if summary.unknown_scans %} class="count-warn"{% endif %}><dt>Unknown band scans</dt><dd>{{ summary.unknown_scans|length }}</dd></div>
-  <div{% if summary.uncollected %} class="count-warn"{% endif %}><dt>Pool bands not collected</dt><dd>{{ summary.uncollected|length }}</dd></div>
+  <div{% if summary.uncollected %} class="count-warn"{% endif %}><dt>Loan bands not collected</dt><dd>{{ summary.uncollected|length }}</dd></div>
 </dl>
 
 {% if summary.final %}
@@ -124,14 +124,14 @@
   <p>None.</p>
 {% endif %}
 
-<h2>Pool bands not collected</h2>
+<h2>Loan bands not collected</h2>
 {% if summary.uncollected %}
   <ul>
     {% for entry in summary.uncollected %}
-      <li>{{ entry.pool_band.label|default:entry.pool_band.tag_uid }}: {{ entry.swimmer.full_name }}</li>
+      <li>{{ entry.loan_band.label|default:entry.loan_band.tag_uid }}: {{ entry.swimmer.full_name }}</li>
     {% endfor %}
   </ul>
-  <p class="no-print"><a href="{% url 'organizer:event_pool_bands' event.id %}">Collect, mark lost or email swimmers</a></p>
+  <p class="no-print"><a href="{% url 'organizer:event_loan_bands' event.id %}">Collect, mark lost or email swimmers</a></p>
 {% else %}
   <p>None.</p>
 {% endif %}

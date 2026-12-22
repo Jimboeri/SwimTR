@@ -146,12 +146,12 @@ class Wristband(models.Model):
 
     class Kind(models.TextChoices):
         PERSONAL = "personal", "Personal"
-        POOL = "pool", "Pool"
+        LOAN = "loan", "Loan"
 
     class Status(models.TextChoices):
         AVAILABLE = "available", "Available"
         ALLOCATED = "allocated", "Allocated (personal)"
-        HANDED_OUT = "handed_out", "Handed out (pool)"
+        HANDED_OUT = "handed_out", "Handed out (loan)"
         LOST = "lost", "Lost"
         RETIRED = "retired", "Retired"
 
@@ -161,7 +161,7 @@ class Wristband(models.Model):
     )
     tag_uid = models.CharField(max_length=MAX_LENGTH, unique=True, validators=[validate_tag_uid])
     label = models.CharField(max_length=50, blank=True, help_text="Number printed on the band")
-    kind = models.CharField(max_length=10, choices=Kind.choices, default=Kind.POOL)
+    kind = models.CharField(max_length=10, choices=Kind.choices, default=Kind.LOAN)
     # Personal bands only; a swimmer can have several (REQ-WRB-10).
     allocated_swimmer = models.ForeignKey(
         Swimmer,
@@ -178,7 +178,7 @@ class Wristband(models.Model):
         ordering = ["issuing_group", "label"]
         constraints = [
             models.CheckConstraint(
-                name="wristband_pool_has_no_swimmer",
+                name="wristband_loan_has_no_swimmer",
                 condition=Q(kind="personal") | Q(allocated_swimmer__isnull=True),
             ),
             models.CheckConstraint(
@@ -191,8 +191,8 @@ class Wristband(models.Model):
                 condition=~Q(status="available") | Q(allocated_swimmer__isnull=True),
             ),
             models.CheckConstraint(
-                name="wristband_handed_out_is_pool",
-                condition=~Q(status="handed_out") | Q(kind="pool"),
+                name="wristband_handed_out_is_loan",
+                condition=~Q(status="handed_out") | Q(kind="loan"),
             ),
         ]
 
@@ -268,7 +268,7 @@ class BandChange(models.Model):
         TAKEN_BACK = "taken_back", "Taken back"
         KIND = "kind", "Kind changed"
         STATUS = "status", "Status changed"
-        # Pool bands in an event (P4-06a); new_swimmer / old_swimmer is who had it.
+        # Loan bands in an event (P4-06a); new_swimmer / old_swimmer is who had it.
         HANDED_OUT = "handed_out", "Handed out"
         HANDED_BACK = "handed_back", "Hand-out undone"
         COLLECTED = "collected", "Collected"
@@ -302,6 +302,18 @@ class BandChange(models.Model):
 
     def delete(self, *args, **kwargs):
         raise ValueError("BandChange records are append-only.")
+
+    # Kind values stored before "pool band" was renamed "loan band" (P4-21b). The records
+    # are append-only, so they keep the old value; pages show the current name.
+    RENAMED_VALUES = {"pool": "loan"}
+
+    @property
+    def old_shown(self) -> str:
+        return self.RENAMED_VALUES.get(self.old_value, self.old_value)
+
+    @property
+    def new_shown(self) -> str:
+        return self.RENAMED_VALUES.get(self.new_value, self.new_value)
 
 
 class OrganizerInvite(models.Model):

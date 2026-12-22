@@ -10,8 +10,8 @@ from django.urls import reverse
 from django.utils import timezone
 
 from events.entries import add_swimmers, set_active
+from events.loan_bands import hand_out_loan_band
 from events.models import Event, EventEntry
-from events.pool_bands import hand_out_pool_band
 from registry.models import Wristband
 from tagging.models import Device, TagEvent
 from tagging.reviews import record_review
@@ -113,14 +113,14 @@ def test_unknown_band_scans_counted(event, page):
     assert _count(page(), "Unknown band scans") == 1
 
 
-def test_req_wrb_07_uncollected_pool_bands_linked(org, entries, page, group_a, event):
+def test_req_wrb_07_uncollected_loan_bands_linked(org, entries, page, group_a, event):
     Wristband.objects.create(
-        issuing_group=group_a, tag_uid="04A1B2C3", label="P12", kind=Wristband.Kind.POOL
+        issuing_group=group_a, tag_uid="04A1B2C3", label="P12", kind=Wristband.Kind.LOAN
     )
-    hand_out_pool_band(org, entries["Alex"], "P12")
+    hand_out_loan_band(org, entries["Alex"], "P12")
     html = page()
-    assert _count(html, "Pool bands not collected") == 1
-    assert reverse("organizer:event_pool_bands", args=[event.pk]) in html
+    assert _count(html, "Loan bands not collected") == 1
+    assert reverse("organizer:event_loan_bands", args=[event.pk]) in html
 
 
 def test_event_page_links_to_dashboard(client, org, event):

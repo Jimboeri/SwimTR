@@ -77,7 +77,7 @@ def test_req_wrb_12_another_group_cannot_reallocate_change_kind_or_retire(
     with pytest.raises(PermissionDenied):
         bands.unallocate(org_b, band)
     with pytest.raises(PermissionDenied):
-        bands.set_kind(org_b, band, "pool")
+        bands.set_kind(org_b, band, "loan")
     with pytest.raises(PermissionDenied):
         bands.set_status(org_b, band, Status.RETIRED)
     band.refresh_from_db()

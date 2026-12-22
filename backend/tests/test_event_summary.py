@@ -11,8 +11,8 @@ from django.urls import reverse
 from django.utils import timezone
 
 from events.entries import add_swimmers, set_active
+from events.loan_bands import hand_out_loan_band
 from events.models import Event, EventEntry
-from events.pool_bands import hand_out_pool_band
 from events.services import open_event, start_event
 from registry.models import Wristband
 from tagging import closing, summary
@@ -84,7 +84,7 @@ def _scan(device, entry, action, when, outcome=TagEvent.Outcome.MATCHED, uid="04
 @pytest.fixture
 def swim(org, event, entries, device, group_a):
     """Alex swims 40 min; Blair tags out without tagging in, then is reviewed; Casey is
-    still in the water; Drew did not start. One unknown band and one pool band out."""
+    still in the water; Drew did not start. One unknown band and one loan band out."""
     _scan(device, entries["Alex"], "in", ago(60))
     _scan(device, entries["Alex"], "out", ago(20))
     _scan(device, entries["Blair"], "out", ago(30))
@@ -93,9 +93,9 @@ def swim(org, event, entries, device, group_a):
     set_active(org, entries["Drew"], False, "")
     _scan(device, None, "in", ago(5), outcome=TagEvent.Outcome.UNKNOWN_BAND, uid="0BADBAD0")
     Wristband.objects.create(
-        issuing_group=group_a, tag_uid="04D4E5F6", label="P7", kind=Wristband.Kind.POOL
+        issuing_group=group_a, tag_uid="04D4E5F6", label="P7", kind=Wristband.Kind.LOAN
     )
-    hand_out_pool_band(org, entries["Alex"], code="P7")
+    hand_out_loan_band(org, entries["Alex"], code="P7")
 
 
 def _rows(event):

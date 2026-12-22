@@ -12,8 +12,8 @@ from django.urls import reverse
 from django.utils import timezone
 
 from events.entries import add_swimmers
+from events.loan_bands import hand_out_loan_band
 from events.models import Event, EventEntry, NotSafeAtClose
-from events.pool_bands import hand_out_pool_band
 from events.services import open_event, start_event
 from registry.models import Wristband
 from tagging import closing
@@ -159,11 +159,11 @@ def test_req_evt_10_revoked_phone_does_not_block(org, event, entries, device):
     assert closing.close(org, event).state == Event.State.CLOSED
 
 
-def test_req_wrb_09_uncollected_pool_band_does_not_block(org, event, entries, device, group_a):
+def test_req_wrb_09_uncollected_loan_band_does_not_block(org, event, entries, device, group_a):
     Wristband.objects.create(
-        issuing_group=group_a, tag_uid="04D4E5F6", label="P1", kind=Wristband.Kind.POOL
+        issuing_group=group_a, tag_uid="04D4E5F6", label="P1", kind=Wristband.Kind.LOAN
     )
-    hand_out_pool_band(org, entries["Blair"], code="P1")
+    hand_out_loan_band(org, entries["Blair"], code="P1")
     assert closing.close_check(event).uncollected == 1
     assert closing.close(org, event).state == Event.State.CLOSED
 

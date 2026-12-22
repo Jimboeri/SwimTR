@@ -120,16 +120,16 @@ def test_req_reg_06_only_allocated_personal_bands_identify_the_swimmer(swimmer, 
         group_a, "DEADBEEF", kind="personal", allocated_swimmer=swimmer, status="allocated"
     )
     lost = make_band(group_a, "CAFEF00D", kind="personal", allocated_swimmer=swimmer, status="lost")
-    pool = make_band(group_a, "0BADF00D", kind="pool")
+    loan = make_band(group_a, "0BADF00D", kind="loan")
 
     assert active.identifies_swimmer
     assert not lost.identifies_swimmer
-    assert not pool.identifies_swimmer
+    assert not loan.identifies_swimmer
 
 
-def test_pool_band_cannot_be_allocated_to_a_swimmer(swimmer, group_a):
+def test_loan_band_cannot_be_allocated_to_a_swimmer(swimmer, group_a):
     with pytest.raises(IntegrityError), transaction.atomic():
-        make_band(group_a, "DEADBEEF", kind="pool", allocated_swimmer=swimmer)
+        make_band(group_a, "DEADBEEF", kind="loan", allocated_swimmer=swimmer)
 
 
 def test_allocated_status_needs_personal_band_with_swimmer(group_a):
@@ -144,7 +144,7 @@ def test_available_band_is_not_linked_to_a_swimmer(swimmer, group_a):
         )
 
 
-def test_handed_out_status_only_for_pool_bands(swimmer, group_a):
+def test_handed_out_status_only_for_loan_bands(swimmer, group_a):
     with pytest.raises(IntegrityError), transaction.atomic():
         make_band(
             group_a, "DEADBEEF", kind="personal", allocated_swimmer=swimmer, status="handed_out"

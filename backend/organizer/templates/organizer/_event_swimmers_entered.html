@@ -9,9 +9,9 @@
 </p>
 {% if can_change %}
   <p class="muted">
-    Pool bands: {{ pool_bands|length }} available.
+    Loan bands: {{ loan_bands|length }} available.
     Hand one out by choosing it, or by scanning or typing its label.
-    {% if not pool_bands %}Register the group's pool bands on its <a href="{% url 'organizer:group_bands' event.group.id %}?kind=pool">Bands page</a> first.{% endif %}
+    {% if not loan_bands %}Register the group's loan bands on its <a href="{% url 'organizer:group_bands' event.group.id %}?kind=loan">Bands page</a> first.{% endif %}
   </p>
 {% endif %}
 
@@ -25,7 +25,7 @@
         {% elif entry.section == "needs_band" and not_safe_count %}
           <tr><th colspan="5">Everyone else</th></tr>
         {% elif entry.section == "own_band" %}
-          <tr><th colspan="5">With their own band <span class="muted">· a pool band is only needed if they forgot it</span></th></tr>
+          <tr><th colspan="5">With their own band <span class="muted">· a loan band is only needed if they forgot it</span></th></tr>
         {% endif %}
       {% endifchanged %}
       <tr id="entry-{{ entry.id }}">
@@ -33,7 +33,7 @@
         <td>
           {% for band in entry.bands %}
             <div>{{ band.label|default:band.tag_uid }} <span class="muted">{{ band.get_kind_display|lower }}</span>
-              {% if band.kind == "pool" and entry.can_undo_band and can_change %}
+              {% if band.kind == "loan" and entry.can_undo_band and can_change %}
                 <form method="post" action="{% url 'organizer:event_entry_band' event.id entry.id %}" class="inline">
                   {% csrf_token %}
                   <input type="hidden" name="action" value="undo">
@@ -42,17 +42,17 @@
               {% endif %}
             </div>
           {% endfor %}
-          {% if can_change and not entry.has_pool_band %}
-            {% if entry.has_own_band %}<details><summary class="muted">Forgot their band? Give a pool band</summary>{% endif %}
+          {% if can_change and not entry.has_loan_band %}
+            {% if entry.has_own_band %}<details><summary class="muted">Forgot their band? Give a loan band</summary>{% endif %}
             <form method="post" action="{% url 'organizer:event_entry_band' event.id entry.id %}" class="row-actions">
               {% csrf_token %}
-              {% if pool_bands %}
-                <select name="band_id" aria-label="Pool band for {{ entry.swimmer.full_name }}">
+              {% if loan_bands %}
+                <select name="band_id" aria-label="Loan band for {{ entry.swimmer.full_name }}">
                   <option value="">Choose…</option>
-                  {% for band in pool_bands %}<option value="{{ band.id }}">{{ band.label|default:band.tag_uid }}</option>{% endfor %}
+                  {% for band in loan_bands %}<option value="{{ band.id }}">{{ band.label|default:band.tag_uid }}</option>{% endfor %}
                 </select>
               {% endif %}
-              <input type="text" name="band" size="8" placeholder="or scan" aria-label="Scan or type a pool band label or tag UID for {{ entry.swimmer.full_name }}" autocomplete="off">
+              <input type="text" name="band" size="8" placeholder="or scan" aria-label="Scan or type a loan band label or tag UID for {{ entry.swimmer.full_name }}" autocomplete="off">
               <button type="submit" class="secondary">Hand out</button>
             </form>
             {% if entry.has_own_band %}</details>{% endif %}

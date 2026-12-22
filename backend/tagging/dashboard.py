@@ -44,7 +44,7 @@ def _bands_by_entry(event: Event) -> dict[int, list[Wristband]]:
     for entry, band in band_owners(event).values():
         bands.setdefault(entry.pk, []).append(band)
     for found in bands.values():
-        found.sort(key=lambda b: (b.kind != Wristband.Kind.POOL, b.label))
+        found.sort(key=lambda b: (b.kind != Wristband.Kind.LOAN, b.label))
     return bands
 
 

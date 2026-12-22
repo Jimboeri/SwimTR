@@ -19,7 +19,7 @@ from registry.models import BandChange, Wristband
 from registry.tag_uid import normalise_tag_uid
 
 from .models import Device, TagEvent
-from .roster import INACTIVE_BAND_STATUSES, band_owners, collected_pool_bands, member_bands
+from .roster import INACTIVE_BAND_STATUSES, band_owners, collected_loan_bands, member_bands
 from .status import recalculate_entry
 
 STORED, DUPLICATE, REJECTED = "stored", "duplicate", "rejected"
@@ -66,14 +66,14 @@ class _Bands:
 
     def refresh(self) -> None:
         self.owners = band_owners(self.event)
-        self.collected = collected_pool_bands(self.event)
+        self.collected = collected_loan_bands(self.event)
         self.members = member_bands(self.event)  # REQ-TAG-07
 
     def resolve(self, tag_uid: str, action: str, when: datetime.datetime):
         """Return (entry, band) or None."""
         past = self.collected.get(tag_uid, [])
         if action != TagEvent.Action.COLLECT:
-            # A pool band made this scan for the entry it was collected from, if the
+            # A loan band made this scan for the entry it was collected from, if the
             # scan was made before that collection (it may sync much later).
             for collected_at, entry, band in past:
                 if when <= collected_at:
@@ -86,10 +86,10 @@ class _Bands:
 
 
 def _collect(entry: EventEntry, band: Wristband, when: datetime.datetime) -> bool:
-    """A collect scan returns a handed-out pool band (REQ-TAG-06, REQ-WRB-05).
+    """A collect scan returns a handed-out loan band (REQ-TAG-06, REQ-WRB-05).
     Personal bands stay with the swimmer. The status engine counts any collect scan
     as out of the water (REQ-WRB-06)."""
-    if band.kind != Wristband.Kind.POOL or not entry.holds_pool_band:
+    if band.kind != Wristband.Kind.LOAN or not entry.holds_loan_band:
         return False
     entry.band_collected_at = when
     entry.save(update_fields=["band_collected_at"])

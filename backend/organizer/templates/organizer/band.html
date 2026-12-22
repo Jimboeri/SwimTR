@@ -41,7 +41,7 @@
 {% endif %}
 
 {% if band.status == Status.HANDED_OUT %}
-  <p class="muted">This pool band is handed out in an event. Collect it, or mark it lost, from that event.</p>
+  <p class="muted">This loan band is handed out in an event. Collect it, or mark it lost, from that event.</p>
 {% else %}
   {% if band.kind == Kind.PERSONAL and band.status != Status.LOST and band.status != Status.RETIRED %}
     <section class="card">
@@ -76,8 +76,8 @@
         {% csrf_token %}
         <input type="hidden" name="action" value="kind">
         {% if band.kind == Kind.PERSONAL %}
-          <input type="hidden" name="kind" value="pool">
-          <button type="submit" class="secondary">Change to pool band</button>
+          <input type="hidden" name="kind" value="loan">
+          <button type="submit" class="secondary">Change to loan band</button>
         {% else %}
           <input type="hidden" name="kind" value="personal">
           <button type="submit" class="secondary">Change to personal band</button>
@@ -130,10 +130,10 @@
             <td>
               {% if c.change == "allocated" %}To {{ c.new_swimmer.full_name }}{% if c.old_swimmer %}, was {{ c.old_swimmer.full_name }}{% endif %}
               {% elif c.change == "taken_back" %}From {{ c.old_swimmer.full_name }}
-              {% elif c.change == "added" %}{{ c.new_value|capfirst }} band
+              {% elif c.change == "added" %}{{ c.new_shown|capfirst }} band
               {% elif c.change == "handed_out" %}To {{ c.new_swimmer.full_name }}
               {% elif c.change == "handed_back" or c.change == "collected" %}From {{ c.old_swimmer.full_name }}
-              {% else %}{{ c.old_value|capfirst }} → {{ c.new_value|capfirst }}{% if c.old_swimmer and not c.new_swimmer %} (was {{ c.old_swimmer.full_name }}){% endif %}{% endif %}
+              {% else %}{{ c.old_shown|capfirst }} → {{ c.new_shown|capfirst }}{% if c.old_swimmer and not c.new_swimmer %} (was {{ c.old_swimmer.full_name }}){% endif %}{% endif %}
             </td>
             <td>{{ c.changed_by|default:"—" }}</td>
           </tr>

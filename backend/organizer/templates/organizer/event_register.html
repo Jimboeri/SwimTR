@@ -6,7 +6,7 @@
 {% if not can_register %}
   <p class="muted">The event is closed: no one can be registered.</p>
 {% else %}
-<p class="muted">For a late arrival: adds them to {{ event.group.name }}, enters them in {{ event.name }} and hands out a pool band. * required.</p>
+<p class="muted">For a late arrival: adds them to {{ event.group.name }}, enters them in {{ event.name }} and hands out a loan band. * required.</p>
 {% if error %}<p class="error">{{ error }} Nothing was saved.</p>{% endif %}
 
 {% if matches %}
@@ -51,17 +51,17 @@
   {% csrf_token %}
   {% include "organizer/_swimmer_fields.html" %}
   <fieldset class="stack section">
-    <legend>Pool band</legend>
+    <legend>Loan band</legend>
     <div class="row-actions">
-      {% if pool_bands %}
-        <select name="band_id" aria-label="Pool band">
+      {% if loan_bands %}
+        <select name="band_id" aria-label="Loan band">
           <option value="">Choose…</option>
-          {% for band in pool_bands %}<option value="{{ band.id }}"{% if band.id == band_id %} selected{% endif %}>{{ band.label|default:band.tag_uid }}</option>{% endfor %}
+          {% for band in loan_bands %}<option value="{{ band.id }}"{% if band.id == band_id %} selected{% endif %}>{{ band.label|default:band.tag_uid }}</option>{% endfor %}
         </select>
       {% endif %}
-      <input type="text" name="band" value="{{ band_code }}" size="10" placeholder="or scan" aria-label="Scan or type a pool band label or tag UID" autocomplete="off">
+      <input type="text" name="band" value="{{ band_code }}" size="10" placeholder="or scan" aria-label="Scan or type a loan band label or tag UID" autocomplete="off">
     </div>
-    <p class="muted help">Optional. Leave empty if they have their own band or will get one later.{% if not pool_bands %} No pool bands are available.{% endif %}</p>
+    <p class="muted help">Optional. Leave empty if they have their own band or will get one later.{% if not loan_bands %} No loan bands are available.{% endif %}</p>
   </fieldset>
   <button type="submit">Register</button>
 </form>
